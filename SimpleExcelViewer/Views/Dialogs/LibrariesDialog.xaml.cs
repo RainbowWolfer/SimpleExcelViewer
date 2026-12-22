@@ -1,4 +1,4 @@
-﻿using SimpleExcelViewer.ViewModels;
+using SimpleExcelViewer.ViewModels;
 using System.Collections.ObjectModel;
 using System.Windows.Controls;
 
@@ -11,7 +11,6 @@ public partial class LibrariesDialog : UserControl {
 }
 
 internal class LibrariesDialogViewModel : DialogViewModelOk<object> {
-
 	public ObservableCollection<LibraryRecord> LibraryRecords { get; } = [];
 
 	protected override void OnInitialized() {
@@ -23,17 +22,15 @@ internal class LibrariesDialogViewModel : DialogViewModelOk<object> {
 		}
 	}
 
-
-	private IEnumerable<LibraryRecord> GetLibraryRecords() {
-		yield return new LibraryRecord("PolySharp", "v1.15.0", "https://www.nuget.org/packages/PolySharp");
+	private static IEnumerable<LibraryRecord> GetLibraryRecords() {
+		yield return new LibraryRecord("ExcelDataReader", "v3.9.0", "https://www.nuget.org/packages/ExcelDataReader");
+		yield return new LibraryRecord("FastWpfGrid", "v1.3.3 (ReadOnly)", "https://github.com/janproch/fastwpfgrid");
 		yield return new LibraryRecord("gong-wpf-dragdrop", "v4.0.0", "https://www.nuget.org/packages/gong-wpf-dragdrop");
-		yield return new LibraryRecord("FastWpfGrid", "Modified", "https://github.com/janproch/fastwpfgrid");
+		yield return new LibraryRecord("RW.Icons", "v2.0.0", "https://github.com/RainbowWolfer");
 		yield return new LibraryRecord("Autofac", "v9.1.0", "https://www.nuget.org/packages/Autofac");
-		yield return new LibraryRecord("MapsterMapper", "v10.0.7", "https://www.nuget.org/packages/Mapster/");
 		yield return new LibraryRecord("DevExpressMvvm", "v24.1.6", "https://www.nuget.org/packages/DevExpressMvvm");
 		yield return new LibraryRecord("Newtonsoft.Json", "v13.0.7", "https://www.nuget.org/packages/Newtonsoft.Json");
 	}
 }
-
 
 public record class LibraryRecord(string Name, string Version, string Link);

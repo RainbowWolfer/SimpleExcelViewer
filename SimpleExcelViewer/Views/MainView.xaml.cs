@@ -1,4 +1,4 @@
-﻿using DevExpress.Mvvm;
+using DevExpress.Mvvm;
 using RW.Base.WPF.Events;
 using RW.Base.WPF.Extensions;
 using RW.Base.WPF.Interfaces;
@@ -17,6 +17,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 
 namespace SimpleExcelViewer.Views;
@@ -27,15 +28,14 @@ public partial class MainView : UserControl {
 	}
 }
 
-
 internal class MainViewModel(
 	IAppManager appManager,
 	IRecentFilesService recentFilesService,
+	IRegexConfigService regexConfigService,
 	IEventAggregator eventAggregator,
 	IApplication application,
 	IAppSettingsService appSettingsService
 ) : ViewModelBase {
-
 	private IOpenFileDialogService OpenFileDialogService => GetService<IOpenFileDialogService>();
 	private IMessageBoxServiceEx MessageBoxService => GetService<IMessageBoxServiceEx>();
 	private IDispatcherServiceEx DispatcherService => GetService<IDispatcherServiceEx>();
@@ -47,14 +47,12 @@ internal class MainViewModel(
 	private IDialogServiceEx LibrariesDialogService => GetService<IDialogServiceEx>(nameof(LibrariesDialogService));
 	private IDialogServiceEx ConfigHighlightDialogService => GetService<IDialogServiceEx>(nameof(ConfigHighlightDialogService));
 
-
 	public IAppManager AppManager { get; } = appManager;
 	public IRecentFilesService RecentFilesService { get; } = recentFilesService;
 
-
 	public ObservableCollection<TabItemViewModel> TabItems { get; } = [];
 
-	public TabItemViewModel SelectedItem {
+	public TabItemViewModel? SelectedItem {
 		get => GetProperty(() => SelectedItem);
 		set => SetProperty(() => SelectedItem, value);
 	}
@@ -63,35 +61,68 @@ internal class MainViewModel(
 
 	protected override void OnInitializeInRuntime() {
 		base.OnInitializeInRuntime();
-
 		eventAggregator.GetEvent<MainWindowPreviewKeyDownEvent>().Subscribe(OnMainWindowPreviewKeyDown);
 	}
-
 
 	private DelegateCommand? loadedCommand;
 	public IDelegateCommand LoadedCommand => loadedCommand ??= new(Loaded);
 	private void Loaded() {
 		try {
-			IEnumerable<string> filePaths = AppArgsService.GetFilePaths("csv");
-			foreach (string filePath in filePaths) {
+			IEnumerable<string> args = Environment.GetCommandLineArgs().Skip(1);
+			foreach (string filePath in args) {
 				HandleFilePath(filePath);
 			}
 		} catch (Exception ex) {
-			DebugLoggerManager.LogHandledException(ex);
+			DebugLog.LogHandledException(ex, nameof(MainViewModel));
 			MessageBoxService.ShowError("Opening file failed.", ex);
 		}
 	}
 
+	private static bool IsFocusWithinInputControl() {
+		DependencyObject? source = Keyboard.FocusedElement as DependencyObject;
+		for (DependencyObject? current = source; current is not null; current = ViewHelper.GetParent(current)) {
+			if (current is TextBoxBase or ComboBox or PasswordBox) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	private void OnMainWindowPreviewKeyDown(KeyEventArgs args) {
 		if (KeyboardHelper.ControlPressed) {
 			if (args.Key is Key.O) {
 				Open();
-			} else if (args.Key is Key.V) {
-				OpenPastedFilePath();
+				args.Handled = true;
+			} else if (args.Key is Key.F) {
+				if (SelectedItem is not null) {
+					SelectedItem.OpenSearch();
+					args.Handled = true;
+				}
 			} else if (args.Key is Key.W) {
-				Close(SelectedItem);
+				if (SelectedItem is not null) {
+					Close(SelectedItem);
+					args.Handled = true;
+				}
+			} else if (args.Key is Key.R) {
+				if (SelectedItem is not null && CanReload(SelectedItem)) {
+					_ = Reload(SelectedItem);
+					args.Handled = true;
+				}
+			} else if (args.Key is Key.V && !IsFocusWithinInputControl()) {
+				OpenPastedFilePath();
 			}
+		} else if (args.Key is Key.F3 && SelectedItem is not null) {
+			if (!SelectedItem.IsSearchOpen) {
+				SelectedItem.OpenSearch();
+			} else if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) {
+				SelectedItem.FindPrevious();
+			} else {
+				SelectedItem.FindNext();
+			}
+			args.Handled = true;
+		} else if (args.Key is Key.F5 && SelectedItem is not null && CanReload(SelectedItem)) {
+			_ = Reload(SelectedItem);
+			args.Handled = true;
 		}
 	}
 
@@ -108,7 +139,7 @@ internal class MainViewModel(
 				HandleFilePath(filePath);
 			}
 		} catch (Exception ex) {
-			DebugLoggerManager.LogHandledException(ex);
+			DebugLog.LogHandledException(ex, nameof(MainViewModel));
 			MessageBoxService.ShowError("Opening file failed.", ex);
 		}
 	}
@@ -126,11 +157,10 @@ internal class MainViewModel(
 				}
 			}
 		} catch (Exception ex) {
-			DebugLoggerManager.LogHandledException(ex);
+			DebugLog.LogHandledException(ex, nameof(MainViewModel));
 			MessageBoxService.ShowError("Opening file failed.", ex);
 		}
 	}
-
 
 	private DelegateCommand<RecentFileItemModel>? openFileCommand;
 	public IDelegateCommand OpenFileCommand => openFileCommand ??= new(OpenFile, CanOpenFile);
@@ -142,16 +172,14 @@ internal class MainViewModel(
 					MessageBoxService.ShowError($"File does not exist.\n{filePath}");
 					return;
 				}
-
 				HandleFilePath(filePath);
 			}
 		} catch (Exception ex) {
-			DebugLoggerManager.LogHandledException(ex);
+			DebugLog.LogHandledException(ex, nameof(MainViewModel));
 			MessageBoxService.ShowError("Opening file failed.", ex);
 		}
 	}
-	private bool CanOpenFile(RecentFileItemModel item) => item.FilePath.IsNotBlank();
-
+	private bool CanOpenFile(RecentFileItemModel? item) => item != null && item.FilePath.IsNotBlank();
 
 	private DelegateCommand? openPastedFilePathCommand;
 	public IDelegateCommand OpenPastedFilePathCommand => openPastedFilePathCommand ??= new(OpenPastedFilePath);
@@ -165,232 +193,205 @@ internal class MainViewModel(
 				return;
 			}
 
-			string text = Clipboard.GetText();
+			string text = Clipboard.GetText().Trim().Trim('"');
 			if (text.IsNotBlank()) {
 				HandleFilePath(text);
-				return;
 			}
-
 		} catch (Exception ex) {
-			DebugLoggerManager.LogHandledException(ex);
+			DebugLog.LogHandledException(ex, nameof(MainViewModel));
 			MessageBoxService.ShowError("Opening file failed.", ex);
 		}
 	}
 
-
-	private void HandleFilePath(string? filePath) {
+	public void HandleFilePath(string? filePath) {
 		if (filePath.IsBlank() || !File.Exists(filePath) || !AppConfig.ValidExtensionsSet.Contains(Path.GetExtension(filePath))) {
 			return;
 		}
 
-		TabItemViewModel item = new(this, filePath);
+		string fullPath = Path.GetFullPath(filePath);
+		TabItemViewModel? existing = TabItems.FirstOrDefault(x => string.Equals(x.FilePath, fullPath, StringComparison.OrdinalIgnoreCase));
+		if (existing is not null) {
+			SelectedItem = existing;
+			RecentFilesService.Update(fullPath);
+			return;
+		}
+
+		TabItemViewModel item = new(this, regexConfigService, fullPath);
 		TabItems.Add(item);
 		SelectedItem = item;
 
-		RecentFilesService.Update(filePath);
+		RecentFilesService.Update(fullPath);
 	}
-
 
 	public void CloseItem(TabItemViewModel item) {
 		item.Dispose();
 		TabItems.Remove(item);
-
 		DispatcherService.Invoke(AppHelper.ReleaseRAM);
 	}
 
 	private DelegateCommand<TabItemViewModel>? closeCommand;
 	public IDelegateCommand CloseCommand => closeCommand ??= new(Close, CanClose);
-	private void Close(TabItemViewModel item) {
-		if (CanClose(item)) {
+	private void Close(TabItemViewModel? item) {
+		if (item is not null && CanClose(item)) {
 			if (appSettingsService.Model.ConfirmOnClosingSingleTab
-				&& !MessageBoxService.ShowOkCancelQuestion($"Are you sure to close ({item.FileName}) ？")
+				&& !MessageBoxService.ShowOkCancelQuestion($"Are you sure to close ({item.FileName})?")
 			) {
 				return;
 			}
 			CloseItem(item);
 		}
 	}
-	private bool CanClose(TabItemViewModel item) => item != null;
-
-
+	private bool CanClose(TabItemViewModel? item) => item != null;
 
 	private DelegateCommand<TabItemViewModel>? closeOthersCommand;
 	public IDelegateCommand CloseOthersCommand => closeOthersCommand ??= new(CloseOthers, CanCloseOthers);
-	private void CloseOthers(TabItemViewModel item) {
-		if (CanCloseOthers(item)) {
+	private void CloseOthers(TabItemViewModel? item) {
+		if (item is not null && CanCloseOthers(item)) {
 			if (appSettingsService.Model.ConfirmOnClosingOtherTabs &&
-				!MessageBoxService.ShowOkCancelQuestion($"Are you sure to close all others except ({item.FileName}) ？")
+				!MessageBoxService.ShowOkCancelQuestion($"Are you sure to close all others except ({item.FileName})?")
 			) {
 				return;
 			}
 
 			TabItemViewModel[] others = [.. TabItems.Where(x => x != item)];
-			foreach (TabItemViewModel _item in others) {
-				_item.Dispose();
-				TabItems.Remove(_item);
+			foreach (TabItemViewModel other in others) {
+				other.Dispose();
+				TabItems.Remove(other);
 			}
 			DispatcherService.Invoke(AppHelper.ReleaseRAM);
 		}
 	}
-	private bool CanCloseOthers(TabItemViewModel item) => item != null && TabItems.Count > 1;
-
+	private bool CanCloseOthers(TabItemViewModel? item) => item != null && TabItems.Count > 1;
 
 	private DelegateCommand<TabItemViewModel>? closeAllCommand;
 	public IDelegateCommand CloseAllCommand => closeAllCommand ??= new(CloseAll, CanCloseAll);
-	private void CloseAll(TabItemViewModel item) {
+	private void CloseAll(TabItemViewModel? item) {
 		if (CanCloseAll(item)) {
 			if (appSettingsService.Model.ConfirmOnClosingAllTabs &&
-				!MessageBoxService.ShowOkCancelQuestion($"Are you sure to close all files？")
+				!MessageBoxService.ShowOkCancelQuestion("Are you sure to close all files?")
 			) {
 				return;
 			}
 
-			foreach (TabItemViewModel _item in TabItems) {
-				_item.Dispose();
+			foreach (TabItemViewModel tab in TabItems) {
+				tab.Dispose();
 			}
 			TabItems.Clear();
 			DispatcherService.Invoke(AppHelper.ReleaseRAM);
 		}
 	}
-	private bool CanCloseAll(TabItemViewModel item) => item != null && TabItems.IsNotEmpty();
-
-
+	private bool CanCloseAll(TabItemViewModel? item) => TabItems.IsNotEmpty();
 
 	private DelegateCommand<TabItemViewModel>? copyFilePathCommand;
 	public IDelegateCommand CopyFilePathCommand => copyFilePathCommand ??= new(CopyFilePath, CanCopyFilePath);
-	private void CopyFilePath(TabItemViewModel item) {
-		if (CanCopyFilePath(item)) {
+	private void CopyFilePath(TabItemViewModel? item) {
+		if (item is not null) {
 			item.FilePath.CopyToClipboard();
 		}
 	}
-	private bool CanCopyFilePath(TabItemViewModel item) => item != null;
-
-
+	private bool CanCopyFilePath(TabItemViewModel? item) => item != null;
 
 	private DelegateCommand<TabItemViewModel>? copyFileNameCommand;
 	public IDelegateCommand CopyFileNameCommand => copyFileNameCommand ??= new(CopyFileName, CanCopyFileName);
-	private void CopyFileName(TabItemViewModel item) {
-		if (CanCopyFileName(item)) {
+	private void CopyFileName(TabItemViewModel? item) {
+		if (item is not null) {
 			item.FileName.CopyToClipboard();
 		}
 	}
-	private bool CanCopyFileName(TabItemViewModel item) => item != null;
-
-
+	private bool CanCopyFileName(TabItemViewModel? item) => item != null;
 
 	private DelegateCommand<TabItemViewModel>? openInFileExplorerCommand;
 	public IDelegateCommand OpenInFileExplorerCommand => openInFileExplorerCommand ??= new(OpenInFileExplorer, CanOpenInFileExplorer);
-	private void OpenInFileExplorer(TabItemViewModel item) {
-		if (CanOpenInFileExplorer(item)) {
-			OpenPathInSystemDefault(item.FilePath);
-			//Exception? exception = item.FilePath.ShowInExplorer();
-			//if (exception != null) {
-			//	MessageBoxService.ShowError("Fail to open in file explorer", exception);
-			//}
+	private void OpenInFileExplorer(TabItemViewModel? item) {
+		if (item is not null) {
+			RevealFileInExplorer(item.FilePath);
 		}
 	}
-	private bool CanOpenInFileExplorer(TabItemViewModel item) => item != null;
+	private bool CanOpenInFileExplorer(TabItemViewModel? item) => item != null;
 
-	public static void OpenPathInSystemDefault(string path) {
+	public static void RevealFileInExplorer(string path) {
 		if (path.IsBlank()) {
 			return;
 		}
 
-		// 逻辑修正：
-		// 如果是文件，我们要打开它所在的文件夹？
-		// 还是像IDEA那样：如果是文件，直接打开这个文件（用关联编辑器）？
-		// 通常"在资源管理器中打开"意味着如果是文件，就打开其父文件夹。
-		string? targetPath = path;
-		if (File.Exists(path)) {
-			targetPath = Path.GetDirectoryName(path);
-		}
-
-		if (targetPath.IsBlank()) {
-			return;
-		}
-
 		try {
-			var psi = new ProcessStartInfo {
-				FileName = "cmd",
-				// /c 执行完命令后关闭
-				// start "" 这里的空引号是设置窗口标题，防止路径被误认为标题
-				// \"{targetPath}\" 给路径加引号处理空格
-				Arguments = $"/c start \"\" \"{targetPath}\"",
-				UseShellExecute = false, // 这里必须false，因为我们要启动的是 cmd.exe 这个具体的程序
-				CreateNoWindow = true,   // 不显示黑色的 cmd 窗口
-				WindowStyle = ProcessWindowStyle.Hidden
-			};
+			string fullPath = Path.GetFullPath(path);
+			if (File.Exists(fullPath)) {
+				ProcessStartInfo psi = new() {
+					FileName = "explorer.exe",
+					Arguments = $"/select,\"{fullPath}\"",
+					UseShellExecute = false,
+				};
+				Process.Start(psi);
+				return;
+			}
 
-			Process.Start(psi);
-		} catch (System.Exception ex) {
-			// 记录日志
-			System.Console.WriteLine(ex.Message);
+			string? dir = Path.GetDirectoryName(fullPath);
+			if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) {
+				ProcessStartInfo psi = new() {
+					FileName = "explorer.exe",
+					Arguments = $"\"{dir}\"",
+					UseShellExecute = false,
+				};
+				Process.Start(psi);
+			}
+		} catch (Exception ex) {
+			DebugLog.LogHandledException(ex, nameof(MainViewModel));
 		}
 	}
 
 	private DelegateCommand<TabItemViewModel>? viewFileInfoCommand;
 	public IDelegateCommand ViewFileInfoCommand => viewFileInfoCommand ??= new(ViewFileInfo, CanViewFileInfo);
-	private void ViewFileInfo(TabItemViewModel item) {
-		if (CanViewFileInfo(item)) {
+	private void ViewFileInfo(TabItemViewModel? item) {
+		if (item is not null) {
 			FileInfoDialogParameter parameter = new(item.FileInfo);
 			FileInfoDialogService.ShowDialog(this, parameter);
 		}
 	}
-	private bool CanViewFileInfo(TabItemViewModel item) => item != null;
-
-
+	private bool CanViewFileInfo(TabItemViewModel? item) => item != null;
 
 	private AsyncCommand<TabItemViewModel>? reloadCommand;
 	public IDelegateCommand ReloadCommand => reloadCommand ??= new(Reload, CanReload);
-	private async Task Reload(TabItemViewModel item) {
-		if (CanReload(item)) {
-			await item.LoadAsync(DispatcherService);
+	private async Task Reload(TabItemViewModel? item) {
+		if (item is not null && CanReload(item)) {
+			await item.LoadAsync();
 		}
 	}
-	private bool CanReload(TabItemViewModel item) => item != null && !item.IsLoading;
+	private bool CanReload(TabItemViewModel? item) => item != null && !item.IsLoading;
 
+	private DelegateCommand? findInActiveTabCommand;
+	public IDelegateCommand FindInActiveTabCommand => findInActiveTabCommand ??= new(() => SelectedItem?.OpenSearch(), () => SelectedItem?.TableModel != null);
 
 	private DelegateCommand<MouseButtonEventArgs>? tabItemMouseDownCommand;
 	public IDelegateCommand TabItemMouseDownCommand => tabItemMouseDownCommand ??= new(TabItemMouseDown);
-	private void TabItemMouseDown(MouseButtonEventArgs args) {
+	private void TabItemMouseDown(MouseButtonEventArgs? args) {
 		if (args is null) {
 			return;
 		}
-
 		if (args.ChangedButton is MouseButton.Middle
-			&& args.Source is FrameworkElement frameworkElement
-			&& frameworkElement.DataContext is TabItemViewModel tabItemViewModel
+			&& args.Source is FrameworkElement { DataContext: TabItemViewModel tabItemViewModel }
 		) {
 			Close(tabItemViewModel);
 			args.Handled = true;
 		}
 	}
 
-
-
-
 	private DelegateCommand? clearAllRecentFilesCommand;
 	public IDelegateCommand ClearAllRecentFilesCommand => clearAllRecentFilesCommand ??= new(ClearAllRecentFiles, CanClearAllRecentFiles);
 	private void ClearAllRecentFiles() {
 		if (CanClearAllRecentFiles()) {
-			if (MessageBoxService.ShowOkCancelQuestion("Are you sure to clear all recent files list？")) {
+			if (MessageBoxService.ShowOkCancelQuestion("Are you sure to clear all recent files list?")) {
 				RecentFilesService.ClearAllRecords();
 			}
 		}
 	}
 	private bool CanClearAllRecentFiles() => !RecentFilesService.IsEmpty;
 
-
-
-
 	private DelegateCommand? openAppSettingsCommand;
 	public IDelegateCommand OpenAppSettingsCommand => openAppSettingsCommand ??= new(OpenAppSettings);
 	private void OpenAppSettings() {
-		if (AppSettingsDialogService.ShowOKCancel(this, new object())) {
-
-		}
+		AppSettingsDialogService.ShowOKCancel(this, new object());
 	}
-
 
 	private DelegateCommand? exitCommand;
 	public IDelegateCommand ExitCommand => exitCommand ??= new(Exit);
@@ -398,15 +399,11 @@ internal class MainViewModel(
 		application.TotalShutdown();
 	}
 
-
-
 	private DelegateCommand? configHighlightCommand;
 	public IDelegateCommand ConfigHighlightCommand => configHighlightCommand ??= new(ConfigHighlight);
 	private void ConfigHighlight() {
 		ConfigHighlightDialogService.ShowOKCancel(this, null);
 	}
-
-
 
 	private DelegateCommand? openSourceLibrariesCommand;
 	public IDelegateCommand OpenSourceLibrariesCommand => openSourceLibrariesCommand ??= new(OpenSourceLibraries);
@@ -425,6 +422,4 @@ internal class MainViewModel(
 	private void About() {
 		AboutDialogService.ShowDialog(this, new AboutDialogParameter());
 	}
-
-
 }

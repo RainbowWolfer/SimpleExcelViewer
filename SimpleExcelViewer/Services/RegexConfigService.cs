@@ -42,7 +42,7 @@ internal class RegexConfigService(AppFolderConfig folderConfig) : IRegexConfigSe
 				model = JsonConvert.DeserializeObject<RegexConfigModel>(json);
 			}
 		} catch (Exception ex) {
-			DebugLoggerManager.LogHandledException(ex);
+			DebugLog.LogHandledException(ex, nameof(RegexConfigService));
 		}
 	}
 
@@ -87,7 +87,7 @@ internal class RegexConfigService(AppFolderConfig folderConfig) : IRegexConfigSe
 			string json = JsonConvert.SerializeObject(model, Formatting.Indented);
 			File.WriteAllText(filePath, json);
 		} catch (Exception ex) {
-			DebugLoggerManager.LogHandledException(ex);
+			DebugLog.LogHandledException(ex, nameof(RegexConfigService));
 		}
 	}
 

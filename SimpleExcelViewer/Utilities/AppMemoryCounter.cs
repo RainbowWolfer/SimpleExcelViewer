@@ -1,4 +1,4 @@
-﻿using DevExpress.Mvvm;
+using DevExpress.Mvvm;
 using RW.Common.WPF.Utilities.Timers;
 using System.Diagnostics;
 using System.Windows.Threading;
@@ -6,7 +6,6 @@ using System.Windows.Threading;
 namespace SimpleExcelViewer.Utilities;
 
 internal class AppMemoryCounter : BindableBase, IDisposable {
-
 	public string InfoText {
 		get => GetProperty(() => InfoText);
 		private set => SetProperty(() => InfoText, value);
@@ -14,12 +13,13 @@ internal class AppMemoryCounter : BindableBase, IDisposable {
 
 	public string FullInfoText {
 		get => GetProperty(() => FullInfoText);
-		set => SetProperty(() => FullInfoText, value);
+		private set => SetProperty(() => FullInfoText, value);
 	}
 
 	private readonly DispatcherTimerController dispatcherTimerController;
+
 	public AppMemoryCounter() {
-		dispatcherTimerController = new DispatcherTimerController(DispatcherPriority.Normal, TimeSpan.FromSeconds(1), Tick);
+		dispatcherTimerController = new DispatcherTimerController(DispatcherPriority.Background, TimeSpan.FromSeconds(1), Tick);
 		dispatcherTimerController.Start();
 	}
 
@@ -28,32 +28,29 @@ internal class AppMemoryCounter : BindableBase, IDisposable {
 	}
 
 	private async Task Tick() {
-		Stopwatch stopwatch = Stopwatch.StartNew();
-		await Task.Run(() => {
-			Process process = Process.GetCurrentProcess();
-
-			long workingSet = process.WorkingSet64;
-			InfoText = $"{FormatBytes(workingSet)}";
-
-			FullInfoText = string.Join(Environment.NewLine, GetMemoryInfoLines(process));
-		});
-		stopwatch.Stop();
-		//Debug.WriteLine($"{stopwatch.ElapsedMilliseconds}ms");
+		(string info, string full) = await Task.Run(SampleCurrentProcessMemory);
+		InfoText = info;
+		FullInfoText = full;
 	}
 
-	private IEnumerable<string> GetMemoryInfoLines(Process process) {
-		yield return $"Working Set (Physical Memory): {FormatBytes(process.WorkingSet64)}";
-		yield return $"Private Memory Size: {FormatBytes(process.PrivateMemorySize64)}";
-		yield return $"Paged Memory Size: {FormatBytes(process.PagedMemorySize64)}";
-		yield return $"Virtual Memory Size: {FormatBytes(process.VirtualMemorySize64)}";
-		yield return $"GC Heap Size: {FormatBytes(GC.GetTotalMemory(false))}";
-		yield return $"Thread Count: {process.Threads.Count}";
-		yield return $"Handle Count: {process.HandleCount}";
-		yield return $"Start Time: {process.StartTime}";
+	private static (string Info, string Full) SampleCurrentProcessMemory() {
+		using Process process = Process.GetCurrentProcess();
+		long workingSet = process.WorkingSet64;
+		string info = FormatBytes(workingSet);
+		string full = string.Join(Environment.NewLine, [
+			$"Working Set (Physical Memory): {FormatBytes(workingSet)}",
+			$"Private Memory Size: {FormatBytes(process.PrivateMemorySize64)}",
+			$"Paged Memory Size: {FormatBytes(process.PagedMemorySize64)}",
+			$"Virtual Memory Size: {FormatBytes(process.VirtualMemorySize64)}",
+			$"GC Heap Size: {FormatBytes(GC.GetTotalMemory(false))}",
+			$"Thread Count: {process.Threads.Count}",
+			$"Handle Count: {process.HandleCount}",
+			$"Start Time: {process.StartTime}",
+		]);
+		return (info, full);
 	}
 
 	private static string FormatBytes(long bytes) {
 		return $"{bytes / 1024.0 / 1024.0:0.##} MB";
 	}
-
 }

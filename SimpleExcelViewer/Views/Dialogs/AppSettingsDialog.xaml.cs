@@ -77,7 +77,7 @@ internal class AppSettingsDialogViewModel(
 			appSettingsService.SaveSettings();
 			return true;
 		} catch (Exception ex) {
-			DebugLoggerManager.LogHandledException(ex);
+			DebugLog.LogHandledException(ex, nameof(AppSettingsDialogViewModel));
 			MessageBoxService.ShowError("Saving settings error", ex);
 			return false;
 		}

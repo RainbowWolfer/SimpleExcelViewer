@@ -1,4 +1,4 @@
-﻿<UserControl x:Name="Root"
+<UserControl x:Name="Root"
 	x:Class="FastWpfGrid.FastGridControl"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -7,8 +7,6 @@
 	d:DesignHeight="200"
 	d:DesignWidth="400"
 	FocusVisualStyle="{x:Null}"
-	SnapsToDevicePixels="True"
-	UseLayoutRounding="True"
 	mc:Ignorable="d">
 
 	<UserControl.Style>
@@ -36,21 +34,19 @@
 			Grid.Row="0"
 			Grid.Column="0"
 			Margin="{Binding ElementName=Root, Path=InnerPadding}"
-			SizeChanged="imageGridResized">
+			SizeChanged="ImageGridResized">
 			<Image x:Name="Image"
+				HorizontalAlignment="Left"
+				VerticalAlignment="Top"
 				FocusVisualStyle="{x:Null}"
 				Focusable="True"
-				KeyDown="imageKeyDown"
-				Mouse.MouseLeave="imageMouseLeave"
-				MouseDown="imageMouseDown"
-				MouseWheel="imageMouseWheel"
+				KeyDown="ImageKeyDown"
+				Mouse.MouseLeave="ImageMouseLeave"
+				MouseDown="ImageMouseDown"
+				MouseWheel="ImageMouseWheel"
 				RenderOptions.BitmapScalingMode="NearestNeighbor"
 				SnapsToDevicePixels="True"
-				TextInput="imageTextInput"/>
-
-			<Border x:Name="EditBorder" Margin="-1,0,1,0" SnapsToDevicePixels="True">
-
-			</Border>
+				Stretch="None"/>
 		</Grid>
 
 		<ScrollBar x:Name="Hscroll"
@@ -58,13 +54,14 @@
 			Grid.Column="0"
 			Maximum="100"
 			Orientation="Horizontal"
-			Scroll="hscroll_Scroll"/>
+			Scroll="HScroll_Scroll"/>
+
 		<ScrollBar x:Name="Vscroll"
 			Grid.Row="0"
 			Grid.Column="1"
 			Maximum="100"
 			Orientation="Vertical"
-			Scroll="vscroll_Scroll"/>
+			Scroll="VScroll_Scroll"/>
 
 		<Grid
 			Grid.Row="1"
@@ -72,7 +69,8 @@
 			Width="17"
 			Height="17"
 			HorizontalAlignment="Right"
-			VerticalAlignment="Top">
+			VerticalAlignment="Bottom"
+			Background="Transparent">
 			<ContentControl Content="{Binding ElementName=Root, Path=CornerContent}"/>
 		</Grid>
 	</Grid>

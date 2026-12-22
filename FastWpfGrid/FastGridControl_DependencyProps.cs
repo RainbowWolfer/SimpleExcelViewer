@@ -1,18 +1,13 @@
-﻿using RW.Common;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 
 namespace FastWpfGrid;
 
+public delegate void CellDoubleClick(FastGridControl sender, FastGridCellAddress address);
+
 public partial class FastGridControl {
-	#region Events
-
-	public event TypedEventHandler<FastGridControl, FastGridCellAddress> CellDoubleClick;
-
-	#endregion
-
-
+	public event CellDoubleClick? CellDoubleClick;
 
 	public bool EnableVerticalScroll {
 		get => (bool)GetValue(EnableVerticalScrollProperty);
@@ -26,8 +21,6 @@ public partial class FastGridControl {
 		new PropertyMetadata(true)
 	);
 
-
-
 	public bool EnableHorizontalScroll {
 		get => (bool)GetValue(EnableHorizontalScrollProperty);
 		set => SetValue(EnableHorizontalScrollProperty, value);
@@ -40,28 +33,46 @@ public partial class FastGridControl {
 		new PropertyMetadata(true)
 	);
 
-
-
-
-
-	/// <summary>
-	/// Prevents the inline editor from being used if the control is in a read-only state.
-	/// </summary>
-	public bool IsReadOnly {
-		get => (bool)GetValue(IsReadOnlyProperty);
-		set => SetValue(IsReadOnlyProperty, value);
+	public bool AllowSelectAll {
+		get => (bool)GetValue(AllowSelectAllProperty);
+		set => SetValue(AllowSelectAllProperty, value);
 	}
 
-	public static readonly DependencyProperty IsReadOnlyProperty = DependencyProperty.Register(
-		nameof(IsReadOnly),
+	public static readonly DependencyProperty AllowSelectAllProperty = DependencyProperty.Register(
+		nameof(AllowSelectAll),
 		typeof(bool),
 		typeof(FastGridControl),
-		new PropertyMetadata(false)
+		new PropertyMetadata(true)
 	);
 
+	public bool UseSystemFont {
+		get => (bool)GetValue(UseSystemFontProperty);
+		set => SetValue(UseSystemFontProperty, value);
+	}
 
+	public static readonly DependencyProperty UseSystemFontProperty = DependencyProperty.Register(
+		nameof(UseSystemFont),
+		typeof(bool),
+		typeof(FastGridControl),
+		new PropertyMetadata(true, OnUseSystemFontChanged)
+	);
 
+	private static void OnUseSystemFontChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) {
+		FastGridControl view = (FastGridControl)d;
+		view.ApplySystemFont();
+	}
 
+	private void ApplySystemFont() {
+		if (UseSystemFont) {
+			FontFamily messageFont = SystemFonts.MessageFontFamily;
+			FontFamily = messageFont;
+			CellFontName = messageFont.Source;
+			return;
+		}
+
+		ClearValue(FontFamilyProperty);
+		CellFontName = "Arial";
+	}
 
 	public Thickness InnerPadding {
 		get => (Thickness)GetValue(InnerPaddingProperty);
@@ -72,11 +83,8 @@ public partial class FastGridControl {
 		nameof(InnerPadding),
 		typeof(Thickness),
 		typeof(FastGridControl),
-		new PropertyMetadata(new Thickness(-1, -2, -1, -1))
+		new PropertyMetadata(new Thickness(0))
 	);
-
-
-
 
 	public Cursor ColumnReorderDragCursor {
 		get => (Cursor)GetValue(ColumnReorderDragCursorProperty);
@@ -90,22 +98,7 @@ public partial class FastGridControl {
 		new PropertyMetadata(Cursors.UpArrow)
 	);
 
-
-
-	//public bool EnableColumnDragReorder {
-	//	get => (bool)GetValue(EnableColumnDragReorderProperty);
-	//	set => SetValue(EnableColumnDragReorderProperty, value);
-	//}
-
-	//public static readonly DependencyProperty EnableColumnDragReorderProperty = DependencyProperty.Register(
-	//	nameof(EnableColumnDragReorder),
-	//	typeof(bool),
-	//	typeof(FastGridControl),
-	//	new PropertyMetadata(true));
-
-
-
-	public object CornerContent {
+	public object? CornerContent {
 		get => GetValue(CornerContentProperty);
 		set => SetValue(CornerContentProperty, value);
 	}
@@ -117,74 +110,119 @@ public partial class FastGridControl {
 		new PropertyMetadata(null)
 	);
 
-
-
-	#region Arrange
-
-
-
-	public int HeaderHeight {
-		get => (int)GetValue(HeaderHeightProperty);
-		set => SetValue(HeaderHeightProperty, value);
+	public int ColumnHeaderHeight {
+		get => (int)GetValue(ColumnHeaderHeightProperty);
+		set => SetValue(ColumnHeaderHeightProperty, value);
 	}
 
-	public static readonly DependencyProperty HeaderHeightProperty = DependencyProperty.Register(
-		nameof(HeaderHeight),
+	public static readonly DependencyProperty ColumnHeaderHeightProperty = DependencyProperty.Register(
+		nameof(ColumnHeaderHeight),
 		typeof(int),
 		typeof(FastGridControl),
-		new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnHeaderHeightChanged, CoerceHeaderHeight)
+		new FrameworkPropertyMetadata(18, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnColumnHeaderHeightChanged, CoerceColumnHeaderHeight)
 	);
 
-	private static object CoerceHeaderHeight(DependencyObject d, object baseValue) {
+	private static object CoerceColumnHeaderHeight(DependencyObject d, object baseValue) {
 		if (baseValue is int height) {
 			return CalculateActualHeight(height, (Visual)d);
 		}
 		return baseValue;
 	}
 
-	private static void OnHeaderHeightChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) {
+	private static void OnColumnHeaderHeightChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) {
 		if (d is FastGridControl view) {
-			view.SetScrollbarMargin();
 			view.InvalidateAll();
 		}
 	}
 
-
-
-
-	public int HeaderWidth {
-		get => (int)GetValue(HeaderWidthProperty);
-		set => SetValue(HeaderWidthProperty, value);
+	public int RowHeaderWidth {
+		get => (int)GetValue(RowHeaderWidthProperty);
+		set => SetValue(RowHeaderWidthProperty, value);
 	}
 
-	public static readonly DependencyProperty HeaderWidthProperty = DependencyProperty.Register(
-		nameof(HeaderWidth),
+	public static readonly DependencyProperty RowHeaderWidthProperty = DependencyProperty.Register(
+		nameof(RowHeaderWidth),
 		typeof(int),
 		typeof(FastGridControl),
-		new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnHeaderWidthChanged, CoerceHeaderWidth)
+		new FrameworkPropertyMetadata(60, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnRowHeaderWidthChanged, CoerceRowHeaderWidth)
 	);
 
-	private static object CoerceHeaderWidth(DependencyObject d, object baseValue) {
+	private static object CoerceRowHeaderWidth(DependencyObject d, object baseValue) {
 		if (baseValue is int width) {
 			return CalculateActualWidth(width, (Visual)d);
 		}
 		return baseValue;
 	}
 
-	private static void OnHeaderWidthChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) {
+	private static void OnRowHeaderWidthChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) {
 		if (d is FastGridControl view) {
-			view.SetScrollbarMargin();
+			view.RememberRowHeaderWidth();
 			view.InvalidateAll();
 		}
 	}
 
+	public int RowHeaderAutoPadding {
+		get => (int)GetValue(RowHeaderAutoPaddingProperty);
+		set => SetValue(RowHeaderAutoPaddingProperty, value);
+	}
 
+	public static readonly DependencyProperty RowHeaderAutoPaddingProperty = DependencyProperty.Register(
+		nameof(RowHeaderAutoPadding),
+		typeof(int),
+		typeof(FastGridControl),
+		new PropertyMetadata(10)
+	);
 
+	public int? RowHeaderAutoMinWidth {
+		get => (int?)GetValue(RowHeaderAutoMinWidthProperty);
+		set => SetValue(RowHeaderAutoMinWidthProperty, value);
+	}
 
-	#endregion
+	public static readonly DependencyProperty RowHeaderAutoMinWidthProperty = DependencyProperty.Register(
+		nameof(RowHeaderAutoMinWidth),
+		typeof(int?),
+		typeof(FastGridControl),
+		new PropertyMetadata(null)
+	);
 
-	public ICommand CellDoubleClickCommand {
-		get => (ICommand)GetValue(CellDoubleClickCommandProperty);
+	public int? RowHeaderAutoMaxWidth {
+		get => (int?)GetValue(RowHeaderAutoMaxWidthProperty);
+		set => SetValue(RowHeaderAutoMaxWidthProperty, value);
+	}
+
+	public static readonly DependencyProperty RowHeaderAutoMaxWidthProperty = DependencyProperty.Register(
+		nameof(RowHeaderAutoMaxWidth),
+		typeof(int?),
+		typeof(FastGridControl),
+		new PropertyMetadata(null)
+	);
+
+	public int? RowHeaderDragMinWidth {
+		get => (int?)GetValue(RowHeaderDragMinWidthProperty);
+		set => SetValue(RowHeaderDragMinWidthProperty, value);
+	}
+
+	public static readonly DependencyProperty RowHeaderDragMinWidthProperty = DependencyProperty.Register(
+		nameof(RowHeaderDragMinWidth),
+		typeof(int?),
+		typeof(FastGridControl),
+		new PropertyMetadata(null)
+	);
+
+	public int? RowHeaderDragMaxWidth {
+		get => (int?)GetValue(RowHeaderDragMaxWidthProperty);
+		set => SetValue(RowHeaderDragMaxWidthProperty, value);
+	}
+
+	public static readonly DependencyProperty RowHeaderDragMaxWidthProperty = DependencyProperty.Register(
+		nameof(RowHeaderDragMaxWidth),
+		typeof(int?),
+		typeof(FastGridControl),
+		new PropertyMetadata(null)
+	);
+
+	public ICommand? CellDoubleClickCommand {
+		get => (ICommand?)GetValue(CellDoubleClickCommandProperty);
 		set => SetValue(CellDoubleClickCommandProperty, value);
 	}
 
@@ -195,56 +233,47 @@ public partial class FastGridControl {
 		new PropertyMetadata(null)
 	);
 
-
-
-	#region property Model
-
-	public IFastGridModel Model {
-		get => (IFastGridModel)this.GetValue(ModelProperty);
-		set => this.SetValue(ModelProperty, value);
+	public IFastGridModel? Model {
+		get => (IFastGridModel?)GetValue(ModelProperty);
+		set => SetValue(ModelProperty, value);
 	}
 
 	public static readonly DependencyProperty ModelProperty = DependencyProperty.Register(
-		"Model", typeof(IFastGridModel), typeof(FastGridControl), new PropertyMetadata(null, OnModelPropertyChanged));
+		nameof(Model),
+		typeof(IFastGridModel),
+		typeof(FastGridControl),
+		new PropertyMetadata(null, OnModelPropertyChanged)
+	);
 
-	private static void OnModelPropertyChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs e) {
-		((FastGridControl)dependencyObject).OnModelPropertyChanged();
-	}
-
-	#endregion
-
-	#region property UseClearType
+	private static void OnModelPropertyChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs e) => ((FastGridControl)dependencyObject).OnModelPropertyChanged();
 
 	public bool UseClearType {
-		get => (bool)this.GetValue(UseClearTypeProperty);
-		set => this.SetValue(UseClearTypeProperty, value);
+		get => (bool)GetValue(UseClearTypeProperty);
+		set => SetValue(UseClearTypeProperty, value);
 	}
 
 	public static readonly DependencyProperty UseClearTypeProperty = DependencyProperty.Register(
-		"UseClearType", typeof(bool), typeof(FastGridControl), new PropertyMetadata(true, OnUseClearTypePropertyChanged));
+		nameof(UseClearType),
+		typeof(bool),
+		typeof(FastGridControl),
+		new PropertyMetadata(true, OnUseClearTypePropertyChanged)
+	);
 
-	private static void OnUseClearTypePropertyChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs e) {
-		((FastGridControl)dependencyObject).OnUseClearTypePropertyChanged();
-	}
-
-	#endregion
-
-	#region property AllowFlexibleRows
+	private static void OnUseClearTypePropertyChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs e) => ((FastGridControl)dependencyObject).OnUseClearTypePropertyChanged();
 
 	public bool AllowFlexibleRows {
-		get => (bool)this.GetValue(AllowFlexibleRowsProperty);
-		set => this.SetValue(AllowFlexibleRowsProperty, value);
+		get => (bool)GetValue(AllowFlexibleRowsProperty);
+		set => SetValue(AllowFlexibleRowsProperty, value);
 	}
 
 	public static readonly DependencyProperty AllowFlexibleRowsProperty = DependencyProperty.Register(
-		"AllowFlexibleRows", typeof(bool), typeof(FastGridControl), new PropertyMetadata(false, OnAllowFlexibleRowsPropertyChanged));
+		nameof(AllowFlexibleRows),
+		typeof(bool),
+		typeof(FastGridControl),
+		new PropertyMetadata(false, OnAllowFlexibleRowsPropertyChanged)
+	);
 
-	private static void OnAllowFlexibleRowsPropertyChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs e) {
-		((FastGridControl)dependencyObject).OnAllowFlexibleRowsPropertyChanged();
-	}
-
-	#endregion
-
+	private static void OnAllowFlexibleRowsPropertyChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs e) => ((FastGridControl)dependencyObject).OnAllowFlexibleRowsPropertyChanged();
 
 	public bool EnableMouseHoverCellBackground {
 		get => (bool)GetValue(EnableMouseHoverCellBackgroundProperty);
@@ -257,6 +286,4 @@ public partial class FastGridControl {
 		typeof(FastGridControl),
 		new PropertyMetadata(false)
 	);
-
-
 }

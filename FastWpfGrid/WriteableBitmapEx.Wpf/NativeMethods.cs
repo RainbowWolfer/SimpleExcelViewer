@@ -1,4 +1,4 @@
-﻿using System.Runtime;
+using System.Runtime;
 using System.Runtime.InteropServices;
 
 namespace System.Windows.Media.Imaging;
@@ -15,10 +15,7 @@ internal static class NativeMethods
 	}
 
 	[TargetedPatchingOptOut("Internal method only, inlined across NGen boundaries for performance reasons")]
-	internal static void SetUnmanagedMemory(IntPtr dst, int filler, int count)
-	{
-		memset(dst, filler, count);
-	}
+	internal static void SetUnmanagedMemory(IntPtr dst, int filler, int count) => memset(dst, filler, count);
 
 	// Win32 memory copy function
 	//[DllImport("ntdll.dll")]

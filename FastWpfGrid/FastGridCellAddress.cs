@@ -1,40 +1,22 @@
-﻿namespace FastWpfGrid;
+namespace FastWpfGrid;
 
-public readonly struct FastGridCellAddress {
+public readonly struct FastGridCellAddress(int? row, int? col, bool isGridHeader = false) {
 	public static readonly FastGridCellAddress Empty = new();
 	public static readonly FastGridCellAddress GridHeader = new(row: null, col: null, isGridHeader: true);
 
-	public bool Equals(FastGridCellAddress other) {
-		return Row == other.Row && Column == other.Column;
-	}
+	public readonly int? Row = row;
+	public readonly int? Column = col;
+	public readonly bool IsGridHeader = isGridHeader;
 
-	public override bool Equals(object obj) {
-		return obj != null && obj is FastGridCellAddress address && Equals(address);
-	}
+	public bool Equals(FastGridCellAddress other) => Row == other.Row && Column == other.Column && IsGridHeader == other.IsGridHeader;
 
-	public override int GetHashCode() {
-		unchecked {
-			return (Row.GetHashCode() * 397) ^ Column.GetHashCode();
-		}
-	}
+	public override bool Equals(object? obj) => obj is FastGridCellAddress address && Equals(address);
 
-	public readonly int? Row;
-	public readonly int? Column;
-	public readonly bool IsGridHeader;
+	public override int GetHashCode() => HashCode.Combine(Row, Column, IsGridHeader);
 
-	public FastGridCellAddress(int? row, int? col, bool isGridHeader = false) {
-		Row = row;
-		Column = col;
-		IsGridHeader = isGridHeader;
-	}
+	public FastGridCellAddress ChangeRow(int? row) => new(row, Column, IsGridHeader);
 
-	public FastGridCellAddress ChangeRow(int? row) {
-		return new FastGridCellAddress(row, Column, IsGridHeader);
-	}
-
-	public FastGridCellAddress ChangeColumn(int? col) {
-		return new FastGridCellAddress(Row, col, IsGridHeader);
-	}
+	public FastGridCellAddress ChangeColumn(int? col) => new(Row, col, IsGridHeader);
 
 	public bool IsCell => Row.HasValue && Column.HasValue;
 
@@ -44,19 +26,11 @@ public readonly struct FastGridCellAddress {
 
 	public bool IsEmpty => Row == null && Column == null && !IsGridHeader;
 
-	public bool TestCell(int row, int col) {
-		return row == Row && col == Column;
-	}
+	public bool TestCell(int row, int col) => row == Row && col == Column;
 
-	public static bool operator ==(FastGridCellAddress a, FastGridCellAddress b) {
-		return a.Row == b.Row && a.Column == b.Column && a.IsGridHeader == b.IsGridHeader;
-	}
+	public static bool operator ==(FastGridCellAddress a, FastGridCellAddress b) => a.Equals(b);
 
-	public static bool operator !=(FastGridCellAddress a, FastGridCellAddress b) {
-		return !(a == b);
-	}
+	public static bool operator !=(FastGridCellAddress a, FastGridCellAddress b) => !a.Equals(b);
 
-	public override string ToString() {
-		return $"Cell : ({Column}, {Row})";
-	}
+	public override string ToString() => $"Cell : ({Column}, {Row})";
 }

@@ -1,5 +1,4 @@
-﻿using System;
-using System.Reflection;
+using System;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -8,12 +7,12 @@ namespace FastWpfGrid;
 
 public partial class FastGridControl {
 	private void RenderGrid() {
-		//Cursor = Cursors.Wait;
-		if (_drawBuffer == null) {
+		if (hasDisposed || _drawBuffer == null) {
 			ClearInvalidation();
 			return;
 		}
-		using (_drawBuffer.GetBitmapContext()) {
+
+		using (BitmapContext context = _drawBuffer.GetBitmapContext()) {
 			int colsToRender = VisibleColumnCount;
 			int rowsToRender = VisibleRowCount;
 
@@ -24,11 +23,11 @@ public partial class FastGridControl {
 			}
 
 			if (!_isInvalidated || _isInvalidatedAll) {
-				_drawBuffer.Clear(BackgroundColor);
+				WriteableBitmapExtensions.ClearContext(context, BackgroundColor);
 			}
 
 			if (ShouldDrawGridHeader()) {
-				RenderGridHeader();
+				RenderGridHeader(context);
 			}
 
 			// render frozen rows
@@ -37,11 +36,10 @@ public partial class FastGridControl {
 					col < FirstVisibleColumnScrollIndex + _columnSizes.FrozenCount + colsToRender;
 					col++
 				) {
-					//if (!ShouldDrawCell(row, col)) {
-					//	continue;
-					//}
-
-					RenderCell(row, col);
+					if (row < 0 || col < 0 || row >= _realRowCount || col >= _realColumnCount) {
+						continue;
+					}
+					RenderCell(context, row, col);
 				}
 			}
 
@@ -51,471 +49,262 @@ public partial class FastGridControl {
 				row++
 			) {
 				for (int col = 0; col < _columnSizes.FrozenCount; col++) {
+					if (row < 0 || col < 0 || row >= _realRowCount || col >= _realColumnCount) {
+						continue;
+					}
 					if (!ShouldDrawCell(row, col)) {
 						continue;
 					}
-
-					RenderCell(row, col);
+					RenderCell(context, row, col);
 				}
 			}
 
 			// render cells
 			for (int row = FirstVisibleRowScrollIndex + _rowSizes.FrozenCount; row < FirstVisibleRowScrollIndex + _rowSizes.FrozenCount + rowsToRender; row++) {
+				if (row < 0 || row >= _realRowCount) {
+					continue;
+				}
 				for (int col = FirstVisibleColumnScrollIndex + _columnSizes.FrozenCount; col < FirstVisibleColumnScrollIndex + _columnSizes.FrozenCount + colsToRender; col++) {
-					if (row < 0 || col < 0 || row >= _realRowCount || col >= _realColumnCount) {
+					if (col < 0 || col >= _realColumnCount) {
 						continue;
 					}
-
 					if (!ShouldDrawCell(row, col)) {
 						continue;
 					}
-
-					RenderCell(row, col);
+					RenderCell(context, row, col);
 				}
 			}
 
 			// render frozen row headers
 			for (int row = 0; row < _rowSizes.FrozenCount; row++) {
-				if (!ShouldDrawRowHeader(row)) {
+				if (row < 0 || row >= _realRowCount || !ShouldDrawRowHeader(row)) {
 					continue;
 				}
-
-				RenderRowHeader(row);
+				RenderRowHeader(context, row);
 			}
 
 			// render row headers
 			for (int row = FirstVisibleRowScrollIndex + _rowSizes.FrozenCount; row < FirstVisibleRowScrollIndex + _rowSizes.FrozenCount + rowsToRender; row++) {
-				if (row < 0 || row >= _realRowCount) {
+				if (row < 0 || row >= _realRowCount || !ShouldDrawRowHeader(row)) {
 					continue;
 				}
-
-				if (!ShouldDrawRowHeader(row)) {
-					continue;
-				}
-
-				RenderRowHeader(row);
+				RenderRowHeader(context, row);
 			}
 
 			// render frozen column headers
 			for (int col = 0; col < _columnSizes.FrozenCount; col++) {
-				if (!ShouldDrawColumnHeader(col)) {
+				if (col < 0 || col >= _realColumnCount || !ShouldDrawColumnHeader(col)) {
 					continue;
 				}
-
-				RenderColumnHeader(col);
+				RenderColumnHeader(context, col);
 			}
-
 
 			// render column headers
 			for (int col = FirstVisibleColumnScrollIndex + _columnSizes.FrozenCount; col < FirstVisibleColumnScrollIndex + _columnSizes.FrozenCount + colsToRender; col++) {
-				if (col < 0 || col >= _realColumnCount) {
+				if (col < 0 || col >= _realColumnCount || !ShouldDrawColumnHeader(col)) {
 					continue;
 				}
-
-				if (!ShouldDrawColumnHeader(col)) {
-					continue;
-				}
-
-				RenderColumnHeader(col);
+				RenderColumnHeader(context, col);
 			}
 		}
-		if (_isInvalidatedAll) {
-			//Debug.WriteLine("Render full grid: {0} ms", Math.Round((DateTime.Now - start).TotalMilliseconds));
-		}
+
 		ClearInvalidation();
-		//Cursor = null;
-
-
 		FinishInvalidating?.Invoke();
 		Model?.OnInvalidatingFinished();
-
-
 	}
 
-	private void RenderGridHeader() {
+	private void RenderGridHeader(BitmapContext context) {
 		if (Model == null) {
 			return;
 		}
 
-		IFastGridCell cell = Model.GetGridHeader(this);
+		FastGridCell cell = Model.GetGridHeader(this);
 		IntRect rect = GetGridHeaderRect();
-		RenderCell(
-			cell: cell,
-			rect: rect,
-			selectedTextColor: null,
-			borderColor: null,
-			bgColor: HeaderBackground,
-			cellAddr: FastGridCellAddress.GridHeader,
-			alignment: cell.Alignment
-		);
+		RenderCellCore(context, cell, rect, null, HeaderBackground, FastGridCellAddress.GridHeader);
 	}
 
-	private void RenderColumnHeader(int col) {
-		IFastGridCell cell = GetColumnHeader(col);
-
-		Color? selectedBgColor = null;
-		if (col == CurrentCell.Column) {
-			selectedBgColor = HeaderCurrentBackground;
-		}
-
-		IntRect rect = GetColumnHeaderRect(col);
-		Color? cellBackground = null;
-		if (cell != null) {
-			cellBackground = cell.BackgroundColor;
-		}
-
-		Color? hoverColor = null;
-		if (col == _mouseOverColumnHeader) {
-			hoverColor = MouseOverRowColor;
-		}
-
-		RenderCell(
-			cell: cell,
-			rect: rect,
-			selectedTextColor: null,
-			borderColor: null,
-			bgColor: hoverColor ?? selectedBgColor ?? cellBackground ?? HeaderBackground,
-			cellAddr: new FastGridCellAddress(null, col),
-			alignment: cell.Alignment
-		);
-	}
-
-	private void RenderRowHeader(int row) {
-		IFastGridCell cell = GetRowHeader(row);
-
-		Color? selectedBgColor = null;
-		if (row == CurrentCell.Row) {
-			selectedBgColor = HeaderCurrentBackground;
-		}
-
-		IntRect rect = GetRowHeaderRect(row);
-		Color? cellBackground = null;
-		if (cell != null) {
-			cellBackground = cell.BackgroundColor;
-		}
-
-		Color? hoverColor = null;
-		if (row == _mouseOverRowHeader) {
-			hoverColor = MouseOverRowColor;
-		}
-
-		RenderCell(
-			cell: cell,
-			rect: rect,
-			selectedTextColor: null,
-			borderColor: null,
-			bgColor: hoverColor ?? selectedBgColor ?? cellBackground ?? HeaderBackground,
-			cellAddr: new FastGridCellAddress(row, null),
-			alignment: cell.Alignment
-		);
-	}
-
-	private void RenderCell(int row, int col) {
-		IntRect rect = GetCellRect(row, col);
-		IFastGridCell cell = GetCell(row, col);
-		if (cell == null) {
+	private void RenderColumnHeader(BitmapContext context, int col) {
+		if (!TryGetColumnHeader(col, out FastGridCell cell)) {
 			return;
 		}
+
+		Color? selectedBgColor = col == CurrentCell.Column ? HeaderCurrentBackground : null;
+		Color? hoverColor = col == _mouseOverColumnHeader ? MouseOverRowColor : null;
+		IntRect rect = GetColumnHeaderRect(col);
+
+		RenderCellCore(
+			context,
+			cell,
+			rect,
+			selectedTextColor: null,
+			bgColor: hoverColor ?? selectedBgColor ?? cell.BackgroundColor ?? HeaderBackground,
+			cellAddr: new FastGridCellAddress(null, col)
+		);
+	}
+
+	private void RenderRowHeader(BitmapContext context, int row) {
+		if (!TryGetRowHeader(row, out FastGridCell cell)) {
+			return;
+		}
+
+		Color? selectedBgColor = row == CurrentCell.Row ? HeaderCurrentBackground : null;
+		Color? hoverColor = row == _mouseOverRowHeader ? MouseOverRowColor : null;
+		IntRect rect = GetRowHeaderRect(row);
+
+		RenderCellCore(
+			context,
+			cell,
+			rect,
+			selectedTextColor: null,
+			bgColor: hoverColor ?? selectedBgColor ?? cell.BackgroundColor ?? HeaderBackground,
+			cellAddr: new FastGridCellAddress(row, null)
+		);
+	}
+
+	private void RenderCell(BitmapContext context, int row, int col) {
+		if (!TryGetCell(row, col, out FastGridCell cell)) {
+			return;
+		}
+
+		IntRect rect = GetCellRect(row, col);
 		Color? selectedBgColor = null;
 		Color? selectedTextColor = null;
 		Color? hoverRowColor = null;
-		Color? borderColor = null;
-		if (CurrentCell.TestCell(row, col)/* || _selectedCells.Contains(new FastGridCellAddress(row, col))*/
-			|| Selection.Contains(col, row)) {
+
+		if (CurrentCell.TestCell(row, col) || Selection.Contains(col, row)) {
 			selectedBgColor = SelectedColor;
 			selectedTextColor = SelectedTextColor;
-			borderColor = Colors.Red;
-		}
-		if (EnableMouseHoverCellBackground) {
-			if (row == _mouseOverRow) {
-				hoverRowColor = MouseOverRowColor;
-			}
-
-			if (col == _mouseOverColumn) {
-				hoverRowColor = MouseOverRowColor;
-			}
 		}
 
-		Color? cellBackground = null;
-		if (cell != null) {
-			cellBackground = cell.BackgroundColor;
+		if (EnableMouseHoverCellBackground && (row == _mouseOverRow || col == _mouseOverColumn)) {
+			hoverRowColor = MouseOverRowColor;
 		}
 
-		RenderCell(cell,
-			rect: rect,
+		RenderCellCore(
+			context,
+			cell,
+			rect,
 			selectedTextColor: selectedTextColor,
-			borderColor: borderColor,
-			bgColor: selectedBgColor ?? hoverRowColor ?? cellBackground ?? GetAlternateBackground(row),
-			cellAddr: new FastGridCellAddress(row, col),
-			alignment: cell.Alignment
+			bgColor: selectedBgColor ?? hoverRowColor ?? cell.BackgroundColor ?? GetAlternateBackground(row),
+			cellAddr: new FastGridCellAddress(row, col)
 		);
 	}
 
-	private int GetCellContentHeight(IFastGridCell cell) {
-		if (cell == null) {
+	private int GetCellContentHeight(in FastGridCell cell) {
+		string? text = cell.Text;
+		GlyphFont font = GetFont(cell.IsBold, cell.IsItalic);
+		if (string.IsNullOrEmpty(text)) {
+			return font.TextHeight;
+		}
+		return Math.Max(font.TextHeight, font.GetTextHeight(text));
+	}
+
+	private int GetCellContentWidth(in FastGridCell cell, int? maxSize = null) {
+		string? text = cell.Text;
+		if (string.IsNullOrEmpty(text)) {
 			return 0;
 		}
-
-		GlyphFont font = GetFont(false, false);
-		int res = font.TextHeight;
-		for (int i = 0; i < cell.BlockCount; i++) {
-			IFastGridCellBlock block = cell.GetBlock(i);
-			if (block.BlockType != FastGridBlockType.Text) {
-				continue;
-			}
-
-			string text = block.TextData;
-			if (text == null) {
-				continue;
-			}
-
-			int hi = font.GetTextHeight(text);
-			if (hi > res) {
-				res = hi;
-			}
-		}
-		return res;
+		GlyphFont font = GetFont(cell.IsBold, cell.IsItalic);
+		return font.GetTextWidth(text.AsSpan(), maxSize);
 	}
 
-	private int GetCellContentWidth(IFastGridCell cell, int? maxSize = null) {
-		if (cell == null) {
-			return 0;
-		}
-
-		int count = cell.BlockCount;
-
-		int width = 0;
-		width += AutoSizeExtraPadding;
-		for (int i = 0; i < count; i++) {
-			IFastGridCellBlock block = cell.GetBlock(i);
-			if (block == null) {
-				continue;
-			}
-
-			if (i > 0) {
-				width += BlockPadding;
-			}
-
-			switch (block.BlockType) {
-				case FastGridBlockType.Text:
-					string text = block.TextData;
-					GlyphFont font = GetFont(block.IsBold, block.IsItalic);
-					width += font.GetTextWidth(text, maxSize);
-					break;
-				case FastGridBlockType.Image:
-					width += block.ImageWidth;
-					break;
-			}
-
-		}
-		return width;
-	}
-
-	private int RenderBlock(int index, int leftPos, int rightPos, Color? selectedTextColor, Color bgColor, IntRect rectContent, IFastGridCellBlock block, FastGridCellAddress cellAddr, RenderTextAlignment alignment, bool isHoverCell) {
-		bool renderBlock = true;
-		if (block.MouseHoverBehaviour == MouseHoverBehaviours.HideWhenMouseOut && !isHoverCell) {
-			renderBlock = false;
-		}
-
-		int width = 0, top = 0, height = 0;
-
-		switch (block.BlockType) {
-			case FastGridBlockType.Text:
-				GlyphFont font = GetFont(block.IsBold, block.IsItalic);
-				int textHeight = font.GetTextHeight(block.TextData);
-				width = font.GetTextWidth(block.TextData, _columnSizes.MaxSize);
-				height = textHeight;
-				top = rectContent.Top + (int)Math.Round((rectContent.Height / 2.0) - (textHeight / 2.0));
-				break;
-			case FastGridBlockType.Image:
-				top = rectContent.Top + (int)Math.Round((rectContent.Height / 2.0) - (block.ImageHeight / 2.0));
-				height = block.ImageHeight;
-				width = block.ImageWidth;
-				break;
-		}
-
-		int CalculateStartPos(int _w) {
-			return (alignment switch {
-				RenderTextAlignment.Left => leftPos,
-				RenderTextAlignment.Center => leftPos + ((rightPos - leftPos - _w) / 2),
-				RenderTextAlignment.Right => rightPos - _w,
-				_ => throw new NotImplementedException(alignment.ToString()),
-			}) + block.OffsetX;
-		}
-
-		if (renderBlock && block.CommandParameter != null) {
-			IntRect activeRect = new IntRect(new IntPoint(CalculateStartPos(width), top), new IntSize(width, height)).GrowSymmetrical(1, 1);
-			ActiveRegion region = new() {
-				CommandParameter = block.CommandParameter,
-				Rect = activeRect,
-				Tooltip = block.ToolTip,
-			};
-			CurrentCellActiveRegions.Add(region);
-			if (_mouseCursorPoint.HasValue && activeRect.Contains(_mouseCursorPoint.Value)) {
-				_drawBuffer.FillRectangle(activeRect, ActiveRegionHoverFillColor);
-				CurrentHoverRegion = region;
-			}
-
-			bool renderRectangle = true;
-			if (block.MouseHoverBehaviour == MouseHoverBehaviours.HideButtonWhenMouseOut && !isHoverCell) {
-				renderRectangle = false;
-			}
-
-			if (renderRectangle) {
-				_drawBuffer.DrawRectangle(activeRect, ActiveRegionFrameColor);
-			}
-		}
-
-		switch (block.BlockType) {
-			case FastGridBlockType.Text:
-				if (renderBlock) {
-					string[] splits = block.TextData?.Split('\n') ?? Array.Empty<string>();
-					int _top = top;
-					foreach (string item in splits) {
-						GlyphFont font = GetFont(block.IsBold, block.IsItalic);
-						width = font.GetTextWidth(item, _columnSizes.MaxSize);
-						IntPoint textOrigin = new(CalculateStartPos(width), _top);
-						_drawBuffer.DrawString(
-							x0: textOrigin.X,
-							y0: textOrigin.Y,
-							cliprect: rectContent,
-							fontColor: selectedTextColor ?? block.FontColor ?? CellFontColor,
-							bgColor: UseClearType ? bgColor : null,
-							font: font,
-							text: item
-						);
-						_top += 15;
-					}
-				}
-				break;
-			case FastGridBlockType.Image:
-				if (renderBlock) {
-					IntPoint imgOrigin = new(CalculateStartPos(block.ImageWidth), top);
-					ImageHolder image = GetImage(block.ImageSource, block.ImageWidth, block.ImageHeight);
-					_drawBuffer.Blit(
-						destPosition: new Point(imgOrigin.X, imgOrigin.Y),
-						source: image.Bitmap,
-						sourceRect: new Rect(0, 0, block.ImageWidth, block.ImageHeight),
-						color: image.KeyColor,
-						blendMode: image.BlendMode
-					);
-				}
-				break;
-		}
-
-		return width;
-	}
-
-	private void RenderCell(IFastGridCell cell, IntRect rect, Color? selectedTextColor, Color? borderColor, Color bgColor, FastGridCellAddress cellAddr, RenderTextAlignment alignment) {
+	private void RenderCellCore(
+		BitmapContext context,
+		in FastGridCell cell,
+		IntRect rect,
+		Color? selectedTextColor,
+		Color bgColor,
+		FastGridCellAddress cellAddr
+	) {
 		bool isHoverCell = !cellAddr.IsEmpty && cellAddr == _mouseOverCell;
-
 		if (isHoverCell) {
 			_mouseOverCellIsTrimmed = false;
-			CurrentCellActiveRegions.Clear();
-			CurrentHoverRegion = null;
 		}
 
-		if (cell == null) {
+		WriteableBitmapExtensions.DrawRectangleContext(context, rect, GridLineColor);
+		IntRect interior = rect.GrowSymmetrical(-1, -1);
+		if (interior.Width <= 0 || interior.Height <= 0) {
 			return;
 		}
 
-		IntRect rectContent = GetContentRect(rect);
-		_drawBuffer.DrawRectangle(rect, GridLineColor);
-		_drawBuffer.FillRectangle(rect.GrowSymmetrical(-1, -1), bgColor);
-		//if (borderColor != null) {
-		//	//
-		//	_drawBuffer.DrawRectangle(new IntRect(
-		//		new IntPoint(rect.Left + 0, rect.Top + 0),
-		//		new IntSize(rect.Width - 2, rect.Height - 2)
-		//	), borderColor.Value);
-		//}
+		WriteableBitmapExtensions.FillRectangleContext(context, interior, bgColor);
 
-		int count = cell.BlockCount;
-		int rightCount = cell.RightAlignBlockCount;
-		int leftCount = count - rightCount;
-		int leftPos = rectContent.Left;
-		int rightPos = rectContent.Right;
+		if (cell.BorderColor is Color highlightBorder) {
+			WriteableBitmapExtensions.DrawRectangleContext(context, interior, highlightBorder);
+		}
 
-		for (int i = count - 1; i >= count - rightCount; i--) {
-			IFastGridCellBlock block = cell.GetBlock(i);
-			if (block == null) {
-				continue;
+		string? text = cell.Text;
+		if (!string.IsNullOrEmpty(text)) {
+			IntRect rectContent = GetContentRect(rect);
+			if (rectContent.Width > 0 && rectContent.Height > 0) {
+				GlyphFont font = GetFont(cell.IsBold, cell.IsItalic);
+				int textHeight = font.GetTextHeight(text);
+				int top = rectContent.Top + ((rectContent.Height - textHeight) / 2);
+				int leftPos = rectContent.Left;
+				int rightPos = rectContent.Right;
+				int maxRenderedWidth = 0;
+
+				Color effectiveFontColor = selectedTextColor ?? cell.FontColor ?? CellFontColor;
+				Color? clearTypeBg = UseClearType ? bgColor : null;
+				RenderTextAlignment alignment = cell.Alignment;
+
+				ReadOnlySpan<char> remaining = text.AsSpan();
+				int lineTop = top;
+				while (true) {
+					int newlineIdx = remaining.IndexOf('\n');
+					ReadOnlySpan<char> line = newlineIdx >= 0 ? remaining[..newlineIdx] : remaining;
+					if (line.Length > 0 && line[^1] == '\r') {
+						line = line[..^1];
+					}
+
+					if (line.Length > 0 && lineTop <= rectContent.Bottom) {
+						int lineWidth = font.GetTextWidth(line, _columnSizes.MaxSize);
+						if (lineWidth > maxRenderedWidth) {
+							maxRenderedWidth = lineWidth;
+						}
+
+						int startX = alignment switch {
+							RenderTextAlignment.Left => leftPos,
+							RenderTextAlignment.Center => leftPos + ((rightPos - leftPos - lineWidth) / 2),
+							RenderTextAlignment.Right => rightPos - lineWidth,
+							_ => leftPos,
+						};
+						if (startX < leftPos) {
+							startX = leftPos;
+						}
+
+						LetterGlyphTool.DrawStringContext(
+							context,
+							startX,
+							lineTop,
+							rectContent,
+							effectiveFontColor,
+							clearTypeBg,
+							font,
+							line
+						);
+					}
+
+					if (newlineIdx < 0) {
+						break;
+					}
+					remaining = remaining[(newlineIdx + 1)..];
+					lineTop += font.LineHeight;
+				}
+
+				if (isHoverCell) {
+					_mouseOverCellIsTrimmed = maxRenderedWidth > rectContent.Width;
+				}
 			}
-
-			if (i < count - 1) {
-				rightPos -= BlockPadding;
-			}
-
-			int blockWi = RenderBlock(i, leftPos, rightPos, selectedTextColor, bgColor, rectContent, block, cellAddr, alignment, isHoverCell);
-			rightPos -= blockWi;
 		}
 
-		int startLeftPos = leftPos;
-
-		for (int i = 0; i < leftCount && leftPos < rightPos; i++) {
-			IFastGridCellBlock block = cell.GetBlock(i);
-			if (block == null) {
-				continue;
-			}
-
-			if (i > 0) {
-				leftPos += BlockPadding;
-			}
-
-			int blockWidth;
-			if (block.BlockType == FastGridBlockType.Image) {
-				blockWidth = RenderBlock(i, startLeftPos, rightPos, selectedTextColor, bgColor, rectContent, block, cellAddr, block.Alignment, isHoverCell);
-				startLeftPos += blockWidth;
-			} else {
-				blockWidth = RenderBlock(i, startLeftPos, rightPos, selectedTextColor, bgColor, rectContent, block, cellAddr, alignment, isHoverCell);
-			}
-
-			leftPos += blockWidth;
+		if (cell.Decoration == CellDecoration.StrikeOutHorizontal && _drawBuffer != null) {
+			_drawBuffer.DrawLine(rect.Left, rect.Top + (rect.Height / 2), rect.Right, rect.Top + (rect.Height / 2), cell.DecorationColor ?? Colors.Black);
 		}
-		switch (cell.Decoration) {
-			case CellDecoration.StrikeOutHorizontal:
-				_drawBuffer.DrawLine(rect.Left, rect.Top + (rect.Height / 2), rect.Right, rect.Top + (rect.Height / 2), cell.DecorationColor ?? Colors.Black);
-				break;
-		}
-		if (isHoverCell) {
-			_mouseOverCellIsTrimmed = leftPos > rightPos;
-		}
-	}
-
-	public static ImageHolder GetImage(string source, int imageWidth, int imageHeight) {
-		lock (_imageCache) {
-			if (_imageCache.TryGetValue(source, out ImageHolder value)) {
-				return value;
-			}
-		}
-		string packUri;
-		if (source.StartsWith("raw::")) {
-			packUri = source.Substring(5);
-		} else {
-			packUri = "pack://application:,,,/" + Assembly.GetEntryAssembly().GetName().Name + ";component/" + source.TrimStart('/');
-		}
-		BitmapImage bmImage = new();
-		bmImage.BeginInit();
-		bmImage.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-		bmImage.UriSource = new Uri(packUri, UriKind.Absolute);
-		bmImage.DecodePixelWidth = imageWidth;
-		bmImage.DecodePixelHeight = imageHeight;
-		bmImage.EndInit();
-		WriteableBitmap wbmp = new(bmImage);
-
-		if (wbmp.Format != PixelFormats.Bgra32) {
-			wbmp = new WriteableBitmap(new FormatConvertedBitmap(wbmp, PixelFormats.Bgra32, null, 0));
-		}
-
-		ImageHolder image = new(wbmp, bmImage);
-		lock (_imageCache) {
-			_imageCache[source] = image;
-		}
-		return image;
 	}
 
 	private void ScrollContent(int row, int column) {
-		if (row == FirstVisibleRowScrollIndex && column == FirstVisibleColumnScrollIndex) {
+		if (_drawBuffer == null || (row == FirstVisibleRowScrollIndex && column == FirstVisibleColumnScrollIndex)) {
 			return;
 		}
 
@@ -532,12 +321,11 @@ public partial class FastGridControl {
 					_drawBuffer.ScrollY(scrollY, GetFrozenColumnsRect());
 				}
 			}
-			// if row heights are changed, invalidate all
 			if (CountVisibleRowHeights()) {
 				InvalidateAll();
 			}
 			OnScrolledModelRows();
-
+			RememberScroll();
 			return;
 		}
 
@@ -555,14 +343,13 @@ public partial class FastGridControl {
 				}
 			}
 			OnScrolledModelColumns();
-
+			RememberScroll();
 			return;
 		}
 
 		bool changedRow = FirstVisibleRowScrollIndex != row;
 		bool changedCol = FirstVisibleColumnScrollIndex != column;
 
-		// render all
 		using (InvalidationContext ctx = CreateInvalidationContext()) {
 			FirstVisibleRowScrollIndex = row;
 			FirstVisibleColumnScrollIndex = column;
@@ -576,9 +363,7 @@ public partial class FastGridControl {
 		if (changedCol) {
 			OnScrolledModelColumns();
 		}
-	}
-}
 
-public enum RenderTextAlignment {
-	Left, Center, Right
+		RememberScroll();
+	}
 }

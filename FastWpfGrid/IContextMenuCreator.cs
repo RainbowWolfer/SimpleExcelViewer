@@ -1,8 +1,9 @@
-﻿using System.Windows.Controls;
+using System.Windows.Controls;
 
 namespace FastWpfGrid;
 
-public interface IContextMenuCreator {
+public interface IContextMenuCreator
+{
 	bool CanShow();
 
 	ContextMenu CreateContextMenu();

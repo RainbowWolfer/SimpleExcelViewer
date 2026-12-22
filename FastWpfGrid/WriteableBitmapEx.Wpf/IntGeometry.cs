@@ -1,129 +1,86 @@
-﻿namespace System.Windows.Media.Imaging;
+namespace System.Windows.Media.Imaging;
 
-internal struct IntRect
-{
+internal struct IntRect {
 	public int Left, Top, Right, Bottom;
 
-	public int Width
-	{
+	public readonly int Width {
 		get => Right - Left + 1;
-		set => Right = Left + value - 1;
 	}
 
-	public int Height
-	{
+	public readonly int Height {
 		get => Bottom - Top + 1;
-		set => Bottom = Top + value - 1;
 	}
 
-	public IntPoint TopLeft
-	{
-		get => new(Left, Top);
-		set
-		{
+	public IntPoint TopLeft {
+		readonly get => new(Left, Top);
+		set {
 			Left = value.X;
 			Top = value.Y;
 		}
 	}
 
-	public IntPoint BottomRight
-	{
-		get => new(Right, Bottom);
-		set
-		{
+	public IntPoint BottomRight {
+		readonly get => new(Right, Bottom);
+		set {
 			Right = value.X;
 			Bottom = value.Y;
 		}
 	}
 
-	public IntSize Size
-	{
-		get => new(Width, Height);
-		set
-		{
-			Width = value.Width;
-			Height = value.Height;
-		}
-	}
+	public readonly IntSize Size => new(Width, Height);
 
-	public IntRect(IntPoint topLeft, IntSize size)
-	{
+	public IntRect(IntPoint topLeft, IntSize size) {
 		Left = topLeft.X;
 		Top = topLeft.Y;
 		Right = topLeft.X + size.Width - 1;
 		Bottom = topLeft.Y + size.Height - 1;
 	}
 
-	public IntRect(IntPoint topLeft, IntPoint bottomRight)
-	{
+	public IntRect(IntPoint topLeft, IntPoint bottomRight) {
 		Left = topLeft.X;
 		Top = topLeft.Y;
 		Right = bottomRight.X;
 		Bottom = bottomRight.Y;
 	}
 
-	public IntRect GrowSymmetrical(int dWidth2, int dHeight2)
-	{
-		return new IntRect(
-			new IntPoint(Left - dWidth2, Top - dHeight2),
-			new IntSize(Width + (2 * dWidth2), Height + (2 * dHeight2))
-			);
-	}
+	public readonly IntRect GrowSymmetrical(int dWidth2, int dHeight2) => new(
+		new IntPoint(Left - dWidth2, Top - dHeight2),
+		new IntSize(Width + (2 * dWidth2), Height + (2 * dHeight2))
+	);
 
-	public Rect ToRect()
-	{
-		return new Rect(Left, Top, Width, Height);
-	}
+	public readonly Rect ToRect() => new(Left, Top, Width, Height);
 
-	public IntRect Translate(IntPoint pt)
-	{
-		return new IntRect(TopLeft.Translate(pt), Size);
-	}
+	public readonly IntRect Translate(IntPoint pt) => new(TopLeft.Translate(pt), Size);
 
-	public bool Contains(Point pt)
-	{
-		return pt.X >= Left && pt.X <= Right && pt.Y >= Top && pt.Y <= Bottom;
-	}
+	public readonly bool Contains(Point pt) => pt.X >= Left && pt.X <= Right && pt.Y >= Top && pt.Y <= Bottom;
 }
 
-internal struct IntPoint
-{
-	public int X, Y;
+internal struct IntPoint(int x, int y) {
+	public int X = x, Y = y;
 
-	public IntPoint(int x, int y)
-	{
-		X = x;
-		Y = y;
-	}
-
-	public IntPoint Translate(IntPoint pt)
-	{
-		return new IntPoint(X + pt.X, Y + pt.Y);
-	}
+	public readonly IntPoint Translate(IntPoint pt) => new(X + pt.X, Y + pt.Y);
 }
 
-internal struct IntSize
-{
-	public int Width, Height;
-
-	public IntSize(int width, int height)
-	{
-		Width = width;
-		Height = height;
-	}
+internal struct IntSize(int width, int height) {
+	public int Width = width, Height = height;
 }
 
-internal static partial class WriteableBitmapExtensions
-{
-	public static void FillRectangle(this WriteableBitmap bmp, IntRect rect, Color color)
-	{
-		int col = ConvertColor(color);
-		bmp.FillRectangle(rect.Left, rect.Top, rect.Right + 1, rect.Bottom + 1, col);
+internal static partial class WriteableBitmapExtensions {
+	public static void FillRectangle(this WriteableBitmap bmp, IntRect rect, Color color) {
+		using BitmapContext context = bmp.GetBitmapContext();
+		FillRectangleContext(context, rect, color);
 	}
 
-	public static void DrawRectangle(this WriteableBitmap bmp, IntRect rect, Color color)
-	{
-		int col = ConvertColor(color);
-		bmp.DrawRectangle(rect.Left, rect.Top, rect.Right, rect.Bottom, col);
+	public static void DrawRectangle(this WriteableBitmap bmp, IntRect rect, Color color) {
+		using BitmapContext context = bmp.GetBitmapContext();
+		DrawRectangleContext(context, rect, color);
+	}
+
+	public static void FillRectangleContext(BitmapContext context, IntRect rect, Color color) {
+		FillRectangleContext(context, rect.Left, rect.Top, rect.Right + 1, rect.Bottom + 1, ConvertColor(color));
+	}
+
+	public static void DrawRectangleContext(BitmapContext context, IntRect rect, Color color) {
+		DrawRectangleContext(context, rect.Left, rect.Top, rect.Right, rect.Bottom, ConvertColor(color));
 	}
 }

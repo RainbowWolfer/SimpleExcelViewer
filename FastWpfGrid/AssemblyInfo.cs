@@ -1,4 +1,4 @@
-﻿using System.Windows.Markup;
+using System.Windows.Markup;
 
 [assembly: XmlnsDefinition("FastWpfGrid", "FastWpfGrid")]
 

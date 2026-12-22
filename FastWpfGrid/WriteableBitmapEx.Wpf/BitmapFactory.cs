@@ -1,4 +1,4 @@
-﻿#region Header
+#region Header
 //
 //   Project:           WriteableBitmapEx - WriteableBitmap extensions
 //   Description:       Collection of extension methods for the WriteableBitmap class.
@@ -44,27 +44,5 @@ internal static class BitmapFactory
 
 
 		return new WriteableBitmap(pixelWidth, pixelHeight, DpiDetector.DpiXKoef * 96.0, DpiDetector.DpiYKoef * 96.0, PixelFormats.Pbgra32, null);
-
-	}
-
-	/// <summary>
-	/// Converts the input BitmapSource to the Pbgra32 format WriteableBitmap which is internally used by the WriteableBitmapEx.
-	/// </summary>
-	/// <param name="source">The source bitmap.</param>
-	/// <returns></returns>
-	public static WriteableBitmap ConvertToPbgra32Format(BitmapSource source)
-	{
-		// Convert to Pbgra32 if it's a different format
-		if (source.Format == PixelFormats.Pbgra32)
-		{
-			return new WriteableBitmap(source);
-		}
-
-		FormatConvertedBitmap formatedBitmapSource = new();
-		formatedBitmapSource.BeginInit();
-		formatedBitmapSource.Source = source;
-		formatedBitmapSource.DestinationFormat = PixelFormats.Pbgra32;
-		formatedBitmapSource.EndInit();
-		return new WriteableBitmap(formatedBitmapSource);
 	}
 }

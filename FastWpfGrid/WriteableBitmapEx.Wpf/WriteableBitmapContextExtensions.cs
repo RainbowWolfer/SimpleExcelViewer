@@ -1,4 +1,4 @@
-﻿#region Header
+#region Header
 //
 //   Project:           WriteableBitmapEx - WriteableBitmap extensions
 //   Description:       Collection of extension methods for the WriteableBitmap class.
@@ -29,10 +29,7 @@ internal static partial class WriteableBitmapContextExtensions
 	/// <remarks>For WPF the BitmapContext will lock the bitmap. Call Dispose on the context to unlock</remarks>
 	/// <param name="bmp"></param>
 	/// <returns></returns>
-	public static BitmapContext GetBitmapContext(this WriteableBitmap bmp)
-	{
-		return new BitmapContext(bmp);
-	}
+	public static BitmapContext GetBitmapContext(this WriteableBitmap bmp) => new(bmp);
 
 	/// <summary>
 	/// Gets a BitmapContext within which to perform nested IO operations on the bitmap
@@ -41,8 +38,5 @@ internal static partial class WriteableBitmapContextExtensions
 	/// <param name="bmp">The bitmap.</param>
 	/// <param name="mode">The ReadWriteMode. If set to ReadOnly, the bitmap will not be invalidated on dispose of the context, else it will</param>
 	/// <returns></returns>
-	public static BitmapContext GetBitmapContext(this WriteableBitmap bmp, ReadWriteMode mode)
-	{
-		return new BitmapContext(bmp, mode);
-	}
+	public static BitmapContext GetBitmapContext(this WriteableBitmap bmp, ReadWriteMode mode) => new(bmp, mode);
 }

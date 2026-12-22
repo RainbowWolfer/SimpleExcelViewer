@@ -1,51 +1,52 @@
-﻿using RW.Common;
-using RW.Common.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Input;
-using System.Windows.Media;
 
 namespace FastWpfGrid;
 
-public abstract class FastGridModelBase : BindModelBaseEx, IFastGridModel, IFastGridCell, IFastGridCellBlock {
-	public event TypedEventHandler<FastGridModelBase, SelectionRect> AfterSelectionChanged;
-	public event Action Loaded;
+public delegate void AfterSelectionChanged(FastGridModelBase sender, SelectionRect? selectionRect);
 
-	private readonly List<IFastGridView> _grids = [];
+public abstract class FastGridModelBase : BindableBaseInternal, IFastGridModel {
+	public event AfterSelectionChanged? AfterSelectionChanged;
+	public event Action? Loaded;
 
-	private int? _requestedRow;
-	private int? _requestedColumn;
+	private readonly List<WeakReference<IFastGridView>> _grids = [];
 
-	private HashSet<int> _frozenRows = [];
-	private HashSet<int> _hiddenRows = [];
-	private HashSet<int> _frozenColumns = [];
-	private HashSet<int> _hiddenColumns = [];
+	public HashSet<int> HiddenRows { get; private set; } = [];
+	public HashSet<int> FrozenRows { get; private set; } = [];
+	public HashSet<int> HiddenColumns { get; private set; } = [];
+	public HashSet<int> FrozenColumns { get; private set; } = [];
 
-
-	public int FrozenRowsCount => _frozenRows.Count;
-	public int FrozenColumnsCount => _frozenColumns.Count;
+	public FastGridLayout Layout {
+		get;
+		set {
+			if (value is null) {
+				return;
+			}
+			field = value;
+			ApplyLayout();
+		}
+	} = new FastGridLayout();
 
 	private bool hasLoaded = false;
-
 	private FastGridCellAddress currentSelectedCell = new();
 
 	public virtual bool EnableDragReorderColumn { get; protected set; } = false;
 
-	public int ColumnCount { get; protected set; }
+	public int ColumnCount {
+		get => GetProperty(() => ColumnCount);
+		protected set => SetProperty(() => ColumnCount, value);
+	}
 
-	public int RowCount { get; private set; }
+	public int RowCount {
+		get => GetProperty(() => RowCount);
+		protected set => SetProperty(() => RowCount, value);
+	}
 
-	public FastGridModelBase(int columnCount, int rowCount) {
+	protected FastGridModelBase(int columnCount, int rowCount) {
 		ColumnCount = columnCount;
 		RowCount = rowCount;
-
-		_hiddenRows = GetHiddenRows();
-		_hiddenColumns = GetHiddenColumns();
-
-		_frozenRows = GetFrozenRows();
-		_frozenColumns = GetFrozenColumns();
-
 	}
 
 	public virtual void UpdateRowCount(int rowCount) {
@@ -58,209 +59,128 @@ public abstract class FastGridModelBase : BindModelBaseEx, IFastGridModel, IFast
 		NotifyRefresh(new NotifyRefreshParameter(false));
 	}
 
-	public virtual void UpdateColumnAndRowCount(int columnCount, int rowCount) {
+	public virtual void UpdateColumnAndRowCount(int columnCount, int rowCount, bool recountColumnWidths = false) {
 		ColumnCount = columnCount;
 		RowCount = rowCount;
-		NotifyRefresh(new NotifyRefreshParameter(false));
+		NotifyRefresh(new NotifyRefreshParameter(recountColumnWidths));
 	}
 
-	public virtual string GetCellText(int row, int column) {
-		return string.Format("Row={0}, Column={1}", row + 1, column + 1);
-	}
+	public virtual string GetCellText(int row, int column) => $"Row={row + 1}, Column={column + 1}";
 
-	public virtual IFastGridCell GetCell(IFastGridView view, int row, int column) {
-		_requestedRow = row;
-		_requestedColumn = column;
-		return this;
-	}
+	public virtual FastGridCell GetCell(IFastGridView view, int row, int column) => FastGridCell.CreateText(GetCellText(row, column));
 
-	public virtual string GetRowHeaderText(int row) {
-		return (row + 1).ToString();
-	}
+	public virtual string GetRowHeaderText(int row) => (row + 1).ToString();
 
-	public virtual IFastGridCell GetRowHeader(IFastGridView view, int row) {
-		_requestedRow = row;
-		_requestedColumn = null;
-		return this;
-	}
+	public virtual FastGridCell GetRowHeader(IFastGridView view, int row) => FastGridCell.CreateText(GetRowHeaderText(row));
 
-	public virtual IFastGridCell GetColumnHeader(IFastGridView view, int column) {
-		_requestedColumn = column;
-		_requestedRow = null;
-		return this;
-	}
+	public virtual string GetColumnHeaderText(int column) => $"Column {column + 1}";
 
-	public virtual IFastGridCell GetGridHeader(IFastGridView view) {
-		return new FastGridCellImpl();
-	}
+	public virtual FastGridCell GetColumnHeader(IFastGridView view, int column) => FastGridCell.CreateText(GetColumnHeaderText(column), RenderTextAlignment.Center, isBold: true);
 
-	public virtual string GetColumnHeaderText(int column) {
-		return "Column " + (column + 1).ToString();
-	}
+	public virtual FastGridCell GetGridHeader(IFastGridView view) => FastGridCell.Empty;
 
 	public virtual void AttachView(IFastGridView view) {
-		_grids.Add(view);
+		if (view is null) {
+			return;
+		}
+		DetachView(view);
+		_grids.Add(new WeakReference<IFastGridView>(view));
 	}
 
 	public virtual void DetachView(IFastGridView view) {
-		_grids.Remove(view);
+		for (int i = _grids.Count - 1; i >= 0; i--) {
+			if (!_grids[i].TryGetTarget(out IFastGridView? existing) || ReferenceEquals(existing, view)) {
+				_grids.RemoveAt(i);
+			}
+		}
+	}
+
+	protected void ForEachView(Action<IFastGridView> action) {
+		if (_grids.Count == 0) {
+			return;
+		}
+
+		if (_grids.Count == 1) {
+			if (_grids[0].TryGetTarget(out IFastGridView? only)) {
+				action(only);
+				return;
+			}
+			_grids.Clear();
+			return;
+		}
+
+		List<IFastGridView> alive = [];
+		for (int i = _grids.Count - 1; i >= 0; i--) {
+			if (_grids[i].TryGetTarget(out IFastGridView? view)) {
+				alive.Add(view);
+			} else {
+				_grids.RemoveAt(i);
+			}
+		}
+
+		for (int i = alive.Count - 1; i >= 0; i--) {
+			action(alive[i]);
+		}
+	}
+
+	private bool TryGetFirstView(out IFastGridView? view) {
+		for (int i = 0; i < _grids.Count; i++) {
+			if (!_grids[i].TryGetTarget(out view)) {
+				_grids.RemoveAt(i);
+				i--;
+				continue;
+			}
+			return true;
+		}
+		view = null;
+		return false;
 	}
 
 	public virtual void HandleCommand(IFastGridView view, FastGridCellAddress address, object commandParameter, ref bool handled) {
 	}
 
-	public virtual HashSet<int> GetHiddenColumns() {
-		return _hiddenColumns;
-	}
-
-	public virtual HashSet<int> GetFrozenColumns() {
-		return _frozenColumns;
-	}
-
-	public virtual HashSet<int> GetHiddenRows() {
-		return _hiddenRows;
-	}
-
-	public virtual HashSet<int> GetFrozenRows() {
-		return _frozenRows;
-	}
-
 	public void SetColumnArrange(HashSet<int> hidden, HashSet<int> frozen) {
-		_hiddenColumns = hidden;
-		_frozenColumns = frozen;
+		HiddenColumns = hidden;
+		FrozenColumns = frozen;
 		NotifyColumnArrangeChanged();
 	}
 
 	public void SetRowArrange(HashSet<int> hidden, HashSet<int> frozen) {
-		_hiddenRows = hidden;
-		_frozenRows = frozen;
+		HiddenRows = hidden;
+		FrozenRows = frozen;
 		NotifyRowArrangeChanged();
 	}
 
-	public virtual void SelectCell(int? row, int? column) {
-		_grids.ForEach(x => x.SelectCell(row, column));
-	}
+	public virtual void SelectCell(int? row, int? column) => ForEachView(view => view.SelectCell(row, column));
 
-	public virtual void SelectRect(SelectionRect rect) {
-		_grids.ForEach(x => x.SelectRect(rect));
-	}
+	public virtual void SelectRect(SelectionRect? rect) => ForEachView(view => view.SelectRect(rect));
 
-	public virtual void BringIntoView(SimpleCellAddress cell) {
-		_grids.ForEach(x => x.BringIntoView(cell));
-	}
+	public virtual void BringIntoView(SimpleCellAddress cell) => ForEachView(view => view.BringIntoView(cell));
 
-	public void SetColumnWidth(int width, params int[] columnIndexes) {
-		_grids.ForEach(x => x.SetColumnWidth(width, columnIndexes));
-	}
+	public void SetColumnWidth(int width, params int[] columnIndexes) => ForEachView(view => view.SetColumnWidth(width, columnIndexes));
 
 	public int GetColumnWidth(int columnIndex) {
-		return _grids.FirstOrDefault()?.GetColumnWidth(columnIndex) ?? -1;
-	}
-
-	public void AutoColumnWidth() {
-		_grids.ForEach(x => x.AutoColumnWidth());
-	}
-
-	public void InvalidateAll() {
-		_grids.ForEach(x => x.InvalidateAll());
-	}
-
-	public void InvalidateCell(int row, int column) {
-		_grids.ForEach(x => x.InvalidateModelCell(row, column));
-	}
-
-	public void InvalidateRowHeader(int row) {
-		_grids.ForEach(x => x.InvalidateModelRowHeader(row));
-	}
-
-	public void InvalidateColumnHeader(int column) {
-		_grids.ForEach(x => x.InvalidateModelColumnHeader(column));
-	}
-
-	public void NotifyAddedRows() {
-		_grids.ForEach(x => x.NotifyAddedRows());
-	}
-
-	public void NotifyRefresh(NotifyRefreshParameter parameter = null) {
-		_grids.ForEach(x => x.NotifyRefresh(parameter));
-	}
-
-	public void NotifyColumnArrangeChanged() {
-		_grids.ForEach(x => x.NotifyColumnArrangeChanged());
-	}
-
-	public void NotifyRowArrangeChanged() {
-		_grids.ForEach(x => x.NotifyRowArrangeChanged());
-	}
-
-	public virtual Color? BackgroundColor => null;
-
-	public virtual int BlockCount => 1;
-
-	public virtual int RightAlignBlockCount => 0;
-
-	public virtual IFastGridCellBlock GetBlock(int blockIndex) {
-		return this;
-	}
-
-	public virtual void HandleSelectionCommand(IFastGridView view, string command) {
-	}
-
-	public virtual string ToolTipText => null;
-
-	public virtual TooltipVisibilityMode ToolTipVisibility => TooltipVisibilityMode.Always;
-
-	public virtual FastGridBlockType BlockType => FastGridBlockType.Text;
-
-	public virtual bool IsItalic => false;
-
-	public virtual bool IsBold => false;
-
-	public virtual Color? FontColor => null;
-
-	public virtual string TextData {
-		get {
-			if (_requestedColumn == null && _requestedRow == null) {
-				return null;
-			}
-
-			if (_requestedColumn != null && _requestedRow != null) {
-				return GetCellText(_requestedRow.Value, _requestedColumn.Value);
-			}
-
-			if (_requestedColumn != null) {
-				return GetColumnHeaderText(_requestedColumn.Value);
-			}
-
-			if (_requestedRow != null) {
-				return GetRowHeaderText(_requestedRow.Value);
-			}
-
-			return null;
+		if (!TryGetFirstView(out IFastGridView? view) || view is null) {
+			return -1;
 		}
+		return view.GetColumnWidth(columnIndex);
 	}
 
-	public virtual string ImageSource => null;
+	public void AutoColumnWidth() => ForEachView(view => view.AutoColumnWidth());
 
-	public virtual int ImageWidth => 16;
+	public void InvalidateAll() => ForEachView(view => view.InvalidateAll());
 
-	public virtual int ImageHeight => 16;
+	public void InvalidateCell(int row, int column) => ForEachView(view => view.InvalidateModelCell(row, column));
 
-	public virtual MouseHoverBehaviours MouseHoverBehaviour => MouseHoverBehaviours.ShowAllWhenMouseOut;
+	public void InvalidateRowHeader(int row) => ForEachView(view => view.InvalidateModelRowHeader(row));
 
-	public virtual object CommandParameter => null;
+	public void InvalidateColumnHeader(int column) => ForEachView(view => view.InvalidateModelColumnHeader(column));
 
-	public virtual string ToolTip => null;
+	public void NotifyRefresh(NotifyRefreshParameter? parameter = null) => ForEachView(view => view.NotifyRefresh(parameter));
 
-	public virtual CellDecoration Decoration => CellDecoration.None;
+	public void NotifyColumnArrangeChanged() => ForEachView(view => view.NotifyColumnArrangeChanged());
 
-	public virtual Color? DecorationColor => null;
-
-	public virtual int? SelectedRowCountLimit => null;
-
-	public virtual int? SelectedColumnCountLimit => null;
-
-	public virtual RenderTextAlignment Alignment => RenderTextAlignment.Right;
+	public void NotifyRowArrangeChanged() => ForEachView(view => view.NotifyRowArrangeChanged());
 
 	public FastGridCellAddress CurrentSelectedCell {
 		get => currentSelectedCell;
@@ -273,48 +193,39 @@ public abstract class FastGridModelBase : BindModelBaseEx, IFastGridModel, IFast
 		}
 	}
 
-	public virtual string GetEditText(int row, int column) {
-		return GetCellText(row, column);
-	}
+	public void ApplyLayout() => ForEachView(view => view.ApplyLayout());
 
-	public virtual void UpdateColumnHeaderHeight(int height) {
-		_grids.ForEach(x => x.SetColumnHeaderHeight(height));
-	}
+	public virtual void UpdateColumnHeaderHeight(int height) => ForEachView(view => view.SetColumnHeaderHeight(height));
 
-	public virtual void UpdateRowHeaderWidth(int width) {
-		_grids.ForEach(x => x.SetRowHeaderWidth(width));
-	}
+	public virtual void UpdateRowHeaderWidth(int width) => ForEachView(view => view.SetRowHeaderWidth(width));
 
-	public virtual int? GetDesiredColumnHeaderHeight() {
-		return null;
-	}
+	public virtual int? GetColumnAutoPadding(int column) => null;
 
-	public virtual IContextMenuCreator GetContextMenu(IFastGridView grid, SelectionRect selectionRect, FastGridCellAddress cell) {
-		return null;
-	}
+	public virtual int? GetColumnMinWidth(int column) => null;
 
-	public virtual int GetRealRowIndex(int modelRow) {
-		return modelRow - _frozenRows.Count(x => x < modelRow);
-	}
+	public virtual int? GetColumnMaxWidth(int column) => null;
 
-	public virtual int GetModelRowIndex(int realRow) {
-		return realRow + _frozenRows.Count(x => x < realRow);
-	}
+	public virtual int? GetColumnDragMinWidth(int column) => null;
 
-	public SelectionRect GetSelectionRect() {
-		return _grids.FirstOrDefault()?.GetSelectionRect();
-	}
+	public virtual int? GetColumnDragMaxWidth(int column) => null;
 
-	//public int GetModelRowIndex(int realRow) {
-	//	return realRow + _frozenRows.Count(x => x < GetRealRowIndex(realRow));
-	//}
+	public virtual IContextMenuCreator? GetContextMenu(IFastGridView grid, SelectionRect? selectionRect, FastGridCellAddress cell) => null;
+
+	public virtual int GetRealRowIndex(int modelRow) => modelRow - FrozenRows.Count(x => x < modelRow);
+
+	public virtual int GetModelRowIndex(int realRow) => realRow + FrozenRows.Count(x => x < realRow);
+
+	public SelectionRect? GetSelectionRect() {
+		if (!TryGetFirstView(out IFastGridView? view) || view is null) {
+			return null;
+		}
+		return view.GetSelectionRect();
+	}
 
 	public virtual void OnSelectedCellChanged(FastGridCellAddress current) {
-
 	}
 
 	public virtual void HandleDoubleClickCell(IFastGridView view, FastGridCellAddress cell) {
-
 	}
 
 	public void OnInvalidatingFinished() {
@@ -325,30 +236,15 @@ public abstract class FastGridModelBase : BindModelBaseEx, IFastGridModel, IFast
 		OnLoaded();
 	}
 
-	public virtual void OnLoaded() {
-		Loaded?.Invoke();
-	}
+	public virtual void OnLoaded() => Loaded?.Invoke();
 
 	public virtual void OnColumnReorder(int startIndex, int targetIndex) {
-
 	}
 
-	public virtual void SelectionChanged(SelectionRect selectionRect) {
-		AfterSelectionChanged?.Invoke(this, selectionRect);
-	}
+	public virtual void SelectionChanged(SelectionRect? selectionRect) => AfterSelectionChanged?.Invoke(this, selectionRect);
 
-	public virtual EditingControlConfig RequestCellEditor(IFastGridView view, int row, int column, string inputText) {
-		return null;
-	}
-
-	public virtual bool HandleKeyDown(IFastGridView view, KeyEventArgs args) {
-		return false;
-	}
+	public virtual bool HandleKeyDown(IFastGridView view, KeyEventArgs args) => false;
 
 	public virtual void OnCellClicked(IFastGridView view, FastGridCellAddress cell) {
-
 	}
-
-	public int OffsetX { get; set; } = 0;
-
 }

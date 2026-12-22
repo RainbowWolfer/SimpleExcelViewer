@@ -1,170 +1,91 @@
-﻿namespace System.Windows.Media.Imaging;
+namespace System.Windows.Media.Imaging;
 
-internal static class ScrollingTool
-{
-	/// <summary>
-	/// scrolls content of given rectangle
-	/// </summary>
-	/// <param name="bmp"></param>
-	/// <param name="dy">if greater than 0, scrolls down, else scrolls up</param>
-	/// <param name="rect"></param>
-	/// <param name="background"></param>
-	public static unsafe void ScrollY(this WriteableBitmap bmp, int dy, IntRect rect, Color? background = null)
-	{
+internal static class ScrollingTool {
+	public static unsafe void ScrollY(this WriteableBitmap bmp, int dy, IntRect rect, Color? background = null) {
 		int bgcolor = WriteableBitmapExtensions.ConvertColor(background ?? Colors.White);
 
 		using BitmapContext context = bmp.GetBitmapContext();
-		// Use refs for faster access (really important!) speeds up a lot!
 		int w = context.Width;
 		int h = context.Height;
 		int* pixels = context.Pixels;
-		int xmin = rect.Left;
-		int ymin = rect.Top;
-		int xmax = rect.Right;
-		int ymax = rect.Bottom;
-
-		if (xmin < 0)
-		{
-			xmin = 0;
-		}
-
-		if (ymin < 0)
-		{
-			ymin = 0;
-		}
-
-		if (xmax >= w)
-		{
-			xmax = w - 1;
-		}
-
-		if (ymax >= h)
-		{
-			ymax = h - 1;
-		}
+		int xmin = Math.Max(0, rect.Left);
+		int ymin = Math.Max(0, rect.Top);
+		int xmax = Math.Min(w - 1, rect.Right);
+		int ymax = Math.Min(h - 1, rect.Bottom);
 
 		int xcnt = xmax - xmin + 1;
-		int ycnt = ymax - ymin + 1;
-		if (xcnt <= 0)
-		{
+		if (xcnt <= 0 || ymax < ymin) {
 			return;
 		}
 
-		if (dy > 0)
-		{
-			for (int y = ymax; y >= ymin + dy; y--)
-			{
-				int ydstidex = y;
-				int ysrcindex = y - dy;
-				if (ysrcindex < ymin || ysrcindex > ymax)
-				{
-					continue;
+		if (dy > 0) {
+			for (int y = ymax; y >= ymin + dy; y--) {
+				int ysrc = y - dy;
+				if (ysrc >= ymin && ysrc <= ymax) {
+					NativeMethods.memcpy(pixels + (y * w) + xmin, pixels + (ysrc * w) + xmin, xcnt * 4);
 				}
-
-				NativeMethods.memcpy(pixels + (ydstidex * w) + xmin, pixels + (ysrcindex * w) + xmin, xcnt * 4);
 			}
-		}
-		if (dy < 0)
-		{
-			for (int y = ymin; y <= ymax - dy; y++)
-			{
-				int ysrcindex = y - dy;
-				int ydstidex = y;
-				if (ysrcindex < ymin || ysrcindex > ymax)
-				{
-					continue;
+			int bottom = Math.Min(ymax + 1, ymin + dy);
+			WriteableBitmapExtensions.FillRectangleContext(context, xmin, ymin, xmax + 1, bottom, bgcolor);
+		} else if (dy < 0) {
+			for (int y = ymin; y <= ymax + dy; y++) {
+				int ysrc = y - dy;
+				if (ysrc >= ymin && ysrc <= ymax) {
+					NativeMethods.memcpy(pixels + (y * w) + xmin, pixels + (ysrc * w) + xmin, xcnt * 4);
 				}
-
-				NativeMethods.memcpy(pixels + (ydstidex * w) + xmin, pixels + (ysrcindex * w) + xmin, xcnt * 4);
 			}
-		}
-
-		if (dy < 0)
-		{
-			bmp.FillRectangle(xmin, ymax + dy + 1, xmax, ymax, bgcolor);
-		}
-		if (dy > 0)
-		{
-			bmp.FillRectangle(xmin, ymin, xmax, ymin + dy - 1, bgcolor);
+			int top = Math.Max(ymin, ymax + dy + 1);
+			WriteableBitmapExtensions.FillRectangleContext(context, xmin, top, xmax + 1, ymax + 1, bgcolor);
 		}
 	}
 
-	/// <summary>
-	/// scrolls content of given rectangle
-	/// </summary>
-	/// <param name="bmp"></param>
-	/// <param name="dx">if greater than 0, scrolls right, else scrolls left</param>
-	/// <param name="rect"></param>
-	/// <param name="background"></param>
-	public static unsafe void ScrollX(this WriteableBitmap bmp, int dx, IntRect rect, Color? background = null)
-	{
+	public static unsafe void ScrollX(this WriteableBitmap bmp, int dx, IntRect rect, Color? background = null) {
 		int bgcolor = WriteableBitmapExtensions.ConvertColor(background ?? Colors.White);
+
 		using BitmapContext context = bmp.GetBitmapContext();
-		// Use refs for faster access (really important!) speeds up a lot!
 		int w = context.Width;
 		int h = context.Height;
 		int* pixels = context.Pixels;
-		int xmin = rect.Left;
-		int ymin = rect.Top;
-		int xmax = rect.Right;
-		int ymax = rect.Bottom;
+		int xmin = Math.Max(0, rect.Left);
+		int ymin = Math.Max(0, rect.Top);
+		int xmax = Math.Min(w - 1, rect.Right);
+		int ymax = Math.Min(h - 1, rect.Bottom);
 
-		if (xmin < 0)
-		{
-			xmin = 0;
-		}
-
-		if (ymin < 0)
-		{
-			ymin = 0;
-		}
-
-		if (xmax >= w)
-		{
-			xmax = w - 1;
-		}
-
-		if (ymax >= h)
-		{
-			ymax = h - 1;
+		if (ymax < ymin || xmax < xmin) {
+			return;
 		}
 
 		int xcnt = xmax - xmin + 1;
-		int ycnt = ymax - ymin + 1;
-
-		int srcx = xmin, dstx = xmin;
-		if (dx < 0)
-		{
+		int srcx = xmin;
+		int dstx = xmin;
+		if (dx < 0) {
 			xcnt += dx;
 			dstx = xmin;
 			srcx = xmin - dx;
-		}
-		if (dx > 0)
-		{
+		} else if (dx > 0) {
 			xcnt -= dx;
 			srcx = xmin;
 			dstx = xmin + dx;
 		}
 
-		if (xcnt <= 0)
-		{
+		if (xcnt <= 0) {
+			if (dx != 0) {
+				WriteableBitmapExtensions.FillRectangleContext(context, xmin, ymin, xmax + 1, ymax + 1, bgcolor);
+			}
 			return;
 		}
 
 		int* yptr = pixels + (w * ymin);
-		for (int y = ymin; y <= ymax; y++, yptr += w)
-		{
+		for (int y = ymin; y <= ymax; y++, yptr += w) {
 			NativeMethods.memcpy(yptr + dstx, yptr + srcx, xcnt * 4);
 		}
 
-		if (dx < 0)
-		{
-			bmp.FillRectangle(xmax + dx + 1, ymin, xmax, ymax, bgcolor);
-		}
-		if (dx > 0)
-		{
-			bmp.FillRectangle(xmin, ymin, xmin + dx - 1, ymax, bgcolor);
+		if (dx < 0) {
+			int left = Math.Max(xmin, xmax + dx + 1);
+			WriteableBitmapExtensions.FillRectangleContext(context, left, ymin, xmax + 1, ymax + 1, bgcolor);
+		} else if (dx > 0) {
+			int right = Math.Min(xmax + 1, xmin + dx);
+			WriteableBitmapExtensions.FillRectangleContext(context, xmin, ymin, right, ymax + 1, bgcolor);
 		}
 	}
 }
-

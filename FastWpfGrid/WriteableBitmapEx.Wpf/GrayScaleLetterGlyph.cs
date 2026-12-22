@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace System.Windows.Media.Imaging;
@@ -16,21 +16,21 @@ internal class GrayScaleLetterGlyph
 	public int Width;
 	public int Height;
 
-	public Item[] Items;
+	public Item[] Items = [];
 
 
 	public static GrayScaleLetterGlyph CreateSpaceGlyph(GlyphTypeface glyphTypeface, double size)
 	{
-		int spaceWidth = (int)Math.Ceiling(glyphTypeface.AdvanceWidths[glyphTypeface.CharacterToGlyphMap[' ']] * size);
+		int spaceWidth = (int)Math.Ceiling(glyphTypeface.AdvanceWidths[glyphTypeface.CharacterToGlyphMap[' ']] * size * DpiDetector.DpiXKoef);
 		return new GrayScaleLetterGlyph
 		{
 			Ch = ' ',
-			Height = (int)Math.Ceiling(glyphTypeface.Height * size),
+			Height = (int)Math.Ceiling(glyphTypeface.Height * size * DpiDetector.DpiYKoef),
 			Width = spaceWidth,
 		};
 	}
 
-	public static unsafe GrayScaleLetterGlyph CreateGlyph(Typeface typeface, GlyphTypeface glyphTypeface, double size, char ch)
+	public static unsafe GrayScaleLetterGlyph? CreateGlyph(Typeface typeface, GlyphTypeface glyphTypeface, double size, char ch)
 	{
 		if (ch == ' ')
 		{
@@ -102,7 +102,7 @@ internal class GrayScaleLetterGlyph
 			Width = width,
 			Height = height,
 			Ch = ch,
-			Items = res.ToArray(),
+			Items = [.. res],
 		};
 	}
 }

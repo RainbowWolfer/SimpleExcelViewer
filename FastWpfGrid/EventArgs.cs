@@ -1,15 +1,15 @@
-﻿using System;
+using System;
 
 namespace FastWpfGrid;
 
 public class RowClickEventArgs : EventArgs {
 	public int Row;
-	public FastGridControl Grid;
+	public required FastGridControl Grid;
 	public bool Handled;
 }
 
 public class ColumnClickEventArgs : EventArgs {
 	public int Column;
-	public FastGridControl Grid;
+	public required FastGridControl Grid;
 	public bool Handled;
 }

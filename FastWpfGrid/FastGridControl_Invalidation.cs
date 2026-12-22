@@ -1,22 +1,24 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Windows.Threading;
 
 namespace FastWpfGrid;
 
 public partial class FastGridControl {
-	public event Action FinishInvalidating;
+	public event Action? FinishInvalidating;
+
+	private readonly record struct CellCoord(int Row, int Column);
 
 	private bool _isInvalidated;
 	private bool _isInvalidatedAll;
-	private bool _InvalidatedGridHeader;
-	private readonly List<int> _invalidatedRows = [];
-	private readonly List<int> _invalidatedColumns = [];
-	private readonly List<Tuple<int, int>> _invalidatedCells = [];
-	private readonly List<int> _invalidatedRowHeaders = [];
-	private readonly List<int> _invalidatedColumnHeaders = [];
+	private bool _invalidatedGridHeader;
+	private readonly HashSet<int> _invalidatedRows = [];
+	private readonly HashSet<int> _invalidatedColumns = [];
+	private readonly HashSet<CellCoord> _invalidatedCells = [];
+	private readonly HashSet<int> _invalidatedRowHeaders = [];
+	private readonly HashSet<int> _invalidatedColumnHeaders = [];
 
-	private class InvalidationContext : IDisposable {
+	private readonly struct InvalidationContext : IDisposable {
 		private readonly FastGridControl _grid;
 
 		internal InvalidationContext(FastGridControl grid) {
@@ -24,47 +26,33 @@ public partial class FastGridControl {
 			_grid.EnterInvalidation();
 		}
 
-		public void Dispose() {
-			_grid.LeaveInvalidation();
-		}
+		public void Dispose() => _grid.LeaveInvalidation();
 	}
 
 	private int _invalidationCount;
 
 	private void LeaveInvalidation() {
 		_invalidationCount--;
-		if (_invalidationCount == 0) {
-			if (_isInvalidated) {
-				RenderGrid();
-			}
+		if (_invalidationCount == 0 && _isInvalidated) {
+			RenderGrid();
 		}
 	}
 
-	private void EnterInvalidation() {
-		_invalidationCount++;
-	}
+	private void EnterInvalidation() => _invalidationCount++;
 
-	private InvalidationContext CreateInvalidationContext() {
-		return new InvalidationContext(this);
-	}
+	private InvalidationContext CreateInvalidationContext() => new(this);
 
 	private void CheckInvalidation() {
-		if (_isInvalidated) {
+		if (hasDisposed || _isInvalidated || _invalidationCount > 0) {
 			return;
 		}
-
-		if (_invalidationCount > 0) {
-			return;
-		}
-
-		Dispatcher.BeginInvoke(DispatcherPriority.Render, RenderInvoked);
+		_ = Dispatcher.BeginInvoke(DispatcherPriority.Render, RenderInvoked);
 	}
 
 	private void RenderInvoked() {
 		if (!_isInvalidated) {
 			return;
 		}
-
 		RenderGrid();
 	}
 
@@ -103,33 +91,32 @@ public partial class FastGridControl {
 	public void InvalidateCell(int row, int column) {
 		CheckInvalidation();
 		_isInvalidated = true;
-		_invalidatedCells.Add(Tuple.Create(row, column));
+		_invalidatedCells.Add(new CellCoord(row, column));
 	}
 
 	public void InvalidateGridHeader() {
 		CheckInvalidation();
 		_isInvalidated = true;
-		_InvalidatedGridHeader = true;
+		_invalidatedGridHeader = true;
 	}
 
 	public void InvalidateCell(FastGridCellAddress cell) {
 		if (cell.IsEmpty) {
 			return;
 		}
-
 		if (cell.IsGridHeader) {
 			InvalidateGridHeader();
 			return;
 		}
 		if (cell.IsRowHeader) {
-			InvalidateRowHeader(cell.Row.Value);
+			InvalidateRowHeader(cell.Row!.Value);
 			return;
 		}
 		if (cell.IsColumnHeader) {
-			InvalidateColumnHeader(cell.Column.Value);
+			InvalidateColumnHeader(cell.Column!.Value);
 			return;
 		}
-		InvalidateCell(cell.Row.Value, cell.Column.Value);
+		InvalidateCell(cell.Row!.Value, cell.Column!.Value);
 	}
 
 	private void ClearInvalidation() {
@@ -140,83 +127,42 @@ public partial class FastGridControl {
 		_invalidatedRowHeaders.Clear();
 		_isInvalidated = false;
 		_isInvalidatedAll = false;
-		_InvalidatedGridHeader = false;
+		_invalidatedGridHeader = false;
 	}
 
 	private bool ShouldDrawCell(int row, int column) {
 		if (!_isInvalidated || _isInvalidatedAll) {
 			return true;
 		}
-
-		if (_invalidatedRows.Contains(row)) {
-			return true;
-		}
-
-		if (_invalidatedColumns.Contains(column)) {
-			return true;
-		}
-
-		if (_invalidatedCells.Contains(Tuple.Create(row, column))) {
-			return true;
-		}
-
-		return false;
+		return _invalidatedRows.Contains(row)
+			|| _invalidatedColumns.Contains(column)
+			|| _invalidatedCells.Contains(new CellCoord(row, column));
 	}
 
 	private bool ShouldDrawRowHeader(int row) {
 		if (!_isInvalidated || _isInvalidatedAll) {
 			return true;
 		}
-
-		if (_invalidatedRows.Contains(row)) {
-			return true;
-		}
-
-		if (_invalidatedRowHeaders.Contains(row)) {
-			return true;
-		}
-
-		return false;
+		return _invalidatedRows.Contains(row) || _invalidatedRowHeaders.Contains(row);
 	}
 
 	private bool ShouldDrawColumnHeader(int column) {
 		if (!_isInvalidated || _isInvalidatedAll) {
 			return true;
 		}
-
-		if (_invalidatedColumns.Contains(column)) {
-			return true;
-		}
-
-		if (_invalidatedColumnHeaders.Contains(column)) {
-			return true;
-		}
-
-		return false;
+		return _invalidatedColumns.Contains(column) || _invalidatedColumnHeaders.Contains(column);
 	}
 
 	private bool ShouldDrawGridHeader() {
 		if (!_isInvalidated || _isInvalidatedAll) {
 			return true;
 		}
-
-		return _InvalidatedGridHeader;
+		return _invalidatedGridHeader;
 	}
 
-	public void InvalidateModelCell(int row, int column) {
-		InvalidateCell(ModelToReal(new FastGridCellAddress(row, column)));
-	}
-
-	public void InvalidateModelRowHeader(int row) {
-		InvalidateCell(ModelToReal(new FastGridCellAddress(row, null)));
-	}
-	public void InvalidateModelRow(int row) {
-		InvalidateRow(_rowSizes.ModelToReal(row));
-	}
-	public void InvalidateModelColumnHeader(int column) {
-		InvalidateCell(ModelToReal(new FastGridCellAddress(null, column)));
-	}
-	public void InvalidateModelColumn(int column) {
-		InvalidateColumn(_columnSizes.ModelToReal(column));
-	}
+	public void InvalidateModelCell(int row, int column) => InvalidateCell(ModelToReal(new FastGridCellAddress(row, column)));
+	public void InvalidateModelRowHeader(int row) => InvalidateCell(ModelToReal(new FastGridCellAddress(row, null)));
+	public void InvalidateModelRow(int row) => InvalidateRow(_rowSizes.ModelToReal(row));
+	public void InvalidateModelColumnHeader(int column) => InvalidateCell(ModelToReal(new FastGridCellAddress(null, column)));
+	public void InvalidateModelColumn(int column) => InvalidateColumn(_columnSizes.ModelToReal(column));
 }

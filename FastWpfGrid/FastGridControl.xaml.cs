@@ -1,4 +1,3 @@
-﻿using RW.Common.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -13,184 +12,254 @@ using System.Windows.Threading;
 
 namespace FastWpfGrid;
 
-/// <summary>
-/// Interaction logic for FastGridControl.xaml
-/// </summary>
 public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 	public delegate void ExceptionHandler(FastGridControl sender, FastWpfGridExceptionType type, Exception exception);
 
-	public event ExceptionHandler ExceptionHandling;
+	public event ExceptionHandler? ExceptionHandling;
 
-	//private double _lastvscroll;
-	private IFastGridModel _model;
+	private IFastGridModel? _model;
+	private bool _applyingLayout;
+	private int _hostRowHeaderWidthLogical = 60;
 
 	private FastGridCellAddress _currentCell;
-
-	//private int _headerHeight;
-	//private int _headerWidth;
 	private readonly Dictionary<Tuple<bool, bool>, GlyphFont> _glyphFonts = [];
-	private readonly Dictionary<Color, Brush> _solidBrushes = [];
 	private int _rowHeightReserve = 5;
-	//private Color _headerBackground = Color.FromRgb(0xDD, 0xDD, 0xDD);
-	private WriteableBitmap _drawBuffer;
+	private int? _autoHeaderLogical;
+	private WriteableBitmap? _drawBuffer;
 
 	private bool hasDisposed = false;
 
-	private static readonly Dictionary<string, ImageHolder> _imageCache = [];
-
-
-	public FastGridModelBase ModelSource {
-		get => (FastGridModelBase)GetValue(ModelSourceProperty);
-		set => SetValue(ModelSourceProperty, value);
-	}
-
-	public static readonly DependencyProperty ModelSourceProperty = DependencyProperty.Register(
-		nameof(ModelSource),
-		typeof(FastGridModelBase),
-		typeof(FastGridControl),
-		new PropertyMetadata(null, OnModelSourceChanged)
-	);
-
-	public static void OnModelSourceChanged(object sender, DependencyPropertyChangedEventArgs e) {
-		FastGridControl ct = (FastGridControl)sender;
-		if (ct != null) {
-			ct.Model = (FastGridModelBase)e.NewValue;
-		}
-	}
-
-
+	public FrameworkElement Control => this;
 
 	public FastGridControl() {
 		InitializeComponent();
-		//gridCore.Grid = this;
+		ApplySystemFont();
 		RecalculateDefaultCellSize();
 		_dragTimer = new DispatcherTimer(DispatcherPriority.Normal) {
 			IsEnabled = false,
 			Interval = TimeSpan.FromSeconds(0.05),
 		};
 		_dragTimer.Tick += DragTimer_Tick;
-		AllowSelectAll = true;
+		Unloaded += OnControlUnloaded;
 	}
 
-	public bool AllowSelectAll { get; set; }
+	private void OnControlUnloaded(object sender, RoutedEventArgs e) {
+		if (hasDisposed) {
+			return;
+		}
+		ReleaseInteractionState();
+	}
 
 	internal GlyphFont GetFont(bool isBold, bool isItalic) {
 		Tuple<bool, bool> key = Tuple.Create(isBold, isItalic);
-		if (!_glyphFonts.ContainsKey(key)) {
-			GlyphFont font = LetterGlyphTool.GetFont(new PortableFontDesc(CellFontName, CellFontSize, isBold, isItalic, UseClearType));
+		if (!_glyphFonts.TryGetValue(key, out GlyphFont? font)) {
+			font = LetterGlyphTool.GetFont(new PortableFontDesc(CellFontName, CellFontSize, isBold, isItalic, UseClearType));
 			_glyphFonts[key] = font;
 		}
-		return _glyphFonts[key];
+		return font;
 	}
 
-	public void ClearCaches() {
-		_glyphFonts.Clear();
-	}
+	public void ClearCaches() => _glyphFonts.Clear();
 
-	public int GetTextWidth(string text, bool isBold, bool isItalic) {
-		return GetFont(isBold, isItalic).GetTextWidth(text);
-		//double size = CellFontSize;
-		//int totalWidth = 0;
-		//var glyphTypeface = GetFont(isBold, isItalic);
-
-		//for (int n = 0; n < text.Length; n++)
-		//{
-		//    ushort glyphIndex = glyphTypeface.CharacterToGlyphMap[text[n]];
-		//    double width = Math.Round(glyphTypeface.AdvanceWidths[glyphIndex] * size);
-		//    totalWidth += (int)width;
-		//}
-		//return totalWidth;
-	}
+	public int GetTextWidth(string text, bool isBold, bool isItalic) => GetFont(isBold, isItalic).GetTextWidth(text.AsSpan());
 
 	private void RecalculateDefaultCellSize() {
 		ClearCaches();
 		int rowHeight = GetFont(false, false).TextHeight + (CellPaddingVertical * 2) + 2 + RowHeightReserve;
+		if (rowHeight < 1) {
+			rowHeight = 1;
+		}
+
 		int columnWidth = MinColumnWidthOverride ?? (rowHeight * 4);
+		if (columnWidth < 1) {
+			columnWidth = rowHeight * 4;
+		}
 
 		_rowSizes.DefaultSize = rowHeight;
 		_columnSizes.DefaultSize = columnWidth;
-
-		RecalculateHeaderHeight();
+		ApplyAutoColumnHeaderHeight();
 
 		InvalidateAll();
 	}
 
-	private void RecalculateHeaderHeight() {
-		HeaderHeight = _rowSizes.DefaultSize;
+	private void ApplyAutoColumnHeaderHeight() {
+		if (IsColumnHeaderHeightUserSet()) {
+			return;
+		}
+
+		GlyphFont regular = GetFont(false, false);
+		GlyphFont bold = GetFont(true, false);
+		int text = Math.Max(regular.TextHeight, bold.TextHeight);
+		int line = Math.Max(regular.LineHeight, bold.LineHeight);
+		int pad = CellPaddingVertical;
+		int fromFont = text + (pad * 2) + 2;
+		int fromGlyph = line - 1 + (pad * 2);
+		int device = Math.Max(fromFont, fromGlyph);
+		if (device < 1) {
+			device = 1;
+		}
+
+		double scale = DpiDetector.DpiYKoef;
+		if (scale <= 0) {
+			scale = 1;
+		}
+
+		int logical = LogicalSize(device, scale);
+		int actual = ScaleLogicalToDevice(logical, scale);
+		if (ColumnHeaderHeight == actual) {
+			return;
+		}
+
+		_autoHeaderLogical = logical;
+		ColumnHeaderHeight = logical;
 	}
 
-	private void RecalculateHeaderWidth() {
-		HeaderWidth = GetTextWidth("0000000", false, false);
+	private bool IsColumnHeaderHeightUserSet() {
+		object local = ReadLocalValue(ColumnHeaderHeightProperty);
+		if (local == DependencyProperty.UnsetValue) {
+			return false;
+		}
+		return local is not int value || value != _autoHeaderLogical;
+	}
 
-		if (Model != null) {
-			int width = GetCellContentWidth(Model.GetGridHeader(this));
-			if (width + (2 * CellPaddingHorizontal) > HeaderWidth) {
-				HeaderWidth = width + (2 * CellPaddingHorizontal);
+	private void FitRowHeaderWidth() {
+		if (_model == null || _modelRowCount <= 0) {
+			return;
+		}
+
+		int content = Wider(0, _model.GetGridHeader(this));
+		content = Math.Max(content, MeasureWidestRow(row => _model.GetRowHeader(this, row)));
+		int logical = LogicalPixels(content) + (RowHeaderAutoPadding * 2);
+		RowHeaderWidth = ClampSize(
+			logical,
+			OrDefault(RowHeaderAutoMinWidth, FastGridConfig.DefaultMinWidth),
+			OrDefault(RowHeaderAutoMaxWidth, FastGridConfig.DefaultMaxWidth)
+		);
+		AdjustScrollbars();
+	}
+
+	private void FitColumnWidth(int realIndex) {
+		if (_model == null || _modelColumnCount <= 0) {
+			return;
+		}
+
+		int modelColumn = _columnSizes.RealToModel(realIndex);
+		if (modelColumn < 0 || modelColumn >= _modelColumnCount) {
+			return;
+		}
+
+		int content = Wider(0, _model.GetColumnHeader(this, modelColumn));
+		content = Math.Max(content, MeasureWidestRow(row => _model.GetCell(this, row, modelColumn)));
+		_columnSizes.Resize(realIndex, ColumnWidthFromContent(modelColumn, content));
+		RememberColumnWidth(modelColumn, LogicalPixels(_columnSizes.GetSizeByModelIndex(modelColumn)));
+		AdjustScrollbars();
+		InvalidateAll();
+	}
+
+	private int MeasureWidestRow(Func<int, FastGridCell> cellForModelRow) {
+		int width = 0;
+		if (_modelRowCount <= 256) {
+			for (int row = 0; row < _modelRowCount; row++) {
+				width = Wider(width, cellForModelRow(row));
+			}
+			return width;
+		}
+
+		width = Wider(width, cellForModelRow(0));
+		width = Wider(width, cellForModelRow(_modelRowCount - 1));
+		for (int row = 0; row < _rowSizes.FrozenCount; row++) {
+			int modelRow = _rowSizes.RealToModel(row);
+			if (modelRow >= 0 && modelRow < _modelRowCount) {
+				width = Wider(width, cellForModelRow(modelRow));
 			}
 		}
+
+		int start = FirstVisibleRowScrollIndex + _rowSizes.FrozenCount;
+		int end = Math.Min(_realRowCount, start + VisibleRowCount);
+		for (int row = start; row < end; row++) {
+			int modelRow = _rowSizes.RealToModel(row);
+			if (modelRow >= 0 && modelRow < _modelRowCount) {
+				width = Wider(width, cellForModelRow(modelRow));
+			}
+		}
+
+		return width;
 	}
 
-	//public int RowHeight
-	//{
-	//    get { return _rowHeight; }
-	//}
+	private int ColumnWidthFromContent(int modelColumn, int content) {
+		int padding = DevicePixels(OrDefault(_model?.GetColumnAutoPadding(modelColumn), FastGridConfig.DefaultAutoPadding));
+		int width = content + (padding * 2);
+		int min = DevicePixels(OrDefault(_model?.GetColumnMinWidth(modelColumn), FastGridConfig.DefaultMinWidth));
+		int max = DevicePixels(OrDefault(_model?.GetColumnMaxWidth(modelColumn), FastGridConfig.DefaultMaxWidth));
+		return ClampSize(width, min, max);
+	}
 
-	//public int ColumnWidth
-	//{
-	//    get { return _columnWidth; }
-	//}
+	private int Wider(int width, in FastGridCell cell) {
+		int content = GetCellContentWidth(in cell);
+		return content > width ? content : width;
+	}
+
+	private static double DeviceScale() {
+		double scale = DpiDetector.DpiXKoef;
+		return scale <= 0 ? 1 : scale;
+	}
+
+	private static int DevicePixels(int logical) => ScaleLogicalToDevice(logical, DeviceScale());
+
+	private static int LogicalPixels(int device) => (int)Math.Round(device / DeviceScale());
+
+	private static int ClampSize(int size, int min, int max) {
+		if (min < 0) {
+			min = 0;
+		}
+		if (size < min) {
+			size = min;
+		}
+		if (max >= min && size > max) {
+			size = max;
+		}
+		return size;
+	}
+
+	private static int OrDefault(int? value, int fallback) => value ?? fallback;
 
 	private void ScrollChanged() {
-		//int rowIndex = _rowSizes.GetScrollIndexOnPosition((int) vscroll.Value);
-		//int columnIndex = _columnSizes.GetScrollIndexOnPosition((int) hscroll.Value);
-
 		int rowIndex = (int)Math.Round(Vscroll.Value);
 		int columnIndex = (int)Math.Round(Hscroll.Value);
+		int rowMaximum = (int)Math.Round(Vscroll.Maximum);
+		int columnMaximum = (int)Math.Round(Hscroll.Maximum);
+		if (rowIndex > rowMaximum) {
+			rowIndex = Math.Max(0, rowMaximum);
+		}
+		if (columnIndex > columnMaximum) {
+			columnIndex = Math.Max(0, columnMaximum);
+		}
 
-		//FirstVisibleRow = rowIndex;
-		//FirstVisibleColumn = columnIndex;
-		//RenderGrid();
 		ScrollContent(rowIndex, columnIndex);
-		AdjustInlineEditorPosition();
-
-		//不需要SelectionMenu
-		//AdjustSelectionMenuPosition();
 	}
 
+	public Color GetAlternateBackground(int row) => _alternatingColors[row % _alternatingColors.Length];
 
-	public Color GetAlternateBackground(int row) {
-		return _alternatingColors[row % _alternatingColors.Length];
-	}
+	private void HScroll_Scroll(object sender, ScrollEventArgs e) => ScrollChanged();
 
-	private void hscroll_Scroll(object sender, ScrollEventArgs e) {
-		ScrollChanged();
-	}
-
-	private void vscroll_Scroll(object sender, ScrollEventArgs e) {
-		ScrollChanged();
-	}
+	private void VScroll_Scroll(object sender, ScrollEventArgs e) => ScrollChanged();
 
 	private void OnModelPropertyChanged() {
 		_model?.DetachView(this);
-
 		_model = Model;
-
+		if (hasDisposed) {
+			return;
+		}
 		_model?.AttachView(this);
-
-		//SetVerticalScrollValue(0);
-		//SetHorizontalScrollValue(0);
-
 		NotifyRefresh();
 	}
-
 
 	public int GridScrollAreaWidth {
 		get {
 			if (_drawBuffer == null) {
 				return 1;
 			}
-
-			return _drawBuffer.PixelWidth - HeaderWidth - FrozenWidth;
+			return _drawBuffer.PixelWidth - RowHeaderWidth - FrozenWidth;
 		}
 	}
 
@@ -199,43 +268,28 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 			if (_drawBuffer == null) {
 				return 1;
 			}
-
-			return _drawBuffer.PixelHeight - HeaderHeight - FrozenHeight;
+			return _drawBuffer.PixelHeight - ColumnHeaderHeight - FrozenHeight;
 		}
 	}
 
-	//private void AdjustVerticalScrollBarRange()
-	//{
-	//    //vscroll.Maximum = _rowSizes.GetTotalScrollSizeSum() - GridScrollAreaHeight + _rowSizes.DefaultSize;
-
-	//}
-
 	private void AdjustScrollbars() {
 		Hscroll.Minimum = 0;
-		//hscroll.Maximum = _columnSizes.GetTotalScrollSizeSum() - GridScrollAreaWidth + _columnSizes.DefaultSize;
-
-		// hscroll.Maximum = _columnSizes.ScrollCount - 1;
-
-		Hscroll.Maximum = Math.Min(
-			_columnSizes.ScrollCount - 1,
-			_columnSizes.ScrollCount - _columnSizes.GetVisibleScrollCountReversed(_columnSizes.ScrollCount - 1, GridScrollAreaWidth) + 1);
-		Hscroll.ViewportSize = VisibleColumnCount; //GridScrollAreaWidth;
-		Hscroll.SmallChange = 1; // GridScrollAreaWidth / 10.0;
-		Hscroll.LargeChange = 3; // GridScrollAreaWidth / 2.0;
-
-		Hscroll.Visibility = VisibleColumnCount - _columnSizes.ScrollCount >= Hscroll.Maximum ? Visibility.Collapsed : Visibility.Visible;
+		Hscroll.Maximum = GetScrollMaximum(_columnSizes, GridScrollAreaWidth);
+		Hscroll.ViewportSize = VisibleColumnCount;
+		Hscroll.SmallChange = 1;
+		Hscroll.LargeChange = 3;
+		Hscroll.Visibility = Hscroll.Maximum > 0 ? Visibility.Visible : Visibility.Collapsed;
 
 		Vscroll.Minimum = 0;
-		if (FlexibleRows) {
-			Vscroll.Maximum = _rowSizes.ScrollCount - 1;
+		if (AllowFlexibleRows) {
+			Vscroll.Maximum = Math.Max(0, _rowSizes.ScrollCount - 1);
 		} else {
-			Vscroll.Maximum = _rowSizes.ScrollCount - (GridScrollAreaHeight / (_rowSizes.DefaultSize + 1)) + 1;
+			Vscroll.Maximum = GetScrollMaximum(_rowSizes, GridScrollAreaHeight);
 		}
 		Vscroll.ViewportSize = VisibleRowCount;
 		Vscroll.SmallChange = 1;
 		Vscroll.LargeChange = 10;
-
-		Vscroll.Visibility = VisibleRowCount - _rowSizes.ScrollCount >= Vscroll.Maximum ? Visibility.Collapsed : Visibility.Visible;
+		Vscroll.Visibility = Vscroll.Maximum > 0 ? Visibility.Visible : Visibility.Collapsed;
 
 		if (Hscroll.Visibility == Visibility.Visible && Vscroll.Visibility == Visibility.Visible) {
 			Grid.SetColumnSpan(ImageGrid, 1);
@@ -251,13 +305,59 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 			Grid.SetRowSpan(ImageGrid, 2);
 		}
 
+		BringScrollIndexIntoRange();
+	}
+
+	private void BringScrollIndexIntoRange() {
+		int columnMaximum = Math.Max(0, (int)Math.Round(Hscroll.Maximum));
+		int rowMaximum = Math.Max(0, (int)Math.Round(Vscroll.Maximum));
+
+		bool changed = false;
+		if (FirstVisibleColumnScrollIndex > columnMaximum) {
+			FirstVisibleColumnScrollIndex = columnMaximum;
+			changed = true;
+		}
+		if (FirstVisibleRowScrollIndex > rowMaximum) {
+			FirstVisibleRowScrollIndex = rowMaximum;
+			changed = true;
+		}
+		if (changed) {
+			InvalidateAll();
+		}
+
+		RememberScroll();
+
+		if (Hscroll.Value != FirstVisibleColumnScrollIndex) {
+			Hscroll.Value = FirstVisibleColumnScrollIndex;
+		}
+		if (Vscroll.Value != FirstVisibleRowScrollIndex) {
+			Vscroll.Value = FirstVisibleRowScrollIndex;
+		}
 	}
 
 	private void AdjustScrollBarPositions() {
-		//hscroll.Value = _columnSizes.GetPositionByScrollIndex(FirstVisibleColumnScrollIndex); //FirstVisibleColumn* ColumnWidth;
-		//vscroll.Value = _rowSizes.GetPositionByScrollIndex(FirstVisibleRowScrollIndex);
 		Hscroll.Value = FirstVisibleColumnScrollIndex;
 		Vscroll.Value = FirstVisibleRowScrollIndex;
+	}
+
+	private static int GetScrollMaximum(SeriesSizes sizes, int viewportSize) {
+		int count = sizes.ScrollCount;
+		if (count <= 1 || viewportSize <= 0) {
+			return 0;
+		}
+
+		int used = 0;
+		for (int index = count - 1; index >= 0; index--) {
+			int size = sizes.GetSizeByScrollIndex(index);
+			if (used > 0 && used + size > viewportSize) {
+				return index + 1;
+			}
+			used += size;
+			if (used >= viewportSize) {
+				return index;
+			}
+		}
+		return 0;
 	}
 
 	protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo) {
@@ -265,31 +365,34 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		AdjustScrollbars();
 	}
 
-	public void NotifyRefresh(NotifyRefreshParameter parameter = null) {
+	public void NotifyRefresh(NotifyRefreshParameter? parameter = null) {
+		if (hasDisposed) {
+			return;
+		}
+
 		parameter ??= new NotifyRefreshParameter(recountColumnWidths: true);
 
-		Cursor = Cursors.Wait;
+		int prevRowCount = _modelRowCount;
+		int prevColCount = _modelColumnCount;
+
 		_modelRowCount = 0;
 		_modelColumnCount = 0;
-		int? columnHeight = null;
 		if (_model != null) {
 			_modelRowCount = _model.RowCount;
 			_modelColumnCount = _model.ColumnCount;
-			columnHeight = _model.GetDesiredColumnHeaderHeight();
 		}
 
 		UpdateSeriesCounts();
-		if (HeaderHeight == 0) {
-			RecalculateHeaderHeight();
-		}
-		if (HeaderWidth < MinColumnWidth) {
-			RecalculateHeaderWidth();
-		}
 
-		if (columnHeight != null) {
-			SetColumnHeaderHeight(columnHeight.Value);
+		// 若仅仅是后台增量追加行（行数变多、列数不变），保留用户当前的选区与滚动位置，避免阅读中被打断！
+		bool isProgressiveRowAppend = !parameter.RecountColumnWidths
+			&& _modelColumnCount == prevColCount
+			&& _modelRowCount > prevRowCount
+			&& prevRowCount > 0;
+
+		if (!isProgressiveRowAppend) {
+			FixCurrentCellAndSetSelectionToCurrentCell();
 		}
-		FixCurrentCellAndSetSelectionToCurrentCell();
 
 		if (parameter.RecountColumnWidths) {
 			RecountColumnWidths();
@@ -297,11 +400,13 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		RecountRowHeights();
 
 		AdjustScrollbars();
-		SetScrollbarMargin();
-		FixScrollPosition();
+		if (!isProgressiveRowAppend) {
+			FixScrollPosition();
+			ApplyLayout();
+		} else {
+			AdjustScrollBarPositions();
+		}
 		InvalidateAll();
-
-		Cursor = null;
 	}
 
 	private void FixCurrentCellAndSetSelectionToCurrentCell() {
@@ -309,20 +414,18 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		int? row = CurrentCell.Row;
 
 		if (col.HasValue) {
-			if (col >= _modelColumnCount) {
-				col = _modelColumnCount - 1;
+			if (col >= _realColumnCount) {
+				col = _realColumnCount - 1;
 			}
-
 			if (col < 0) {
 				col = null;
 			}
 		}
 
 		if (row.HasValue) {
-			if (row >= _modelRowCount) {
-				row = _modelRowCount - 1;
+			if (row >= _realRowCount) {
+				row = _realRowCount - 1;
 			}
-
 			if (row < 0) {
 				row = null;
 			}
@@ -331,106 +434,70 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		ClearSelectedCells();
 		_currentCell = new FastGridCellAddress(row, col);
 		if (CurrentCell.IsCell) {
-			//AddSelectedCell(_currentCell);
 			Selection.SelectCell(new SimpleCellAddress(CurrentCell));
 		}
 
 		OnChangeSelectedCells(false);
 	}
 
-	public void NotifyAddedRows() {
-		NotifyRefresh();
+	private bool TryGetModelRowHeader(int row, out FastGridCell cell) {
+		if (_model == null || row < 0 || row >= _modelRowCount) {
+			cell = default;
+			return false;
+		}
+		cell = _model.GetRowHeader(this, row);
+		return true;
 	}
 
-	public Brush GetSolidBrush(Color color) {
-		if (!_solidBrushes.ContainsKey(color)) {
-			_solidBrushes[color] = new SolidColorBrush(color);
+	private bool TryGetModelColumnHeader(int col, out FastGridCell cell) {
+		if (_model == null || col < 0 || col >= _modelColumnCount) {
+			cell = default;
+			return false;
 		}
-		return _solidBrushes[color];
+		cell = _model.GetColumnHeader(this, col);
+		return true;
 	}
 
-
-	private IFastGridCell GetModelRowHeader(int row) {
-		if (_model == null) {
-			return null;
+	private bool TryGetModelCell(int row, int col, out FastGridCell cell) {
+		if (_model == null || row < 0 || row >= _modelRowCount || col < 0 || col >= _modelColumnCount) {
+			cell = default;
+			return false;
 		}
-
-		if (row < 0 || row >= _modelRowCount) {
-			return null;
-		}
-
-		return _model.GetRowHeader(this, row);
+		cell = _model.GetCell(this, row, col);
+		return true;
 	}
 
-	private IFastGridCell GetModelColumnHeader(int col) {
-		if (_model == null) {
-			return null;
+	private bool TryGetColumnHeader(int col, out FastGridCell cell) => TryGetModelColumnHeader(_columnSizes.RealToModel(col), out cell);
+
+	private bool TryGetRowHeader(int row, out FastGridCell cell) => TryGetModelRowHeader(_rowSizes.RealToModel(row), out cell);
+
+	private bool TryGetCell(int row, int col, out FastGridCell cell) => TryGetModelCell(_rowSizes.RealToModel(row), _columnSizes.RealToModel(col), out cell);
+
+	private bool TryGetCell(FastGridCellAddress address, out FastGridCell cell) {
+		if (address.IsCell) {
+			return TryGetCell(address.Row!.Value, address.Column!.Value, out cell);
 		}
-
-		if (col < 0 || col >= _modelColumnCount) {
-			return null;
+		if (address.IsRowHeader) {
+			return TryGetRowHeader(address.Row!.Value, out cell);
 		}
-
-		return _model.GetColumnHeader(this, col);
-	}
-
-	private IFastGridCell GetModelCell(int row, int col) {
-		if (_model == null) {
-			return null;
+		if (address.IsColumnHeader) {
+			return TryGetColumnHeader(address.Column!.Value, out cell);
 		}
-
-		if (row < 0 || row >= _modelRowCount) {
-			return null;
+		if (address.IsGridHeader && _model != null) {
+			cell = _model.GetGridHeader(this);
+			return true;
 		}
-
-		if (col < 0 || col >= _modelColumnCount) {
-			return null;
-		}
-
-		return _model.GetCell(this, row, col);
-	}
-
-	private IFastGridCell GetColumnHeader(int col) {
-		return GetModelColumnHeader(_columnSizes.RealToModel(col));
-	}
-
-	private IFastGridCell GetRowHeader(int row) {
-		return GetModelRowHeader(_rowSizes.RealToModel(row));
-	}
-
-	private IFastGridCell GetCell(int row, int col) {
-		return GetModelCell(_rowSizes.RealToModel(row), _columnSizes.RealToModel(col));
-	}
-
-	private IFastGridCell GetCell(FastGridCellAddress addr) {
-		if (addr.IsCell) {
-			return GetCell(addr.Row.Value, addr.Column.Value);
-		}
-
-		if (addr.IsRowHeader) {
-			return GetRowHeader(addr.Row.Value);
-		}
-
-		if (addr.IsColumnHeader) {
-			return GetColumnHeader(addr.Column.Value);
-		}
-
-		if (addr.IsGridHeader && _model != null) {
-			return _model.GetGridHeader(this);
-		}
-
-		return null;
+		cell = default;
+		return false;
 	}
 
 	private void InvalidateCurrentCell() {
 		if (CurrentCell.IsCell) {
 			InvalidateCell(CurrentCell);
 		}
-
 		if (CurrentCell.Column.HasValue) {
 			InvalidateColumnHeader(CurrentCell.Column.Value);
 		}
-
 		if (CurrentCell.Row.HasValue) {
 			InvalidateRowHeader(CurrentCell.Row.Value);
 		}
@@ -440,7 +507,6 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		if (cell.IsRowHeader && CurrentCell.IsCell) {
 			cell = new FastGridCellAddress(cell.Row, CurrentCell.Column);
 		}
-
 		if (cell.IsColumnHeader && CurrentCell.IsCell) {
 			cell = new FastGridCellAddress(CurrentCell.Row, cell.Column);
 		}
@@ -451,7 +517,7 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		InvalidateCurrentCell();
 	}
 
-	private SelectionRect GetCellRectRows(FastGridCellAddress from, FastGridCellAddress to) {
+	private SelectionRect? GetCellRectRows(FastGridCellAddress from, FastGridCellAddress to) {
 		if (from.Row == null || to.Row == null) {
 			return null;
 		}
@@ -461,10 +527,8 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		int minRow = Math.Min(from.Row.Value, to.Row.Value);
 		int maxRow = Math.Max(from.Row.Value, to.Row.Value);
 
-		if (Model != null) {
-			if (maxRow >= Model.RowCount) {
-				maxRow = Model.RowCount - 1;
-			}
+		if (maxRow >= _realRowCount) {
+			maxRow = _realRowCount - 1;
 		}
 
 		if (isFromInFrozen && !isToInFrozen) {
@@ -479,7 +543,7 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		);
 	}
 
-	private SelectionRect GetCellRectColumns(FastGridCellAddress a, FastGridCellAddress b) {
+	private SelectionRect? GetCellRectColumns(FastGridCellAddress a, FastGridCellAddress b) {
 		if (a.Column == null || b.Column == null) {
 			return null;
 		}
@@ -487,11 +551,8 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		int minCol = Math.Min(a.Column.Value, b.Column.Value);
 		int maxCol = Math.Max(a.Column.Value, b.Column.Value);
 
-
-		if (Model != null) {
-			if (maxCol >= Model.ColumnCount) {
-				maxCol = Model.ColumnCount - 1;
-			}
+		if (maxCol >= _realColumnCount) {
+			maxCol = _realColumnCount - 1;
 		}
 
 		return new SelectionRect(
@@ -500,8 +561,7 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		);
 	}
 
-	private SelectionRect GetCellRect(FastGridCellAddress a, FastGridCellAddress b) {
-
+	private SelectionRect? GetCellRect(FastGridCellAddress a, FastGridCellAddress b) {
 		int minRow;
 		int maxRow;
 		int minCol;
@@ -514,7 +574,6 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 			if (a.Column == null || b.Column == null) {
 				return null;
 			}
-
 			minCol = Math.Min(a.Column.Value, b.Column.Value);
 			maxCol = Math.Max(a.Column.Value, b.Column.Value);
 		}
@@ -526,18 +585,15 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 			if (a.Row == null || b.Row == null) {
 				return null;
 			}
-
 			minRow = Math.Min(a.Row.Value, b.Row.Value);
 			maxRow = Math.Max(a.Row.Value, b.Row.Value);
 		}
 
-		if (Model != null) {
-			if (maxRow >= Model.RowCount) {
-				maxRow = Model.RowCount - 1;
-			}
-			if (maxCol >= Model.ColumnCount) {
-				maxCol = Model.ColumnCount - 1;
-			}
+		if (maxRow >= _realRowCount) {
+			maxRow = _realRowCount - 1;
+		}
+		if (maxCol >= _realColumnCount) {
+			maxCol = _realColumnCount - 1;
 		}
 
 		return new SelectionRect(
@@ -546,69 +602,14 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		);
 	}
 
-	///// returns cell range. 
-	///// if a is row header, returns full rows.
-	///// if a is column header, returns full columns
-	//private HashSet<FastGridCellAddress> GetCellRange(FastGridCellAddress a, FastGridCellAddress b) {
-	//	HashSet<FastGridCellAddress> res = new HashSet<FastGridCellAddress>();
-
-	//	int minRow;
-	//	int maxRow;
-	//	int minCol;
-	//	int maxCol;
-
-	//	if (a.IsRowHeader) {
-	//		minCol = 0;
-	//		maxCol = _columnSizes.RealCount - 1;
-	//	} else {
-	//		if (a.Column == null || b.Column == null) {
-	//			return res;
-	//		}
-
-	//		minCol = Math.Min(a.Column.Value, b.Column.Value);
-	//		maxCol = Math.Max(a.Column.Value, b.Column.Value);
-	//	}
-
-	//	if (a.IsColumnHeader) {
-	//		minRow = 0;
-	//		maxRow = _rowSizes.RealCount;
-	//	} else {
-	//		if (a.Row == null || b.Row == null) {
-	//			return res;
-	//		}
-
-	//		minRow = Math.Min(a.Row.Value, b.Row.Value);
-	//		maxRow = Math.Max(a.Row.Value, b.Row.Value);
-	//	}
-
-	//	if (Model != null) {
-	//		if (maxRow >= Model.RowCount) {
-	//			maxRow = Model.RowCount - 1;
-	//		}
-	//		if (maxCol >= Model.ColumnCount) {
-	//			maxCol = Model.ColumnCount - 1;
-	//		}
-	//	}
-
-	//	for (int row = minRow; row <= maxRow; row++) {
-	//		for (int col = minCol; col <= maxCol; col++) {
-	//			res.Add(new FastGridCellAddress(row, col));
-	//		}
-	//	}
-	//	return res;
-	//}
-
-
 	private void SetHoverRow(int? row) {
 		if (row == _mouseOverRow) {
 			return;
 		}
-
 		using InvalidationContext ctx = CreateInvalidationContext();
 		if (_mouseOverRow.HasValue) {
 			InvalidateRow(_mouseOverRow.Value);
 		}
-
 		_mouseOverRow = row;
 		if (_mouseOverRow.HasValue) {
 			InvalidateRow(_mouseOverRow.Value);
@@ -619,12 +620,10 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		if (col == _mouseOverColumn) {
 			return;
 		}
-
 		using InvalidationContext ctx = CreateInvalidationContext();
 		if (_mouseOverColumn.HasValue) {
 			InvalidateColumn(_mouseOverColumn.Value);
 		}
-
 		_mouseOverColumn = col;
 		if (_mouseOverColumn.HasValue) {
 			InvalidateColumn(_mouseOverColumn.Value);
@@ -635,12 +634,10 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		if (row == _mouseOverRowHeader) {
 			return;
 		}
-
 		using InvalidationContext ctx = CreateInvalidationContext();
 		if (_mouseOverRowHeader.HasValue) {
 			InvalidateRowHeader(_mouseOverRowHeader.Value);
 		}
-
 		_mouseOverRowHeader = row;
 		if (_mouseOverRowHeader.HasValue) {
 			InvalidateRow(_mouseOverRowHeader.Value);
@@ -651,12 +648,10 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		if (column == _mouseOverColumnHeader) {
 			return;
 		}
-
 		using InvalidationContext ctx = CreateInvalidationContext();
 		if (_mouseOverColumnHeader.HasValue) {
 			InvalidateColumnHeader(_mouseOverColumnHeader.Value);
 		}
-
 		_mouseOverColumnHeader = column;
 		if (_mouseOverColumnHeader.HasValue) {
 			InvalidateColumn(_mouseOverColumnHeader.Value);
@@ -667,97 +662,88 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		if (cell == _mouseOverCell) {
 			return;
 		}
-
 		using InvalidationContext ctx = CreateInvalidationContext();
 		if (!_mouseOverCell.IsEmpty) {
 			InvalidateCell(_mouseOverCell);
 		}
-
 		_mouseOverCell = cell.IsEmpty ? FastGridCellAddress.Empty : cell;
 		if (!_mouseOverCell.IsEmpty) {
 			InvalidateCell(_mouseOverCell);
 		}
 	}
 
-	private void imageGridResized(object sender, SizeChangedEventArgs e) {
+	private void ImageGridResized(object sender, SizeChangedEventArgs e) {
+		if (hasDisposed) {
+			return;
+		}
+
 		bool wasEmpty = _drawBuffer == null;
-		int width = (int)ImageGrid.ActualWidth - 2;
-		int height = (int)ImageGrid.ActualHeight - 2;
-		if (width > 0 && height > 0) {
-			//To avoid flicker (blank image) while resizing, crop the current buffer and set it as the image source instead of using a new one.
-			//This will be shown during the refresh.
-			int pixelWidth = (int)Math.Ceiling(width * DpiDetector.DpiXKoef);
-			int pixelHeight = (int)Math.Ceiling(height * DpiDetector.DpiYKoef);
+		double scaleX = DpiDetector.DpiXKoef;
+		double scaleY = DpiDetector.DpiYKoef;
+		int pixelWidth = WholeDevicePixels(ImageGrid.ActualWidth, scaleX);
+		int pixelHeight = WholeDevicePixels(ImageGrid.ActualHeight, scaleY);
+		if (pixelWidth > 0 && pixelHeight > 0) {
 			if (_drawBuffer == null) {
 				_drawBuffer = BitmapFactory.New(pixelWidth, pixelHeight);
-			} else {
+			} else if (_drawBuffer.PixelWidth != pixelWidth || _drawBuffer.PixelHeight != pixelHeight) {
 				WriteableBitmap oldBuffer = _drawBuffer;
 				_drawBuffer = oldBuffer.Crop(0, 0, pixelWidth, pixelHeight);
-
-				//The unmanaged memory when crating new WritableBitmaps doesn't reliably garbage collect and can still cause out of memory exceptions
-				//Profiling revealed handles on the object that aren't able to be collected.
-				//Freezing the object removes all handles and should help in garbage collection.
-				oldBuffer.Freeze();
+				FreezeBuffer(oldBuffer);
 			}
 		} else {
+			WriteableBitmap? oldBuffer = _drawBuffer;
 			_drawBuffer = null;
+			FreezeBuffer(oldBuffer);
 		}
 		Image.Source = _drawBuffer;
 		Image.Margin = new Thickness(0);
-		Image.Width = Math.Max(0, width);
-		Image.Height = Math.Max(0, height);
-
-		//var screenPos = imageGrid.PointToScreen(new Point(0, 0));
-		//double fracX = screenPos.X - Math.Truncate(screenPos.X);
-		//double fracY = screenPos.Y - Math.Truncate(screenPos.Y);
-		//double dleft = 1 - fracX;
-		//double dtop = 1 - fracY;
-		//if (fracX == 0) dleft = 0;
-		//if (fracY == 0) dtop = 0;
-		//image.Margin = new Thickness(dleft, dtop, imageGrid.ActualWidth - width - dleft - 1, imageGrid.ActualHeight - height - dtop - 25);
+		Image.Width = scaleX > 0 ? pixelWidth / scaleX : 0;
+		Image.Height = scaleY > 0 ? pixelHeight / scaleY : 0;
 
 		if (wasEmpty && _drawBuffer != null) {
 			RecountColumnWidths();
 			RecountRowHeights();
+			ApplyLayout();
 		}
 		AdjustScrollbars();
 		InvalidateAll();
 
-		AdjustInlineEditorPosition();
+		static int WholeDevicePixels(double dips, double scale) {
+			if (scale <= 0 || dips <= 0) {
+				return 0;
+			}
+			return (int)Math.Floor(dips * scale);
+		}
 	}
 
-	public bool MoveCurrentCell(int? row, int? col, KeyEventArgs e = null) {
+	public bool MoveCurrentCell(int? row, int? col, KeyEventArgs? e = null) {
 		if (e != null) {
 			e.Handled = true;
 		}
 
-		//if (!ShiftPressed) {
-		//_selectedCells.ToList().ForEach(InvalidateCell);
+		if (_realRowCount <= 0 || _realColumnCount <= 0) {
+			return false;
+		}
+
 		InvalidateAll();
 		ClearSelectedCells();
-		//}
-
 		InvalidateCurrentCell();
 
 		if (row < 0) {
 			row = 0;
 		}
-
 		if (row >= _realRowCount) {
 			row = _realRowCount - 1;
 		}
-
 		if (col < 0) {
 			col = 0;
 		}
-
 		if (col >= _realColumnCount) {
 			col = _realColumnCount - 1;
 		}
 
 		_currentCell = new FastGridCellAddress(row, col);
 		if (CurrentCell.IsCell) {
-			//AddSelectedCell(_currentCell);
 			Selection.SelectCell(new SimpleCellAddress(CurrentCell));
 		}
 
@@ -767,9 +753,7 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		return true;
 	}
 
-	private void RenderChanged() {
-		InvalidateAll();
-	}
+	private void RenderChanged() => InvalidateAll();
 
 	private void OnUseClearTypePropertyChanged() {
 		ClearCaches();
@@ -781,241 +765,320 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		if (cell.Row.HasValue && (cell.Row.Value < 0 || cell.Row.Value >= _modelRowCount)) {
 			return false;
 		}
-
 		if (cell.Column.HasValue && (cell.Column.Value < 0 || cell.Column.Value >= _modelColumnCount)) {
 			return false;
 		}
-
 		return true;
 	}
 
-	internal bool IsColumnInValidRange(int column) {
-		return column >= 0 && column < _modelColumnCount;
-	}
-
-	internal bool IsModelCellInValidRange(SimpleCellAddress cell) {
-		if (cell.Row < 0 || cell.Row >= _modelRowCount) {
-			return false;
-		}
-
-		if (cell.Column < 0 || cell.Column >= _modelColumnCount) {
-			return false;
-		}
-
-		return true;
-	}
-
-	//public SelectionRect GetSelectionRect() {
-	//	SelectionRect rect = Selection.Rect?.Copy();
-	//	if (rect == null) {
-	//		return null;
-	//	}
-	//	if (rect.RectFrom.Column >= _modelColumnCount) {
-	//		rect.RectFrom = new SimpleCellAddress(_modelColumnCount - 1, rect.RectFrom.Row);
-	//	}
-	//	if (rect.RectTo.Column >= _modelColumnCount) {
-	//		rect.RectTo = new SimpleCellAddress(_modelColumnCount - 1, rect.RectTo.Row);
-	//	}
-	//	if (rect.RectFrom.Row >= _modelRowCount) {
-	//		rect.RectFrom = new SimpleCellAddress(rect.RectFrom.Column, _modelRowCount - 1);
-	//	}
-	//	if (rect.RectTo.Row >= _modelRowCount) {
-	//		rect.RectTo = new SimpleCellAddress(rect.RectTo.Column, _modelRowCount - 1);
-	//	}
-
-	//	return rect;
-	//}
-
-	public SelectionRect GetSelectionRect() {
-		SelectionRect rect = Selection.Rect?.Copy();
+	public SelectionRect? GetSelectionRect() {
+		SelectionRect? rect = Selection.Rect?.Copy();
 		if (rect == null) {
 			return null;
 		}
-		if (rect.RectFrom.Column >= _modelColumnCount) {
+		if (rect.RectFrom.Column >= _realColumnCount || rect.RectTo.Column >= _realColumnCount) {
 			return null;
 		}
-		if (rect.RectTo.Column >= _modelColumnCount) {
+		if (rect.RectFrom.Row >= _realRowCount || rect.RectTo.Row >= _realRowCount) {
 			return null;
 		}
-		if (rect.RectFrom.Row >= _modelRowCount) {
-			return null;
-		}
-		if (rect.RectTo.Row >= _modelRowCount) {
-			return null;
-		}
-
 		return rect;
 	}
-
-	//public HashSet<FastGridCellAddress> GetSelectedModelCells() {
-	//	HashSet<FastGridCellAddress> res = new HashSet<FastGridCellAddress>();
-	//	foreach (FastGridCellAddress cell in _selectedCells) {
-	//		FastGridCellAddress cellModel = RealToModel(cell);
-	//		if (cellModel.IsCell && IsModelCellInValidRange(cellModel)) {
-	//			res.Add(cellModel);
-	//		}
-	//	}
-	//	return res;
-	//}
 
 	public FastGridCellAddress CurrentModelCell {
 		get => RealToModel(CurrentCell);
 		set => CurrentCell = ModelToReal(value);
 	}
 
-	public void ShowSelectionMenu(IEnumerable<string> commands) {
-		//if (commands == null) {
-		//	MenuSelection.ItemsSource = null;
-		//	MenuSelection.Visibility = Visibility.Hidden;
-		//} else {
-		//	MenuSelection.ItemsSource = commands.Select(x => new SelectionQuickCommand(Model, x)).ToList();
-		//	MenuSelection.Visibility = Visibility.Visible;
-		//	AdjustSelectionMenuPosition();
-		//}
-	}
-
-	//private void Root_KeyDown(object sender, KeyEventArgs e) {
-	//	if (e.Key == Key.C && Keyboard.IsKeyDown(Key.LeftCtrl) || Keyboard.IsKeyDown(Key.RightCtrl)) {
-	//		CopyCurrentCells();
-	//	} else if (e.Key == Key.V && Keyboard.IsKeyDown(Key.LeftCtrl) || Keyboard.IsKeyDown(Key.RightCtrl)) {
-	//		PasteCurrentCells();
-	//	}
-	//}
-
 	public int PositionToColumnIndex(Point point) {
 		point.X *= DpiDetector.DpiXKoef;
 		point.Y *= DpiDetector.DpiYKoef;
 		FastGridCellAddress cell = GetCellAddress(point);
-		return cell.Column == null ? -1 : cell.Column.Value;
+		return cell.Column ?? -1;
 	}
 
 	private bool isCopyingString = false;
 
-	public async void CopyCurrentCells() {
-		if (isCopyingString) {
+	public async void CopyCurrentCells(bool includeHeaders = false) {
+		if (isCopyingString || _model == null) {
 			return;
 		}
 		isCopyingString = true;
 		try {
-			//TODO : 数据太大全选，string[,]赋值会超内存
-			SelectionRect selection = GetSelectionRect();
+			SelectionRect? selection = GetSelectionRect();
 			if (selection == null) {
 				return;
 			}
-			if (selection.GetCellsCount() > 1) {
-				int minRow = selection.RectFrom.Row;
-				int maxRow = selection.RectTo.Row;
 
-				int selectionRowCount = maxRow - minRow + 1;
-				int minCol = selection.RectFrom.Column;
-				int maxCol = selection.RectTo.Column;
-
-				int selectionColCount = maxCol - minCol + 1;
-
-				int id1 = selectionRowCount + 1;
-				int id2 = selectionColCount + 1;
-
-				string[,] data = new string[id1, id2];
-
-				StringBuilder sb = new();
-				IFastGridModel model = Model;
-				for (int c = minCol; c <= maxCol; c++) {
-					data[0, c - minCol + 1] = _model.GetColumnHeader(this, c).GetBlock(0).TextData;
+			IFastGridModel model = _model;
+			if (selection.GetCellsCount() == 1 && !includeHeaders) {
+				SimpleCellAddress first = selection.GetFirstCell();
+				int modelRow = _rowSizes.RealToModel(first.Row);
+				int modelCol = _columnSizes.RealToModel(first.Column);
+				if (modelRow >= 0 && modelRow < _modelRowCount && modelCol >= 0 && modelCol < _modelColumnCount) {
+					string text = model.GetCell(this, modelRow, modelCol).Text ?? string.Empty;
+					Clipboard.SetDataObject(text, true);
 				}
+				return;
+			}
 
-				for (int r = minRow; r <= maxRow; r++) {
-					data[r - minRow + 1, 0] = _model.GetRowHeader(this, r).GetBlock(0).TextData;
-				}
+			int minRow = selection.RectFrom.Row;
+			int maxRow = selection.RectTo.Row;
+			int minCol = selection.RectFrom.Column;
+			int maxCol = selection.RectTo.Column;
 
-				for (int c = minCol; c <= maxCol; c++) {
-					for (int r = minRow; r <= maxRow; r++) {
-						IFastGridCell da = model.GetCell(this, r, c);
-						data[r - minRow + 1, c - minCol + 1] = da.GetBlock(0).TextData;
+			int colSpan = maxCol - minCol + 1;
+			int rowSpan = maxRow - minRow + 1;
+
+			int[] modelCols = new int[colSpan];
+			for (int c = 0; c < colSpan; c++) {
+				modelCols[c] = _columnSizes.RealToModel(minCol + c);
+			}
+
+			int[] modelRows = new int[rowSpan];
+			for (int r = 0; r < rowSpan; r++) {
+				modelRows[r] = _rowSizes.RealToModel(minRow + r);
+			}
+
+			string? headerLine = null;
+			if (includeHeaders) {
+				StringBuilder hsb = new(colSpan * 16);
+				for (int c = 0; c < colSpan; c++) {
+					if (c > 0) {
+						hsb.Append('\t');
+					}
+					int mc = modelCols[c];
+					if (mc >= 0 && mc < _modelColumnCount) {
+						AppendSanitizedTsvCell(hsb, model.GetColumnHeader(this, mc).Text);
 					}
 				}
+				headerLine = hsb.ToString();
+			}
 
-				int l0 = data.GetLength(0);
-				int l1 = data.GetLength(1);
+			int maxRowSnapshot = _modelRowCount;
+			int maxColSnapshot = _modelColumnCount;
 
-				for (int i = 0; i < l0; i++) {
-					for (int j = 0; j < l1; j++) {
-						if (j != 0) {
+			string tsv = await Task.Run(() => {
+				int estimatedCap = Math.Min(64 * 1024 * 1024, (rowSpan + 1) * colSpan * 12);
+				StringBuilder sb = new(Math.Max(256, estimatedCap));
+				if (headerLine != null) {
+					sb.AppendLine(headerLine);
+				}
+
+				for (int r = 0; r < rowSpan; r++) {
+					int mr = modelRows[r];
+					for (int c = 0; c < colSpan; c++) {
+						if (c > 0) {
 							sb.Append('\t');
 						}
-
-						sb.Append(data[i, j]);
+						int mc = modelCols[c];
+						if (mr >= 0 && mr < maxRowSnapshot && mc >= 0 && mc < maxColSnapshot) {
+							AppendSanitizedTsvCell(sb, model.GetCell(this, mr, mc).Text);
+						}
 					}
-
-					sb.AppendLine();
+					if (r < rowSpan - 1) {
+						sb.AppendLine();
+					}
 				}
+				return sb.ToString();
+			});
 
-				Clipboard.SetText(sb.ToString());
-			} else if (selection.GetCellsCount() == 1) {
-				SimpleCellAddress first = selection.GetFirstCell();
-				string text = Model.GetCell(this, first.Row, first.Column).GetBlock(0).TextData;
-				if (text.IsNotBlank()) {
-					Clipboard.SetText(text);
-				}
-			}
+			Clipboard.SetDataObject(tsv, true);
 		} catch (Exception ex) {
 			ExceptionHandling?.Invoke(this, FastWpfGridExceptionType.CopyToClipboard, ex);
 		} finally {
-			await Task.Delay(100);
 			isCopyingString = false;
+		}
+	}
+
+	private static void AppendSanitizedTsvCell(StringBuilder sb, string? value) {
+		if (string.IsNullOrEmpty(value)) {
+			return;
+		}
+		if (value.AsSpan().IndexOfAny('\t', '\r', '\n') >= 0) {
+			sb.Append('"');
+			foreach (char ch in value) {
+				if (ch == '"') {
+					sb.Append("\"\"");
+				} else {
+					sb.Append(ch);
+				}
+			}
+			sb.Append('"');
+		} else {
+			sb.Append(value);
 		}
 	}
 
 	public void AutoColumnWidth() {
 		UpdateSeriesCounts();
 		RecountColumnWidths();
+		RememberAllColumnWidths();
 		RecountRowHeights();
 		AdjustScrollbars();
 		AdjustScrollBarPositions();
-		AdjustInlineEditorPosition();
 		InvalidateAll();
 	}
 
-	public static int CalculateActualWidth(int width, Visual visual) {
-		DpiScale dpiScale = VisualTreeHelper.GetDpi(visual);
-		double scaleX = dpiScale.DpiScaleX; // The scaling factor for X (width)
-		int actualWidth = (int)(width * scaleX);
-		return actualWidth;
+	public static int CalculateActualWidth(int width, Visual visual) => ScaleLogicalToDevice(width, DpiDetector.DpiXKoef);
+
+	public static int CalculateActualHeight(int height, Visual visual) => ScaleLogicalToDevice(height, DpiDetector.DpiYKoef);
+
+	private static int ScaleLogicalToDevice(int logical, double scale) {
+		if (scale <= 0) {
+			scale = 1;
+		}
+		if (logical >= int.MaxValue / 4) {
+			return int.MaxValue;
+		}
+		return (int)Math.Round(logical * scale);
 	}
 
+	private static int LogicalSize(int device, double scale) {
+		int guess = (int)Math.Round(device / scale);
+		if (guess < 1) {
+			guess = 1;
+		}
 
-	public static int CalculateActualHeight(int height, Visual visual) {
-		DpiScale dpiScale = VisualTreeHelper.GetDpi(visual);
-		double scaleX = dpiScale.DpiScaleY; // The scaling factor for X (width)
-		int actualHeight = (int)(height * scaleX);
-		return actualHeight;
+		int best = guess;
+		int bestError = int.MaxValue;
+		bool bestFits = false;
+		for (int candidate = Math.Max(1, guess - 2); candidate <= guess + 2; candidate++) {
+			int actual = ScaleLogicalToDevice(candidate, scale);
+			int error = Math.Abs(actual - device);
+			bool fits = actual >= device;
+			if (error < bestError || (error == bestError && fits && !bestFits)) {
+				best = candidate;
+				bestError = error;
+				bestFits = fits;
+			}
+		}
+		return best;
+	}
+
+	public void ApplyLayout() {
+		if (_applyingLayout || _model?.Layout == null) {
+			return;
+		}
+
+		_applyingLayout = true;
+		try {
+			FastGridLayout layout = _model.Layout;
+			RowHeaderWidth = layout.RowHeaderWidth ?? _hostRowHeaderWidthLogical;
+
+			Dictionary<int, int>? widths = layout.ColumnWidths;
+			if (widths != null) {
+				foreach (KeyValuePair<int, int> pair in widths) {
+					if (pair.Key < 0 || pair.Key >= _modelColumnCount) {
+						continue;
+					}
+					int real = _columnSizes.ModelToReal(pair.Key);
+					if (real < 0) {
+						continue;
+					}
+					_columnSizes.ResizeNoBuild(real, DevicePixels(pair.Value));
+				}
+				if (widths.Count > 0) {
+					_columnSizes.BuildIndex();
+				}
+			}
+
+			AdjustScrollbars();
+			int rowMaximum = (int)Math.Round(Vscroll.Maximum);
+			int columnMaximum = (int)Math.Round(Hscroll.Maximum);
+			int row = Math.Clamp(layout.FirstVisibleRowScrollIndex, 0, Math.Max(0, rowMaximum));
+			int column = Math.Clamp(layout.FirstVisibleColumnScrollIndex, 0, Math.Max(0, columnMaximum));
+
+			ScrollContent(row, column);
+			AdjustScrollBarPositions();
+			InvalidateAll();
+		} finally {
+			_applyingLayout = false;
+		}
+	}
+
+	private void RememberRowHeaderWidth() {
+		if (_applyingLayout) {
+			return;
+		}
+		if (ReadLocalValue(RowHeaderWidthProperty) is not int logical) {
+			return;
+		}
+		if (_model?.Layout == null) {
+			_hostRowHeaderWidthLogical = logical;
+			return;
+		}
+		_model.Layout.RowHeaderWidth = logical;
+	}
+
+	private void RememberColumnWidth(int modelColumn, int logicalWidth) {
+		if (_applyingLayout || _model?.Layout == null || modelColumn < 0) {
+			return;
+		}
+		_model.Layout.ColumnWidths ??= [];
+		_model.Layout.ColumnWidths[modelColumn] = logicalWidth;
+	}
+
+	private void RememberAllColumnWidths() {
+		if (_applyingLayout || _model?.Layout == null) {
+			return;
+		}
+		for (int column = 0; column < _modelColumnCount; column++) {
+			RememberColumnWidth(column, LogicalPixels(_columnSizes.GetSizeByModelIndex(column)));
+		}
+	}
+
+	private void RememberScroll() {
+		if (_model?.Layout == null) {
+			return;
+		}
+		_model.Layout.FirstVisibleRowScrollIndex = FirstVisibleRowScrollIndex;
+		_model.Layout.FirstVisibleColumnScrollIndex = FirstVisibleColumnScrollIndex;
 	}
 
 	public void SetColumnWidth(int width, params int[] columnIndexes) {
+		int logical = width;
 		width = CalculateActualWidth(width, this);
 		if (columnIndexes == null || columnIndexes.Length == 0) {
 			_columnSizes.ResizeNoBuild(width);
+			if (!_applyingLayout) {
+				for (int column = 0; column < _modelColumnCount; column++) {
+					if (_columnSizes.HasSizeOverride(column)) {
+						RememberColumnWidth(column, logical);
+					}
+				}
+			}
 		} else {
 			foreach (int index in columnIndexes) {
 				_columnSizes.ResizeNoBuild(index, width);
+				if (!_applyingLayout) {
+					RememberColumnWidth(_columnSizes.RealToModel(index), logical);
+				}
 			}
 		}
 		_columnSizes.BuildIndex();
 		AdjustScrollbars();
 		AdjustScrollBarPositions();
-		AdjustInlineEditorPosition();
 		InvalidateAll();
 	}
 
-	public int GetColumnWidth(int columnIndex) {
-		return _columnSizes.GetSizeByModelIndex(columnIndex);
+	public int GetColumnWidth(int columnIndex) => _columnSizes.GetSizeByModelIndex(columnIndex);
+
+	public void SetColumnHeaderHeight(int height) => ColumnHeaderHeight = height;
+
+	public void SetRowHeaderWidth(int width) => RowHeaderWidth = width;
+
+	private void ReleaseDrawBuffer() {
+		WriteableBitmap? buffer = _drawBuffer;
+		_drawBuffer = null;
+		Image?.Source = null;
+		FreezeBuffer(buffer);
 	}
 
-	public void SetColumnHeaderHeight(int height) {
-		HeaderHeight = height;
-	}
-
-	public void SetRowHeaderWidth(int width) {
-		HeaderWidth = width;
+	private static void FreezeBuffer(WriteableBitmap? buffer) {
+		if (buffer is not null && buffer.CanFreeze) {
+			buffer.Freeze();
+		}
 	}
 
 	protected virtual void Dispose(bool disposing) {
@@ -1023,73 +1086,52 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 			return;
 		}
 
+		hasDisposed = true;
+
 		if (disposing) {
-			// TODO: dispose managed state (managed objects)
+			_model?.DetachView(this);
+			Unloaded -= OnControlUnloaded;
 
-			void Clear() {
-				_drawBuffer?.Clear();
-
-				if (_dragTimer != null) {
-					_dragTimer.IsEnabled = false;
-				}
-
+			void ReleaseUi() {
+				ReleaseInteractionState();
+				ReleaseDrawBuffer();
+				_dragTimer.Tick -= DragTimer_Tick;
 				if (_tooltipTimer != null) {
+					_tooltipTimer.Tick -= TooltipTimer_Tick;
 					_tooltipTimer.IsEnabled = false;
 				}
 			}
 
 			if (!CheckAccess()) {
 				if (!Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished) {
-					Dispatcher.Invoke(() => {
-						Clear();
-					});
+					_ = Dispatcher.BeginInvoke(ReleaseUi);
 				}
 			} else {
-				Clear();
+				ReleaseUi();
 			}
-
 		}
 
-		_glyphFonts?.Clear();
-		_solidBrushes?.Clear();
-		_imageCache?.Clear();
+		_glyphFonts.Clear();
+		_rowSizes.Dispose();
+		_columnSizes.Dispose();
 
-		CurrentCellActiveRegions?.Clear();
-
-		_rowSizes?.Dispose();
-		_columnSizes?.Dispose();
-
-		_invalidatedRows?.Clear();
-		_invalidatedColumns?.Clear();
-		_invalidatedCells?.Clear();
-		_invalidatedRowHeaders?.Clear();
-		_invalidatedColumnHeaders?.Clear();
+		_invalidatedRows.Clear();
+		_invalidatedColumns.Clear();
+		_invalidatedCells.Clear();
+		_invalidatedRowHeaders.Clear();
+		_invalidatedColumnHeaders.Clear();
 
 		Selection.Clear();
-
-		// TODO: free unmanaged resources (unmanaged objects) and override finalizer
-		// TODO: set large fields to null
-		hasDisposed = true;
 	}
 
-	// // TODO: override finalizer only if 'Dispose(bool disposing)' has code to free unmanaged resources
-	~FastGridControl() {
-		// Do not change this code. Put cleanup code in 'Dispose(bool disposing)' method
-		Dispose(disposing: false);
-	}
-
-	public void Dispose() {
-		// Do not change this code. Put cleanup code in 'Dispose(bool disposing)' method
-		Dispose(disposing: true);
-		GC.SuppressFinalize(this);
-	}
+	public void Dispose() => Dispose(disposing: true);
 }
-
 
 public class NotifyRefreshParameter {
 	public bool RecountColumnWidths { get; } = false;
 
-	public NotifyRefreshParameter() { }
+	public NotifyRefreshParameter() {
+	}
 
 	public NotifyRefreshParameter(bool recountColumnWidths) {
 		RecountColumnWidths = recountColumnWidths;

@@ -1,23 +1,20 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Media;
 
 namespace FastWpfGrid;
 
-public partial class FastGridControl {
+public partial class FastGridControl
+{
 	private Color _cellFontColor = Colors.Black;
 	private Color _headerBackground = Color.FromRgb(230, 230, 230);
 	private Color _headerCurrentBackground = Color.FromRgb(190, 207, 220);
 	private Color _selectedColor = Color.FromRgb(51, 153, 255);
 	private Color _selectedTextColor = Colors.White;
-	private Color _limitedSelectedColor = Color.FromRgb(51, 153, 255);/*Color.FromRgb(51, 220, 220);*/
-	private Color _limitedSelectedTextColor = Colors.White;
-	private Color _mouseOverRowColor = Color.FromRgb(240, 240, 240); // Colors.LemonChiffon; // Colors .Beige;
+	private Color _mouseOverRowColor = Color.FromRgb(240, 240, 240);
 	private string _cellFontName = "Arial";
-	//private readonly int _cellFontSize;
 	private Color _gridLineColor = Colors.LightGray;
 	private int _cellPaddingHorizontal = 2;
-	//private readonly int _minColumnWidth = 0;
 	private int _cellPaddingVertical = 1;
 	private int _blockPadding = 2;
 	private int _columnResizeThreshold = 2;
@@ -26,54 +23,61 @@ public partial class FastGridControl {
 	private Color[] _alternatingColors =
 	[
 		Colors.White,
-		//Colors.White,
-		//Color.FromRgb(235, 235, 235),
-		//Colors.White,
-		//Colors.White,
-		//Color.FromRgb(235, 245, 255)
+		Colors.White,
+		Color.FromRgb(235, 235, 235),
+		Colors.White,
+		Colors.White,
+		Color.FromRgb(235, 245, 255)
 	];
 
 	private Color _activeRegionFrameColor = Color.FromRgb(0xAA, 0xAA, 0xFF);
 	private Color _activeRegionHoverFillColor = Color.FromRgb(0xAA, 0xFF, 0xFF);
-	//private int _wideColumnsLimit = 2500000;
 
-	public int ColumnResizeThreshold {
+	public int ColumnResizeThreshold
+	{
 		get => _columnResizeThreshold;
 		set => _columnResizeThreshold = value;
 	}
 
-	public string CellFontName {
+	public string CellFontName
+	{
 		get => _cellFontName;
-		set {
+		set
+		{
 			_cellFontName = value;
 			RecalculateDefaultCellSize();
 			RenderChanged();
 		}
 	}
 
-	public int? MinColumnWidthOverride {
+	public int? MinColumnWidthOverride
+	{
 		get => _minColumnWidthOverride;
-		set {
+		set
+		{
 			_minColumnWidthOverride = value;
 			RecalculateDefaultCellSize();
 			InvalidateAll();
 		}
 	}
 
-	public int MinColumnWidth => _minColumnWidthOverride ?? _columnSizes.DefaultSize;
+	public int MinColumnWidth
+	{
+		get
+		{
+			if (_minColumnWidthOverride.HasValue)
+			{
+				return Math.Max(_minColumnWidthOverride.Value, 1);
+			}
+			else
+			{
+				return _columnSizes.DefaultSize;
+			}
+		}
+	}
 
-	//public int CellFontSize {
-	//	get => _cellFontSize;
-	//	set {
-	//		_cellFontSize = value;
-	//		RecalculateDefaultCellSize();
-	//		InvalidateAll();
-	//	}
-	//}
-
-
-
-	public int CellFontSize {
+	public int CellFontSize
+	{
 		get => (int)GetValue(CellFontSizeProperty);
 		set => SetValue(CellFontSizeProperty, value);
 	}
@@ -85,84 +89,81 @@ public partial class FastGridControl {
 		new PropertyMetadata(11, OnCellFontSizeChanged)
 	);
 
-	private static void OnCellFontSizeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) {
+	private static void OnCellFontSizeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+	{
 		FastGridControl view = (FastGridControl)d;
 
-		//view.RecountColumnWidths();
 		view.RecountRowHeights();
 		view.AdjustScrollbars();
-		view.SetScrollbarMargin();
 		view.FixScrollPosition();
 		view.RecalculateDefaultCellSize();
 		view.InvalidateAll();
 	}
 
-	public int RowHeightReserve {
+	public int RowHeightReserve
+	{
 		get => _rowHeightReserve;
-		set {
+		set
+		{
 			_rowHeightReserve = value;
 			RecalculateDefaultCellSize();
 			RenderGrid();
 		}
 	}
 
-	public Color CellFontColor {
+	public Color CellFontColor
+	{
 		get => _cellFontColor;
-		set {
+		set
+		{
 			_cellFontColor = value;
 			RenderGrid();
 		}
 	}
 
-	public Color SelectedColor {
+	public Color SelectedColor
+	{
 		get => _selectedColor;
-		set {
+		set
+		{
 			_selectedColor = value;
 			RenderGrid();
 		}
 	}
 
-	public Color SelectedTextColor {
+	public Color SelectedTextColor
+	{
 		get => _selectedTextColor;
-		set {
+		set
+		{
 			_selectedTextColor = value;
 			RenderGrid();
 		}
 	}
 
-	public Color LimitedSelectedColor {
-		get => _limitedSelectedColor;
-		set {
-			_limitedSelectedColor = value;
-			RenderGrid();
-		}
-	}
-
-	public Color LimitedSelectedTextColor {
-		get => _limitedSelectedTextColor;
-		set {
-			_limitedSelectedTextColor = value;
-			RenderGrid();
-		}
-	}
-
-	public Color MouseOverRowColor {
+	public Color MouseOverRowColor
+	{
 		get => _mouseOverRowColor;
 		set => _mouseOverRowColor = value;
 	}
 
-	public Color GridLineColor {
+	public Color GridLineColor
+	{
 		get => _gridLineColor;
-		set {
+		set
+		{
 			_gridLineColor = value;
 			RenderChanged();
 		}
 	}
 
-	public Color[] AlternatingColors {
+	public Color[] AlternatingColors
+	{
 		get => _alternatingColors;
-		set {
-			if (value.Length < 1) {
+		set
+		{
+			if (value.Length < 1)
+			{
 				throw new Exception("Invalid value");
 			}
 
@@ -171,79 +172,74 @@ public partial class FastGridControl {
 		}
 	}
 
-	public int CellPaddingHorizontal {
+	public int CellPaddingHorizontal
+	{
 		get => _cellPaddingHorizontal;
-		set {
+		set
+		{
 			_cellPaddingHorizontal = value;
 			RenderChanged();
 		}
 	}
 
-	//public int MinColumnWidth
-	//{
-	//    get { return _minColumnWidth; }
-	//    set
-	//    {
-	//        _minColumnWidth = value;
-	//        RenderChanged();
-	//    }
-	//}
-
-	public int CellPaddingVertical {
+	public int CellPaddingVertical
+	{
 		get => _cellPaddingVertical;
-		set {
+		set
+		{
 			_cellPaddingVertical = value;
 			RenderChanged();
 		}
 	}
 
-	public int BlockPadding {
+	public int BlockPadding
+	{
 		get => _blockPadding;
-		set {
+		set
+		{
 			_blockPadding = value;
 			RenderChanged();
 		}
 	}
 
-	public Color HeaderBackground {
+	public Color HeaderBackground
+	{
 		get => _headerBackground;
-		set {
+		set
+		{
 			_headerBackground = value;
 			RenderChanged();
 		}
 	}
 
-	public Color HeaderCurrentBackground {
+	public Color HeaderCurrentBackground
+	{
 		get => _headerCurrentBackground;
-		set {
+		set
+		{
 			_headerCurrentBackground = value;
 			RenderChanged();
 		}
 	}
 
-	public Color ActiveRegionFrameColor {
+	public Color ActiveRegionFrameColor
+	{
 		get => _activeRegionFrameColor;
-		set {
+		set
+		{
 			_activeRegionFrameColor = value;
 			RenderChanged();
 		}
 	}
 
-	public Color ActiveRegionHoverFillColor {
+	public Color ActiveRegionHoverFillColor
+	{
 		get => _activeRegionHoverFillColor;
 		set => _activeRegionHoverFillColor = value;
 	}
 
-	//public int WideColumnsLimit {
-	//	get => _wideColumnsLimit;
-	//	set => _wideColumnsLimit = value;
-	//}
-
-
-
-
-
-	public Color BackgroundColor {
+	public Color BackgroundColor
+	{
 		get => (Color)GetValue(BackgroundColorProperty);
 		set => SetValue(BackgroundColorProperty, value);
 	}
@@ -255,27 +251,11 @@ public partial class FastGridControl {
 		new PropertyMetadata(Colors.White, OnBackgroundColorChanged)
 	);
 
-	private static void OnBackgroundColorChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) {
-		if (d is FastGridControl view) {
+	private static void OnBackgroundColorChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+	{
+		if (d is FastGridControl view)
+		{
 			view.InvalidateAll();
 		}
 	}
-
-
-
-
-	public int AutoSizeExtraPadding {
-		get => (int)GetValue(AutoSizeExtraPaddingProperty);
-		set => SetValue(AutoSizeExtraPaddingProperty, value);
-	}
-
-	public static readonly DependencyProperty AutoSizeExtraPaddingProperty = DependencyProperty.Register(
-		nameof(AutoSizeExtraPadding),
-		typeof(int),
-		typeof(FastGridControl),
-		new PropertyMetadata(0)
-	);
-
-
-
 }

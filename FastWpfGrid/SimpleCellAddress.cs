@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace FastWpfGrid;
 
@@ -13,44 +13,25 @@ public readonly struct SimpleCellAddress : IEquatable<SimpleCellAddress>, IClone
 	}
 
 	public SimpleCellAddress(FastGridCellAddress cell) {
-		Column = cell.Column.Value;
-		Row = cell.Row.Value;
+		Column = cell.Column ?? 0;
+		Row = cell.Row ?? 0;
 	}
 
-	public override bool Equals(object obj) {
-		return obj is SimpleCellAddress address && Equals(address);
-	}
+	public override bool Equals(object? obj) => obj is SimpleCellAddress address && Equals(address);
 
-	public bool Equals(SimpleCellAddress other) {
-		return Column == other.Column && Row == other.Row;
-	}
+	public bool Equals(SimpleCellAddress other) => Column == other.Column && Row == other.Row;
 
-	public override int GetHashCode() {
-		int hashCode = 656739706;
-		hashCode = (hashCode * -1521134295) + Column.GetHashCode();
-		hashCode = (hashCode * -1521134295) + Row.GetHashCode();
-		return hashCode;
-	}
+	public override int GetHashCode() => HashCode.Combine(Column, Row);
 
-	public object Clone() {
-		return new SimpleCellAddress(Column, Row);
-	}
+	public object Clone() => new SimpleCellAddress(Column, Row);
 
-	public SimpleCellAddress Copy() => (SimpleCellAddress)Clone();
+	public SimpleCellAddress Copy() => new(Column, Row);
 
-	public static bool operator ==(SimpleCellAddress left, SimpleCellAddress right) {
-		return left.Equals(right);
-	}
+	public static bool operator ==(SimpleCellAddress left, SimpleCellAddress right) => left.Equals(right);
 
-	public static bool operator !=(SimpleCellAddress left, SimpleCellAddress right) {
-		return !(left == right);
-	}
+	public static bool operator !=(SimpleCellAddress left, SimpleCellAddress right) => !left.Equals(right);
 
-	public static implicit operator FastGridCellAddress(SimpleCellAddress cell) {
-		return new FastGridCellAddress(cell.Row, cell.Column);
-	}
+	public static implicit operator FastGridCellAddress(SimpleCellAddress cell) => new(cell.Row, cell.Column);
 
-	public override string ToString() {
-		return $"({Column}, {Row})";
-	}
+	public override string ToString() => $"({Column}, {Row})";
 }

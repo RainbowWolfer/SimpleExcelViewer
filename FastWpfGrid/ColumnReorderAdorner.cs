@@ -1,4 +1,6 @@
-﻿using System.Threading.Tasks;
+using System;
+using System.Diagnostics;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -7,13 +9,15 @@ using System.Windows.Media.Imaging;
 
 namespace FastWpfGrid;
 
-internal class ColumnReorderAdorner : Adorner {
+internal class ColumnReorderAdorner : Adorner
+{
 	/// <summary>
 	/// Gets or Sets the pen which can be used for the render process.
 	/// </summary>
 	public Pen Pen { get; set; } = new Pen(Brushes.Gray, 2);
 
-	private readonly AdornerLayer m_AdornerLayer;
+	private AdornerLayer? m_AdornerLayer;
+	private bool _removed;
 	public FastGridCellAddress ModelCell { get; }
 
 	public int StartColumnIndex { get; }
@@ -23,36 +27,92 @@ internal class ColumnReorderAdorner : Adorner {
 
 	public int TargetIndex { get; private set; }
 
-	public ColumnReorderAdorner(FastGridControl fastGridControl, FastGridCellAddress startCell, FastGridCellAddress cell) : base(fastGridControl) {
+	public ColumnReorderAdorner(FastGridControl fastGridControl, FastGridCellAddress startCell, FastGridCellAddress cell) : base(fastGridControl)
+	{
 		FastGridControl = fastGridControl;
 		ModelCell = FastGridControl.RealToModel(cell);
-		StartColumnIndex = FastGridControl.RealToModel(startCell).Column.Value;
-		if (FastGridControl.IsModelCellInValidRange(ModelCell)) {
+		StartColumnIndex = FastGridControl.RealToModel(startCell).Column ?? 0;
+		if (FastGridControl.IsModelCellInValidRange(ModelCell))
+		{
 			ColumnIndex = cell.Column == null ? -1 : cell.Column.Value;
-		} else {
+		}
+		else
+		{
 			ColumnIndex = -1;
 		}
 		TargetIndex = ColumnIndex;
 		AllowDrop = false;
 		SnapsToDevicePixels = true;
 		m_AdornerLayer = AdornerLayer.GetAdornerLayer(fastGridControl);
-		m_AdornerLayer.Add(this);
+		m_AdornerLayer?.Add(this);
 	}
 
-	public async void Detach() {
-		await Task.Delay(10);//prevent flickering render
-		m_AdornerLayer.Remove(this);
+	/// <summary>
+	/// 正常拖拽结束晚一帧再摘，避免指示线闪一下。卸载或 Dispose 要立刻摘掉，装饰层挂在窗口上，会把表格留住。
+	/// </summary>
+	public void Detach(bool immediate = false)
+	{
+		if (_removed)
+		{
+			return;
+		}
+
+		if (!immediate && m_AdornerLayer != null)
+		{
+			_ = RemoveLater();
+			return;
+		}
+
+		RemoveFromLayer();
 	}
 
-	protected override void OnRender(DrawingContext drawingContext) {
-		if (ColumnIndex == -1) {
+	private async Task RemoveLater()
+	{
+		try
+		{
+			await Task.Delay(10);
+			RemoveFromLayer();
+		}
+		catch (Exception ex)
+		{
+			Debug.WriteLine(ex);
+		}
+	}
+
+	private void RemoveFromLayer()
+	{
+		if (_removed)
+		{
+			return;
+		}
+
+		_removed = true;
+		AdornerLayer? layer = m_AdornerLayer;
+		m_AdornerLayer = null;
+		if (layer == null)
+		{
+			return;
+		}
+
+		try
+		{
+			layer.Remove(this);
+		}
+		catch (Exception ex)
+		{
+			Debug.WriteLine(ex);
+		}
+	}
+
+	protected override void OnRender(DrawingContext drawingContext)
+	{
+		if (ColumnIndex == -1)
+		{
 			return;
 		}
 		Rect rect = FastGridControl.GetColumnHeaderRect(ColumnIndex).ToRect();
 
 		Point pt = Mouse.GetPosition(FastGridControl.Image);
-		pt.X /= DpiDetector.DpiXKoef;
-		pt.Y /= DpiDetector.DpiYKoef;
 
 		rect.X /= DpiDetector.DpiXKoef;
 		rect.Y /= DpiDetector.DpiYKoef;
@@ -61,15 +121,19 @@ internal class ColumnReorderAdorner : Adorner {
 		rect.Height /= DpiDetector.DpiYKoef;
 
 		double left;
-		if (pt.X > rect.X + (rect.Width / 2)) {
+		if (pt.X > rect.X + (rect.Width / 2))
+		{
 			left = rect.X + rect.Width;
 			TargetIndex = ColumnIndex + 1;
-		} else {
+		}
+		else
+		{
 			left = rect.X;
 			TargetIndex = ColumnIndex;
 		}
 
-		if (TargetIndex == StartColumnIndex || StartColumnIndex - TargetIndex == -1) {
+		if (TargetIndex == StartColumnIndex || StartColumnIndex - TargetIndex == -1)
+		{
 			return;
 		}
 		Point point1 = new(left, 0);
@@ -80,16 +144,21 @@ internal class ColumnReorderAdorner : Adorner {
 		DrawTriangle(drawingContext, point2, 180 + 90);
 	}
 
-	public static int GetTargetIndex(FastGridControl control, Point mousePosition, int currentTarget) {
+	public static int GetTargetIndex(FastGridControl control, Point mousePosition, int currentTarget)
+	{
 		Rect rect = control.GetColumnHeaderRect(currentTarget).ToRect();
-		if (mousePosition.X > rect.X + (rect.Width / 2)) {
+		if (mousePosition.X > rect.X + (rect.Width / 2))
+		{
 			return currentTarget + 1;
-		} else {
+		}
+		else
+		{
 			return currentTarget;
 		}
 	}
 
-	private void DrawTriangle(DrawingContext drawingContext, Point origin, double rotation) {
+	private void DrawTriangle(DrawingContext drawingContext, Point origin, double rotation)
+	{
 		drawingContext.PushTransform(new TranslateTransform(origin.X, origin.Y));
 		drawingContext.PushTransform(new RotateTransform(rotation));
 
@@ -99,7 +168,8 @@ internal class ColumnReorderAdorner : Adorner {
 		drawingContext.Pop();
 	}
 
-	static ColumnReorderAdorner() {
+	static ColumnReorderAdorner()
+	{
 		// Create the pen and triangle in a static constructor and freeze them to improve performance.
 		const int triangleSize = 5;
 

@@ -1,0 +1,27 @@
+<Project>
+
+	<PropertyGroup>
+		<TargetFramework>net10.0-windows</TargetFramework>
+		<LangVersion>14</LangVersion>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+
+		<SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+		<CheckEolTargetFramework>false</CheckEolTargetFramework>
+		<SuppressNETCoreSdkPreviewMessage>true</SuppressNETCoreSdkPreviewMessage>
+
+		<Company>RainbowWolfer</Company>
+		<Authors>RainbowWolfer</Authors>
+		<Copyright>Copyright © 2026 RainbowWolfer. All rights reserved.</Copyright>
+
+		<Version>0.1.0</Version>
+		<RW_Common_Version>1.0.56</RW_Common_Version>
+		<RW_Icons_Version>2.0.0</RW_Icons_Version>
+		<MAX_MCP_WpfProbe_Version>0.1.0</MAX_MCP_WpfProbe_Version>
+		<MAX_MCP_WpfVisualTreeInspector_Version>0.21.1</MAX_MCP_WpfVisualTreeInspector_Version>
+
+		<BuildTime>$([System.DateTime]::Now.ToString('yyyyMMdd.HHmm'))</BuildTime>
+		<InformationalVersion>$(Version)-build.$(BuildTime)-$(Configuration)</InformationalVersion>
+	</PropertyGroup>
+
+</Project>

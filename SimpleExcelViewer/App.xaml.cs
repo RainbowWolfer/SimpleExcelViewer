@@ -1,4 +1,4 @@
-﻿using Autofac;
+using Autofac;
 using RW.Base.WPF;
 using RW.Base.WPF.Configs;
 using RW.Base.WPF.Extensions;
@@ -14,8 +14,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Text;
 using System.Windows;
-using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 
@@ -30,8 +30,8 @@ public partial class App : ApplicationBase {
 	private static readonly Stopwatch startupStopWatch = new();
 
 	static App() {
+		Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 		DebugConfig.Print = o => Debug.WriteLine(o);
-		DebugConfig.DebuggerBreak = Debugger.Break;
 		AppArgsService.OnPipeArgsHandled += AppArgsService_OnPipeArgsHandled;
 		startupStopWatch.Start();
 	}
@@ -40,42 +40,35 @@ public partial class App : ApplicationBase {
 		Args = args;
 	}
 
-	protected override void OnSessionEnding(SessionEndingCancelEventArgs e) {
-		base.OnSessionEnding(e);
-
-	}
-
 	private AppSettingsService AppSettingsService { get; }
 
 	protected override bool EnablePipeServerStream => false;
 
+	protected override int PreMainWindowDelayMilliseconds => 0;
+
 	public App() {
 		instance = this;
-
-		// reduce the memory from 100MB to 23MB. but it might reduce render performance.
-		//RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 		RenderOptions.ProcessRenderMode = RenderMode.Default;
 
 		AppSettingsService = new AppSettingsService((AppFolderConfig)FolderConfig);
 		AppSettingsService.LoadSettings();
 
-		// 获取当前 EXE 所在的目录
 		string appDirectory = AppDomain.CurrentDomain.BaseDirectory;
-
-		// 强制将工作目录设为 EXE 所在目录
-		string _ = Directory.GetCurrentDirectory();
 		Directory.SetCurrentDirectory(appDirectory);
-
-		//Test();
 	}
 
-	private async void Test() {
-		while (true) {
-			Dispatcher.Invoke(() => {
-				Debug.WriteLine(Keyboard.FocusedElement);
-			});
-			await Task.Delay(1000);
-		}
+	protected override void BeforeLoadingModules() {
+		base.BeforeLoadingModules();
+#if DEBUG
+		StartMcpProbes();
+#endif
+	}
+
+	protected override void BeforeTotalShutdown() {
+#if DEBUG
+		StopMcpProbes();
+#endif
+		base.BeforeTotalShutdown();
 	}
 
 	protected override void Loaded() {
@@ -90,9 +83,8 @@ public partial class App : ApplicationBase {
 	protected override string GetMutexName() {
 		if (AppSettingsService.Model.AllowMultipleInstances) {
 			return string.Empty;
-		} else {
-			return base.GetMutexName();
 		}
+		return base.GetMutexName();
 	}
 
 	protected override CultureInfo? GetCultureInfo() {
@@ -123,40 +115,13 @@ public partial class App : ApplicationBase {
 		MessageBox.Show(exception.ToString(), "Fatal Error");
 	}
 
-	private class _DllLoader() : DllLoader() {
-
-
+	private class _DllLoader : DllLoader {
 		protected override IEnumerable<Assembly> LoadAssemblies() {
-			Assembly assembly = typeof(App).Assembly;
-			yield return assembly;
-			//return base.LoadAssemblies();
+			yield return typeof(App).Assembly;
 		}
 
-		protected override bool MatchAssembly(string dllFileName) {
-			if (dllFileName.StartsWith("SimpleExcelViewer")) {
-				return true;
-			}
-			return false;
-		}
-
-		protected override bool MatchType(Type type) {
-			return base.MatchType(type);
-		}
-
-		protected override void AfterInitialized(IReadOnlyDictionary<string, Assembly> pool, IReadOnlyDictionary<string, Type> types) {
-			base.AfterInitialized(pool, types);
-
-			Debug.WriteLine(new string('-', 30));
-
-			foreach (KeyValuePair<string, Assembly> entry in pool) {
-				Debug.WriteLine($"Assembly: {entry}");
-			}
-
-			foreach (KeyValuePair<string, Type> entry in types) {
-				Debug.WriteLine($"Type: {entry}");
-			}
-
-			Debug.WriteLine(new string('-', 30));
+		protected override bool MatchAssembly(AssemblyFileInfo fileInfo) {
+			return fileInfo.FileName.StartsWith("SimpleExcelViewer", StringComparison.OrdinalIgnoreCase);
 		}
 	}
 
@@ -165,9 +130,7 @@ public partial class App : ApplicationBase {
 
 		protected override void InitializeDependencies() {
 			base.InitializeDependencies();
-
 			builder.RegisterInstance(application.AppSettingsService).As<IAppSettingsService>();
-
 		}
 	}
 }

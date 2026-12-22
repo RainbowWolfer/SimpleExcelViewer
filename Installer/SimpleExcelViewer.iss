@@ -6,5 +6,4 @@
 OutputBaseFilename={#MyAppName2}_v{#MyAppVersion}_Installer
 
 [Files]
-; 安装整个 Release 文件夹（exe + 所有 DLL）
-Source: "{#MyPublishDir}\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#MyPublishDir}\Release\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs

@@ -3,7 +3,11 @@
     <File Path=".editorconfig" />
     <File Path=".gitattributes" />
     <File Path=".gitignore" />
+    <File Path="AGENTS.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="Installer/Common.iss" />
     <File Path="Installer/SimpleExcelViewer.iss" />
+    <File Path="Installer/SimpleExcelViewer_SingleFile.iss" />
     <File Path="LICENSE" />
     <File Path="nuget.config" />
     <File Path="PublishAll.bat" />

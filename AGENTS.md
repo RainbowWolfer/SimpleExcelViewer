@@ -1,0 +1,57 @@
+# SimpleExcelViewer — 项目开发约定（Gemini / Antigravity）
+
+> **当前阶段：** 本地开发
+> 合法值（仅改上一行）：`本地开发` | `交付` | `后续维护`。`本地开发` 允许大胆重构与清理无用代码；`交付` / `后续维护` 默认稳态修 bug，除非用户明确要求大改。
+
+本文件为 `SimpleExcelViewer` 最高优先级编码与性能架构速查。需要专项操作流程时，按需加载 `.agents/skills/` 中的项目级 Skill 及本机全局 Skill。
+
+---
+
+## 1. 核心定位与目录结构
+
+- **核心哲学**：**以最快速度将表格文件首屏展示到屏幕上为第一优先级**（Instant First-Paint + 后台多核 SIMD 满血追平 + 零堆分配位图光栅化渲染）。一切架构演进与新功能严禁在渲染帧或百万行解析热路径引入逐格/逐行堆对象分配或跨线程 UI 通知风暴。
+- **技术栈**：`.NET 10.0-windows`（C# 14）WPF、`RW.Base.WPF`（`ApplicationBase`，`1.0.56`）、Autofac（`{base:DISource}` + `ISingletonDependency`）、`RW.Common`、`RW.Common.WPF`、`RW.Icons`（`v2.0.0`）、`DevExpressMvvm`、`ExcelDataReader`（`v3.9.0`）、`gong-wpf-dragdrop`（`v4.0.0`）。
+- **双工程结构**：
+  - `SimpleExcelViewer/`：主客户端工程。
+    - `Interfaces/ITableData.cs`：`ITableBook`（工作簿）与 `ITableData`（单表数据）只读流式契约。
+    - `Models/`：`TableBookLoader`（首屏抢跑与后台并行调度）、`TextEncodingDetector`（BOM / SIMD UTF-8 / UTF-16 / GB18030 与分隔符自动嗅探）、`FastDelimitedTableData`（64 位 `ulong` 扁平页式切片 + `SearchValues<byte>` 多核 RFC 4180 解析）、`FastExcelTableData`（多 Sheet 流式读取与短字符串池化）、`TableModel`（逻辑列映射、转置、搜索与正则高亮染色）。
+    - `Views/`、`ViewModels/`、`Services/`、`Controls/`、`Resources/Generic.xaml`。
+  - `FastWpfGrid/`：自绘虚拟化只读表格引擎（基于 `max-fast-wpf-grid 1.3.3` 裁剪并做零分配光栅化加速，**0 外部 NuGet 包依赖**）。
+  - `Installer/`：Inno Setup 7 多语言安装与高 DPI 自定义卸载脚本（`Common.iss`、`SimpleExcelViewer.iss`、`SimpleExcelViewer_SingleFile.iss`）。
+- **内部库本地源码路径**（查 API 先看源码，勿凭空编造签名）：
+  - `LIBS_ROOT      = C:\Users\RainbowWolfer\source\repos\`
+  - `RW_COMMON_ROOT = {LIBS_ROOT}RW.Common\`（含 `RW.Common` / `RW.Common.WPF` / `RW.Base.WPF`）
+  - `RW_ICONS_ROOT  = {LIBS_ROOT}RW.Icons\Icons\RW.Icons\`
+  - 本地离线包统一放于项目根目录 `./Nugets/`，版本在根目录 `Directory.Build.props` 集中声明。
+
+---
+
+## 2. 编码、性能与架构铁律
+
+### C# 与编辑器硬约束（对齐 `.editorconfig`）
+- **Tab 缩进（宽度 4）+ CRLF + UTF-8 无 BOM**、文件级 `namespace`、不加冗余 `this.`。
+- **K&R 同行左花括号**（`csharp_new_line_before_open_brace = none`）：类、方法、控制流的 `{` 均在同一行末尾。
+- **禁止使用 `var`**：局部变量一律显式声明类型（配合目标类型 `new(...)` 与集合表达式 `[]`）。
+- null 判断优先使用 `is null` / `is not null`；编译门禁保持 **0 Warnings, 0 Errors**。
+- `Debug` 配置通过 `App.Mcp.cs` 自托管双 WPF MCP 探针（`MAX.MCP.WpfProbe` + `MAX.MCP.WpfVisualTreeInspector`），`Release` 产物必须保持 **0 探针 DLL 残留**。
+
+### 表格渲染与解析性能红线（必守）
+1. **渲染帧零堆分配**：`FastWpfGrid` 单元格统一使用值类型 `readonly struct FastGridCell`，**严禁**恢复引用类型单元格对象或 `List<Block>`，**严禁**在 `RenderCellCore` / `DrawStringContext` 中调用 `string.Split('\n')`（必须用 `ReadOnlySpan<char>` 切片）。
+2. **单次 `BitmapContext` 直通**：`RenderGrid()` 每帧仅获取 1 次 `BitmapContext` 并向下透传至 `ClearContext` / `DrawRectangleContext` / `FillRectangleContext` / `DrawStringContext`，禁止在单格绘制内重复调用 `WriteableBitmap.GetBitmapContext()`。
+3. **后台解析进度节流与无打断刷新**：大文件后台解析向 UI 汇报进度与 `RowsChanged` 必须按时间节流（`>= 60ms`），回 UI 线程统一使用 `Application.Current?.Dispatcher?.BeginInvoke(DispatcherPriority.Background, ...)`（**严禁**在后台线程访问 DevExpress `GetService<T>()` / `DispatcherService`）。
+4. **生命周期与防泄漏**：所有订阅全局单例事件（如 `IRegexConfigService.RegexConfigChanged`）的标签页对象必须在 `TabItemViewModel.Dispose()` 中退订，并调用 `TabView.DisposeGrid()` 释放 `WriteableBitmap` 非托管缓冲。
+
+### WPF MVVM 与交互约定
+- **View / ViewModel 命名**：功能名 `Xxx` 不含 `View` 后缀 → `XxxView.xaml` + `XxxViewModel`（写在同文件末尾，逻辑庞大时再拆入 `ViewModels/`）；对话框 `XxxDialog.xaml` + `XxxDialogViewModel`（继承 `DialogViewModelOk<T>` / `DialogViewModelOkCancel<T>`，配 `Style="{StaticResource DialogStyle}"`，详见 `add-dialog` skill）。
+- **主窗口关闭**：走 `IApplication.TotalShutdown()`；从 `OriginalSource` / `FocusedElement` 向上找父控件必须使用 `RW.Common.WPF.Helpers.ViewHelper.GetParent`（如排除输入框后响应全局快捷键）。
+- **触屏与拖拽兼容**：启用 `gong-wpf-dragdrop` 的列表必须显式设置 `dd:DragDrop.MinimumHorizontalDragDistance="10"`、`dd:DragDrop.MinimumVerticalDragDistance="10"` 及 `ScrollViewer.PanningMode="VerticalOnly"`。
+
+---
+
+## 3. 图标系统（`RW.Icons` v2.0+）
+
+- **XAML 命名空间**：`xmlns:icons="http://schemas.rainbowwolfer.com/icons"`（无需在 `App.xaml` 合并资源字典）。
+- **使用规范**：
+  - 常规界面使用 `<icons:IconView Icon="Search_Regular" FontSize="14"/>` 或多色图标 `Table_Color` / `Warning_Color`。
+  - 菜单项统一使用 `Icon="{icons:Icon Folder_Regular}"`。
+  - **严禁**引入 `.ttf` 字体图标文件或手写 `&#xExxx;` Unicode 字符。

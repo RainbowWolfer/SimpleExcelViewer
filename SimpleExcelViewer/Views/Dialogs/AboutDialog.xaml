@@ -31,12 +31,8 @@
 				<ColumnDefinition Width="*"/>
 			</Grid.ColumnDefinitions>
 
-			<Border>
-				<Image
-					Height="50"
-					Margin="8,0"
-					VerticalAlignment="Top"
-					Source="/Icon.png"/>
+			<Border Margin="8,0" VerticalAlignment="Center">
+				<c:AppLogoControl Size="52"/>
 			</Border>
 
 			<Border Grid.Column="1">

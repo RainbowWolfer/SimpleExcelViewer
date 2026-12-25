@@ -6,14 +6,15 @@
 	xmlns:c="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:dd="urn:gong-wpf-dragdrop"
+	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:wpf="RW.Common.WPF"
+	Padding="4,4,4,0"
 	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:ManageColumnsDialogViewModel}"
-	Style="{StaticResource DialogStyle}"
 	DataContext="{base:DISource Type=local:ManageColumnsDialogViewModel}"
-	Padding="4,4,4,0"
+	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 
 	<UserControl.Resources>
@@ -21,19 +22,19 @@
 		<wpf:CommandProxy x:Key="RowButtonCommand" Command="{Binding RowButtonCommand}"/>
 	</UserControl.Resources>
 
-	<Grid Width="400" Height="400">
-		<Border BorderThickness="1" BorderBrush="#d0d0d0">
+	<Grid Width="420" Height="420">
+		<Border BorderBrush="{DynamicResource Brush.Border.Default}" BorderThickness="1">
 			<DockPanel>
 
 				<Border
 					Padding="4"
+					BorderBrush="{DynamicResource Brush.Border.Default}"
 					BorderThickness="0,0,0,1"
-					BorderBrush="#d0d0d0"
 					DockPanel.Dock="Top">
 					<wpf:SpacingStackPanel HorizontalSpacing="4" Orientation="Horizontal">
-						<Button Command="{Binding ResetOrderCommand}" Content="Reset Order"/>
-						<Button Command="{Binding ResetTogglesCommand}" Content="Select All"/>
-						<Button Command="{Binding ToggleAllCommand}" Content="Invert All"/>
+						<Button Command="{Binding ResetOrderCommand}" Content="{l:Loc Columns_ResetOrder}"/>
+						<Button Command="{Binding ResetTogglesCommand}" Content="{l:Loc Columns_SelectAll}"/>
+						<Button Command="{Binding ToggleAllCommand}" Content="{l:Loc Columns_InvertAll}"/>
 					</wpf:SpacingStackPanel>
 				</Border>
 
@@ -56,22 +57,24 @@
 						<ItemsControl.ItemTemplate>
 							<DataTemplate>
 								<Border Background="Transparent">
-									<Button x:Name="RowButton"
+									<Button
+										x:Name="RowButton"
 										Margin="0,0,0,4"
 										Padding="0"
 										HorizontalContentAlignment="Stretch"
-										BorderThickness="1"
-										BorderBrush="#d0d0d0"
 										Background="Transparent"
+										BorderBrush="{DynamicResource Brush.Border.Default}"
+										BorderThickness="1"
 										Command="{StaticResource RowButtonCommand}"
 										CommandParameter="{Binding}">
 
 										<DockPanel>
-											<Border x:Name="LeftBorder"
-												Width="30"
-												Height="22"
+											<Border
+												x:Name="LeftBorder"
+												Width="32"
+												MinHeight="28"
 												VerticalAlignment="Stretch"
-												Background="#d0d0d0"
+												Background="{DynamicResource Brush.Surface.StatusBarStrong}"
 												SnapsToDevicePixels="True"
 												UseLayoutRounding="True">
 												<TextBlock HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -84,8 +87,9 @@
 												</TextBlock>
 											</Border>
 
-											<Border Padding="4,2">
-												<c:CustomCheckBox x:Name="RowCheckBox"
+											<Border Padding="6,4">
+												<c:CustomCheckBox
+													x:Name="RowCheckBox"
 													VerticalAlignment="Center"
 													Content="{Binding Name}"
 													IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
@@ -97,10 +101,10 @@
 
 								<DataTemplate.Triggers>
 									<Trigger SourceName="RowButton" Property="IsMouseOver" Value="True">
-										<Setter TargetName="LeftBorder" Property="Background" Value="#e1e1e1"/>
+										<Setter TargetName="LeftBorder" Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
 									</Trigger>
 									<Trigger SourceName="RowButton" Property="IsPressed" Value="True">
-										<Setter TargetName="LeftBorder" Property="Background" Value="#f2f2f2"/>
+										<Setter TargetName="LeftBorder" Property="Background" Value="{DynamicResource Brush.Surface.Pressed}"/>
 									</Trigger>
 								</DataTemplate.Triggers>
 							</DataTemplate>

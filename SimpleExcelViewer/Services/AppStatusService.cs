@@ -1,4 +1,4 @@
-﻿using DevExpress.Mvvm;
+using DevExpress.Mvvm;
 using RW.Base.WPF.DependencyInjections;
 using RW.Common;
 

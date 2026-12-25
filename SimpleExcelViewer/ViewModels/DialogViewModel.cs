@@ -1,4 +1,4 @@
-﻿using DevExpress.Mvvm;
+using DevExpress.Mvvm;
 using RW.Base.WPF.ViewModelServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -102,9 +102,9 @@ public record class DialogWindowParameter(
 ) {
 	public static DialogWindowParameter Default { get; } = new();
 
-	//todo 
 	public static DialogWindowParameter Resizable { get; } = Default with {
-	
+		ResizeMode = ResizeMode.CanResize,
+		SizeToContent = SizeToContent.Manual,
 	};
 }
 
@@ -224,7 +224,11 @@ public abstract class DialogViewModelOk<T> : DialogViewModel<T> {
 	protected DialogCommand ConfirmDialogCommand { get; }
 
 	public DialogViewModelOk() {
-		ConfirmDialogCommand = new DialogCommand(MessageBoxResult.OK, "OK", ConfirmCommand);
+		ConfirmDialogCommand = new DialogCommand(MessageBoxResult.OK, Localization.L.Get("Common_Ok"), ConfirmCommand);
+	}
+
+	public void RefreshLocalizedCommands() {
+		ConfirmDialogCommand.Content = Localization.L.Get("Common_Ok");
 	}
 
 	protected override IEnumerable<DialogCommand> GetDialogCommands() {
@@ -249,8 +253,13 @@ public abstract class DialogViewModelOkCancel<T> : DialogViewModel<T> {
 	protected DialogCommand CancelDialogCommand { get; }
 
 	public DialogViewModelOkCancel() {
-		ConfirmDialogCommand = new DialogCommand(MessageBoxResult.OK, "Confirm", ConfirmCommand);
-		CancelDialogCommand = new DialogCommand(MessageBoxResult.Cancel, "Cancel", CancelCommand);
+		ConfirmDialogCommand = new DialogCommand(MessageBoxResult.OK, Localization.L.Get("Common_Confirm"), ConfirmCommand);
+		CancelDialogCommand = new DialogCommand(MessageBoxResult.Cancel, Localization.L.Get("Common_Cancel"), CancelCommand);
+	}
+
+	public void RefreshLocalizedCommands() {
+		ConfirmDialogCommand.Content = Localization.L.Get("Common_Confirm");
+		CancelDialogCommand.Content = Localization.L.Get("Common_Cancel");
 	}
 
 	protected override IEnumerable<DialogCommand> GetDialogCommands() {
@@ -291,7 +300,7 @@ public abstract class DialogViewModelOkCancel<T> : DialogViewModel<T> {
 	}
 
 	protected virtual void ShowErrorDialog(string message) {
-		MessageBox.Show(message, "Error");
+		MessageBox.Show(message, Localization.L.Get("Common_Error"));
 	}
 
 

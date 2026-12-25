@@ -1,4 +1,4 @@
-﻿using RW.Base.WPF.Interfaces;
+using RW.Base.WPF.Interfaces;
 using RW.Common.Helpers;
 using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Configs;
@@ -34,7 +34,7 @@ internal class AboutDialogViewModel(AppManagerEx appManager) : DialogViewModelOk
 
 	protected override void OnInitialized() {
 		base.OnInitialized();
-		DialogTitle = "About";
+		DialogTitle = Localization.L.Get("Dialog_About");
 	}
 
 	/// <summary>

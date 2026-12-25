@@ -1,4 +1,4 @@
-﻿using FastWpfGrid;
+using FastWpfGrid;
 using System.Globalization;
 using System.Windows.Data;
 

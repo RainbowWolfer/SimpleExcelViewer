@@ -1,10 +1,20 @@
 using DevExpress.Mvvm;
+using RW.Base.WPF.Extensions;
 using RW.Base.WPF.ViewModelServices;
+using RW.Common.WPF.Helpers;
+using SimpleExcelViewer.Enums;
+using SimpleExcelViewer.Interfaces;
+using SimpleExcelViewer.Localization;
+using SimpleExcelViewer.Models;
 using SimpleExcelViewer.Services;
 using SimpleExcelViewer.ViewModels;
 using SimpleExcelViewer.ViewModelServices;
 using SimpleExcelViewer.Views.Dialogs;
+using System.IO;
+using System.Text;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 
 namespace SimpleExcelViewer.Views;
@@ -22,26 +32,34 @@ public partial class TabView : UserControl {
 		}
 		if (_boundItem != null) {
 			_boundItem.RequestFocusSearchBox -= FocusSearchBox;
+			_boundItem.RequestFocusFilterBox -= FocusFilterBox;
+			_boundItem.RequestFocusGoToBox -= FocusGoToBox;
 			_boundItem.RequestFocusGrid -= FocusGrid;
 		}
 		_boundItem = item;
 		if (_boundItem != null) {
 			_boundItem.RequestFocusSearchBox += FocusSearchBox;
+			_boundItem.RequestFocusFilterBox += FocusFilterBox;
+			_boundItem.RequestFocusGoToBox += FocusGoToBox;
 			_boundItem.RequestFocusGrid += FocusGrid;
 		}
 	}
 
-	public void FocusSearchBox() {
+	private void FocusTextBox(TextBox box) {
 		_ = Dispatcher.BeginInvoke(() => {
-			SearchTextBox.Focus();
-			SearchTextBox.SelectAll();
+			box.Focus();
+			box.SelectAll();
 		});
 	}
 
+	public void FocusSearchBox() => FocusTextBox(SearchTextBox);
+
+	public void FocusFilterBox() => FocusTextBox(FilterTextBox);
+
+	public void FocusGoToBox() => FocusTextBox(GoToTextBox);
+
 	public void FocusGrid() {
-		_ = Dispatcher.BeginInvoke(() => {
-			MainFastGridControl.Focus();
-		});
+		_ = Dispatcher.BeginInvoke(() => MainFastGridControl.Focus());
 	}
 
 	public void DisposeGrid() {
@@ -65,12 +83,59 @@ public partial class TabView : UserControl {
 			e.Handled = true;
 		}
 	}
+
+	private void FilterTextBox_PreviewKeyDown(object sender, KeyEventArgs e) {
+		if (_boundItem is not null && e.Key == Key.Escape) {
+			_boundItem.CloseFilter();
+			e.Handled = true;
+		}
+	}
+
+	private void GoToTextBox_PreviewKeyDown(object sender, KeyEventArgs e) {
+		if (_boundItem is null) {
+			return;
+		}
+		if (e.Key is Key.Enter or Key.Return) {
+			// 先推送文本框内容再跳转（UpdateSourceTrigger=PropertyChanged 已实时同步）
+			_boundItem.ConfirmGoTo();
+			e.Handled = true;
+		} else if (e.Key == Key.Escape) {
+			_boundItem.IsGoToOpen = false;
+			e.Handled = true;
+		}
+	}
+
+	private void OpenAsButton_Click(object sender, RoutedEventArgs e) {
+		if (DataContext is TabViewModel vm) {
+			vm.RefreshOpenAsOptions();
+		}
+		ContextMenu? menu = OpenAsButton.ContextMenu;
+		if (menu is null) {
+			return;
+		}
+		menu.PlacementTarget = OpenAsButton;
+		menu.Placement = PlacementMode.Bottom;
+		menu.DataContext = DataContext;
+		menu.IsOpen = true;
+	}
+
+	private void DetailThumb_DragDelta(object sender, DragDeltaEventArgs e) {
+		if (DataContext is TabViewModel vm) {
+			vm.DetailPanelWidth = Math.Clamp(vm.DetailPanelWidth - e.HorizontalChange, 200, Math.Max(240, ActualWidth - 200));
+		}
+	}
 }
+
+/// <summary>“打开为”菜单项：指定编码或分隔符重新打开（两者为 null 时无意义）。</summary>
+internal sealed record OpenAsOption(string Name, Encoding? Encoding, char? Delimiter, bool IsCurrent);
 
 internal class TabViewModel(IAppSettingsService appSettingsService) : ViewModelBase {
 	private IMessageBoxServiceEx MessageBoxService => GetService<IMessageBoxServiceEx>();
+	private ISaveFileDialogService SaveFileDialogService => GetService<ISaveFileDialogService>();
 	public IUIObjectService<TabView> UserControlService => GetService<ITypedUIObjectService>(nameof(UserControlService)).As<TabView>();
 	public IDialogServiceEx ManageColumnsDialogService => GetService<IDialogServiceEx>(nameof(ManageColumnsDialogService));
+
+	public static IReadOnlyList<ColumnHeaderType> ColumnHeaderTypes { get; } = Enum.GetValues<ColumnHeaderType>();
 
 	public new TabItemViewModel Parameter {
 		get => GetProperty(() => Parameter);
@@ -82,7 +147,29 @@ internal class TabViewModel(IAppSettingsService appSettingsService) : ViewModelB
 		private set => SetProperty(() => MainViewModel, value);
 	}
 
+	public double DetailPanelWidth {
+		get => GetProperty(() => DetailPanelWidth);
+		set => SetProperty(() => DetailPanelWidth, value);
+	}
+
+	public IReadOnlyList<OpenAsOption> EncodingOptions {
+		get => GetProperty(() => EncodingOptions);
+		private set => SetProperty(() => EncodingOptions, value);
+	}
+
+	public IReadOnlyList<OpenAsOption> DelimiterOptions {
+		get => GetProperty(() => DelimiterOptions);
+		private set => SetProperty(() => DelimiterOptions, value);
+	}
+
 	private bool _initialized;
+
+	protected override void OnInitializeInRuntime() {
+		base.OnInitializeInRuntime();
+		DetailPanelWidth = 360;
+		EncodingOptions = [];
+		DelimiterOptions = [];
+	}
 
 	protected override void OnParameterChanged(object parameter) {
 		base.OnParameterChanged(parameter);
@@ -103,34 +190,86 @@ internal class TabViewModel(IAppSettingsService appSettingsService) : ViewModelB
 		_initialized = true;
 
 		UserControlService.Object.BindTabItemEvents(Parameter);
+		Parameter.ExportRequested += OnExportRequested;
+		Parameter.Disposed += OnParameterDisposed;
 		await Parameter.LoadAsync();
 		UserControlService.Object.FocusGrid();
 	}
 
+	private void OnExportRequested() => _ = ExportAsync();
+
+	private void OnParameterDisposed() {
+		if (Parameter is not null) {
+			Parameter.ExportRequested -= OnExportRequested;
+			Parameter.Disposed -= OnParameterDisposed;
+		}
+	}
+
+	/// <summary>打开“打开为”菜单前刷新选项（标记当前生效的编码 / 分隔符）。</summary>
+	public void RefreshOpenAsOptions() {
+		TableOpenOptions options = Parameter?.OpenOptions ?? TableOpenOptions.Default;
+		int currentCodePage = options.Encoding?.CodePage ?? -1;
+		List<OpenAsOption> encodings = [new OpenAsOption(L.Get("OpenAs_AutoDetect"), null, null, options.Encoding is null)];
+		foreach (Encoding enc in TextEncodingDetector.CommonEncodings) {
+			encodings.Add(new OpenAsOption(TextEncodingDetector.GetDisplayName(enc), enc, null, enc.CodePage == currentCodePage));
+		}
+		EncodingOptions = encodings;
+
+		char? currentDelimiter = options.Delimiter;
+		DelimiterOptions = [
+			new OpenAsOption(L.Get("OpenAs_AutoDetect"), null, '\0', currentDelimiter is null),
+			new OpenAsOption(L.Get("Delimiter_Comma"), null, ',', currentDelimiter == ','),
+			new OpenAsOption(L.Get("Delimiter_Tab"), null, '\t', currentDelimiter == '\t'),
+			new OpenAsOption(L.Get("Delimiter_Semicolon"), null, ';', currentDelimiter == ';'),
+			new OpenAsOption(L.Get("Delimiter_Pipe"), null, '|', currentDelimiter == '|'),
+		];
+	}
+
+	private DelegateCommand<OpenAsOption>? reopenWithOptionCommand;
+	public IDelegateCommand ReopenWithOptionCommand => reopenWithOptionCommand ??= new(ReopenWithOption);
+	private async void ReopenWithOption(OpenAsOption? option) {
+		if (option is null || Parameter is null) {
+			return;
+		}
+		TableOpenOptions current = Parameter.OpenOptions;
+		TableOpenOptions next = option.Delimiter is char d
+			? current with { Delimiter = d == '\0' ? null : d }
+			: current with { Encoding = option.Encoding };
+		await Parameter.ReopenAsync(next);
+	}
+
+	private DelegateCommand? toggleHeaderRowCommand;
+	public IDelegateCommand ToggleHeaderRowCommand => toggleHeaderRowCommand ??= new(async () => {
+		if (Parameter is not null) {
+			await Parameter.ReopenAsync(Parameter.OpenOptions with { HasHeaderRow = !Parameter.OpenOptions.HasHeaderRow });
+		}
+	});
+
+	private DelegateCommand? resetOpenOptionsCommand;
+	public IDelegateCommand ResetOpenOptionsCommand => resetOpenOptionsCommand ??= new(async () => {
+		if (Parameter is not null) {
+			await Parameter.ReopenAsync(TableOpenOptions.Default);
+		}
+	});
+
 	private DelegateCommand? manageColumnsCommand;
-	public IDelegateCommand ManageColumnsCommand => manageColumnsCommand ??= new(ManageColumns, CanManageColumns);
+	public IDelegateCommand ManageColumnsCommand => manageColumnsCommand ??= new(ManageColumns, CanUseTable);
 	private void ManageColumns() {
-		if (CanManageColumns()) {
+		if (CanUseTable()) {
 			ManageColumnsDialogParameter parameter = new(Parameter.TableModel!);
 			if (ManageColumnsDialogService.ShowOKCancel(this, parameter)) {
 				parameter.TableModel.UpdateColumns(parameter.Result);
 			}
 		}
 	}
-	private bool CanManageColumns() => Parameter?.TableModel is not null;
+
+	private bool CanUseTable() => Parameter?.TableModel is not null;
 
 	private DelegateCommand? autoColumnsWidthCommand;
-	public IDelegateCommand AutoColumnsWidthCommand => autoColumnsWidthCommand ??= new(AutoColumnsWidth, CanAutoColumnsWidth);
-	private void AutoColumnsWidth() {
-		if (CanAutoColumnsWidth()) {
-			Parameter?.TableModel?.AutoColumnWidth();
-		}
-	}
-	private bool CanAutoColumnsWidth() => Parameter?.TableModel is not null;
+	public IDelegateCommand AutoColumnsWidthCommand => autoColumnsWidthCommand ??= new(() => Parameter?.TableModel?.AutoColumnWidth(), CanUseTable);
 
 	private DelegateCommand? toggleSearchCommand;
-	public IDelegateCommand ToggleSearchCommand => toggleSearchCommand ??= new(ToggleSearch, () => Parameter?.TableModel is not null);
-	private void ToggleSearch() {
+	public IDelegateCommand ToggleSearchCommand => toggleSearchCommand ??= new(() => {
 		if (Parameter is null) {
 			return;
 		}
@@ -139,7 +278,32 @@ internal class TabViewModel(IAppSettingsService appSettingsService) : ViewModelB
 		} else {
 			Parameter.OpenSearch();
 		}
-	}
+	}, CanUseTable);
+
+	private DelegateCommand? toggleFilterCommand;
+	public IDelegateCommand ToggleFilterCommand => toggleFilterCommand ??= new(() => {
+		if (Parameter is null) {
+			return;
+		}
+		if (Parameter.IsFilterOpen) {
+			Parameter.CloseFilter();
+		} else {
+			Parameter.OpenFilter();
+		}
+	}, CanUseTable);
+
+	private DelegateCommand? goToCommand;
+	public IDelegateCommand GoToCommand => goToCommand ??= new(() => Parameter?.OpenGoTo(), CanUseTable);
+
+	private DelegateCommand? confirmGoToCommand;
+	public IDelegateCommand ConfirmGoToCommand => confirmGoToCommand ??= new(() => Parameter?.ConfirmGoTo());
+
+	private DelegateCommand? closeGoToCommand;
+	public IDelegateCommand CloseGoToCommand => closeGoToCommand ??= new(() => {
+		if (Parameter is not null) {
+			Parameter.IsGoToOpen = false;
+		}
+	});
 
 	private DelegateCommand? findNextCommand;
 	public IDelegateCommand FindNextCommand => findNextCommand ??= new(() => Parameter?.FindNext(), () => Parameter is { IsSearchOpen: true });
@@ -149,6 +313,58 @@ internal class TabViewModel(IAppSettingsService appSettingsService) : ViewModelB
 
 	private DelegateCommand? closeSearchCommand;
 	public IDelegateCommand CloseSearchCommand => closeSearchCommand ??= new(() => Parameter?.CloseSearch());
+
+	private DelegateCommand? closeFilterCommand;
+	public IDelegateCommand CloseFilterCommand => closeFilterCommand ??= new(() => Parameter?.CloseFilter());
+
+	private DelegateCommand? clearFilterCommand;
+	public IDelegateCommand ClearFilterCommand => clearFilterCommand ??= new(() => Parameter?.RequestClearFilter());
+
+	private DelegateCommand? copyDetailCommand;
+	public IDelegateCommand CopyDetailCommand => copyDetailCommand ??= new(() => Parameter?.DetailText?.CopyToClipboard());
+
+	private DelegateCommand? closeDetailCommand;
+	public IDelegateCommand CloseDetailCommand => closeDetailCommand ??= new(() => {
+		if (Parameter is not null) {
+			Parameter.IsDetailOpen = false;
+		}
+	});
+
+	private DelegateCommand? dismissFileChangedCommand;
+	public IDelegateCommand DismissFileChangedCommand => dismissFileChangedCommand ??= new(() => Parameter?.AcknowledgeFileChanged());
+
+	private DelegateCommand? enableFollowTailCommand;
+	public IDelegateCommand EnableFollowTailCommand => enableFollowTailCommand ??= new(() => {
+		if (Parameter is not null) {
+			Parameter.FollowTail = true;
+		}
+	});
+
+	private AsyncCommand? exportCommand;
+	public IDelegateCommand ExportCommand => exportCommand ??= new(ExportAsync, CanUseTable);
+	private async Task ExportAsync() {
+		if (Parameter?.TableModel is null) {
+			return;
+		}
+		SaveFileDialogService.Filter = L.Get("Export_Filter");
+		SaveFileDialogService.DefaultExt = "csv";
+		SaveFileDialogService.DefaultFileName = Path.GetFileNameWithoutExtension(Parameter.FileName) + "_view";
+		if (!SaveFileDialogService.ShowDialog()) {
+			return;
+		}
+		string target = SaveFileDialogService.GetFullFileName();
+		if (string.Equals(Path.GetFullPath(target), Parameter.FilePath, StringComparison.OrdinalIgnoreCase)) {
+			MessageBoxService.ShowError(L.Get("Export_SameFile"));
+			return;
+		}
+		try {
+			await Parameter.ExportViewAsync(target);
+			MainView.RevealFileInExplorer(target);
+		} catch (Exception ex) {
+			DebugLog.LogHandledException(ex, nameof(TabViewModel));
+			MessageBoxService.ShowError(L.Get("Export_Failed"), ex);
+		}
+	}
 
 	private AsyncCommand? retryLoadCommand;
 	public IDelegateCommand RetryLoadCommand => retryLoadCommand ??= new(async () => {
@@ -165,7 +381,7 @@ internal class TabViewModel(IAppSettingsService appSettingsService) : ViewModelB
 	private void CancelLoading() {
 		if (CanCancelLoading()) {
 			if (appSettingsService.Model.ConfirmOnCancelLoading
-				&& !MessageBoxService.ShowOkCancelQuestion($"Are you sure to cancel loading of ({Parameter.FileName})?")
+				&& !MessageBoxService.ShowOkCancelQuestion(L.Format("Confirm_CancelLoading", Parameter.FileName))
 			) {
 				return;
 			}

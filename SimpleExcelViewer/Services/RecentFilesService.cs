@@ -1,4 +1,4 @@
-﻿using DevExpress.Mvvm;
+using DevExpress.Mvvm;
 using Newtonsoft.Json;
 using RW.Base.WPF.Interfaces;
 using SimpleExcelViewer.Configs;
@@ -9,9 +9,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using System.Threading.Tasks;
 using System.Windows.Data;
-using System.Windows.Threading;
 
 namespace SimpleExcelViewer.Services;
 
@@ -19,69 +17,61 @@ public interface IRecentFilesService {
 	ICollectionView CollectionView { get; }
 	bool IsEmpty { get; }
 	void Update(string filePath);
+	void Remove(string filePath);
 	void ClearAllRecords();
 }
 
-internal class RecentFilesService : BindableBase, IRecentFilesService, IAppInitializeAsync, IAppClosedHandler {
+/// <summary>
+/// 最近文件：窗口显示后才在后台线程加载（不占用首屏启动时间）；写盘异步串行化，
+/// 跨进程用命名 Mutex 保护且绝不跨 await 持有（Mutex 有线程亲和性）；忽略自身写入触发的文件监视事件。
+/// </summary>
+internal class RecentFilesService : BindableBase, IRecentFilesService, IAppClosedHandler, RW.Base.WPF.DependencyInjections.ISingletonDependency {
+	private const int MaxRecords = 20;
+
 	public string FilePath => appFolderConfig.RecentFilesConfigFilePath;
 
 	private readonly AppFolderConfig appFolderConfig;
-	private readonly FileSystemWatcher watcher;
+	private readonly FileSystemWatcher? watcher;
+	private readonly object listLock = new();
+	private readonly SemaphoreSlim ioGate = new(1, 1);
+	private long lastSelfWriteTicks;
+	private Timer? watcherDebounce;
 
-	// Collection synchronization lock
-	private readonly object list_lock = new();
-
-	// Debounce timer for watcher events
-	private readonly DispatcherTimer watcherDebounceTimer;
-
-	// Cross-process mutex for file read/write
-	private static readonly Mutex fileMutex = new(false, @$"Global\{AppConfig.AppName}_{(Assembly.GetEntryAssembly()?.FullName ?? "default").GetHashCode():X}_RecentFilesMutex");
+	private static readonly Mutex FileMutex = new(false, @$"Global\{AppConfig.AppName}_{(Assembly.GetEntryAssembly()?.FullName ?? "default").GetHashCode():X}_RecentFilesMutex");
 
 	public ObservableCollection<RecentFileItemModel> List { get; } = [];
 	public ICollectionView CollectionView { get; }
 
 	public bool IsEmpty => List.Count == 0;
 
-	int IPriority.Priority => 0;
-	string IAppInitializeAsync.Description => "Loading Recent Files Config";
-
 	int IAppClosedHandler.Priority => 0;
 	string IAppClosedHandler.Description => "Closing Recent Files Config";
 
-	public RecentFilesService(AppFolderConfig appFolderConfig, IApplication application) {
+	public RecentFilesService(AppFolderConfig appFolderConfig) {
 		this.appFolderConfig = appFolderConfig;
 
-		// Enable WPF collection synchronization with explicit lock and callback
-		BindingOperations.EnableCollectionSynchronization(List, list_lock, CollectionAccessCallback);
-
+		BindingOperations.EnableCollectionSynchronization(List, listLock, CollectionAccessCallback);
 		List.CollectionChanged += List_CollectionChanged;
 
 		CollectionView = CollectionViewSource.GetDefaultView(List);
-		CollectionView.SortDescriptions.Add(
-			new SortDescription(nameof(RecentFileItemModel.DateTime), ListSortDirection.Descending)
-		);
+		CollectionView.SortDescriptions.Add(new SortDescription(nameof(RecentFileItemModel.DateTime), ListSortDirection.Descending));
 
-		// Setup watcher with minimal notifications
-		watcher = new FileSystemWatcher() {
-			Path = Path.GetDirectoryName(FilePath)!,
-			Filter = Path.GetFileName(FilePath)!,
-			NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName
-		};
-		watcher.Changed += Watcher_Changed;
-		watcher.Renamed += Watcher_Changed;
-		watcher.Created += Watcher_Changed;
-		watcher.Deleted += Watcher_Changed;
-		watcher.EnableRaisingEvents = true;
+		try {
+			watcher = new FileSystemWatcher {
+				Path = Path.GetDirectoryName(FilePath)!,
+				Filter = Path.GetFileName(FilePath)!,
+				NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName,
+			};
+			watcher.Changed += Watcher_Changed;
+			watcher.Renamed += Watcher_Changed;
+			watcher.Created += Watcher_Changed;
+			watcher.EnableRaisingEvents = true;
+		} catch (Exception ex) {
+			Debug.WriteLine(ex);
+		}
 
-		// Debounce rapid watcher events (e.g., multiple change notifications)
-		watcherDebounceTimer = new DispatcherTimer {
-			Interval = TimeSpan.FromMilliseconds(200)
-		};
-		watcherDebounceTimer.Tick += (s, e) => {
-			watcherDebounceTimer.Stop();
-			// Re-load on UI thread for safe binding updates
-			application.Dispatcher.Invoke(LoadFromFileSafe);
-		};
+		// 不阻塞启动：后台加载，集合已启用跨线程同步
+		_ = Task.Run(LoadFromFileSafe);
 	}
 
 	void IAppClosedHandler.AppClosed(AppCloseParameter parameter) {
@@ -91,6 +81,7 @@ internal class RecentFilesService : BindableBase, IRecentFilesService, IAppIniti
 			Debug.WriteLine(ex);
 		} finally {
 			watcher?.Dispose();
+			watcherDebounce?.Dispose();
 		}
 	}
 
@@ -98,122 +89,140 @@ internal class RecentFilesService : BindableBase, IRecentFilesService, IAppIniti
 		RaisePropertyChanged(() => IsEmpty);
 	}
 
-	async Task IAppInitializeAsync.AppInitializeAsync(IStatusReport statusReport) {
-		//await Task.CompletedTask;
-		await LoadFromFileSafe();
-	}
-
-	// Callback for WPF to access the collection under lock
 	private void CollectionAccessCallback(IEnumerable collection, object context, Action accessMethod, bool writeAccess) {
-		lock (list_lock) {
+		lock (listLock) {
 			accessMethod();
 		}
 	}
 
-	// Debounced watcher event
 	private void Watcher_Changed(object sender, FileSystemEventArgs e) {
-		// Reset debounce timer
-		watcherDebounceTimer.Stop();
-		watcherDebounceTimer.Start();
+		// 自身写入后 1 秒内的事件忽略，避免每次保存都重读一遍
+		if (Environment.TickCount64 - Interlocked.Read(ref lastSelfWriteTicks) < 1000) {
+			return;
+		}
+		watcherDebounce?.Dispose();
+		watcherDebounce = new Timer(_ => LoadFromFileSafe(), null, 200, Timeout.Infinite);
 	}
 
-	// Thread-safe, mutex-protected read with small retry to avoid transient sharing violations
-	private async Task LoadFromFileSafe() {
-		fileMutex.WaitOne();
+	private void LoadFromFileSafe() {
+		ioGate.Wait();
+		bool mutexTaken = false;
 		try {
-			// Retry in case another process hasn't finished closing handle
-			const int maxRetries = 5;
-			const int delayMs = 100;
+			try {
+				mutexTaken = FileMutex.WaitOne(2000);
+			} catch (AbandonedMutexException) {
+				mutexTaken = true;
+			}
 
-			for (int attempt = 0; attempt < maxRetries; attempt++) {
+			for (int attempt = 0; attempt < 5; attempt++) {
 				try {
 					if (!File.Exists(FilePath)) {
-						File.WriteAllText(FilePath, "[]");
+						return;
 					}
-
 					string json = File.ReadAllText(FilePath);
-					IReadOnlyList<RecentFileItemModel>? list = JsonConvert.DeserializeObject<IReadOnlyList<RecentFileItemModel>>(json);
-
-					lock (list_lock) {
+					IReadOnlyList<RecentFileItemModel>? items = JsonConvert.DeserializeObject<IReadOnlyList<RecentFileItemModel>>(json);
+					lock (listLock) {
 						List.Clear();
-						foreach (RecentFileItemModel item in list ?? []) {
+						foreach (RecentFileItemModel item in items ?? []) {
 							List.Add(item);
 						}
 					}
 					return;
 				} catch (IOException) {
-					//Thread.Sleep(delayMs);
-					await Task.Delay(delayMs);
+					Thread.Sleep(100);
 				} catch (JsonException je) {
-					// If partial write caused invalid JSON, wait and retry
 					Debug.WriteLine(je);
-					await Task.Delay(delayMs);
-					//Thread.Sleep(delayMs);
+					Thread.Sleep(100);
 				}
 			}
 		} catch (Exception ex) {
 			Debug.WriteLine(ex);
 		} finally {
-			fileMutex.ReleaseMutex();
+			if (mutexTaken) {
+				FileMutex.ReleaseMutex();
+			}
+			ioGate.Release();
 		}
 	}
 
-	// Thread-safe, mutex-protected write
 	private void SaveToFileSafe() {
-		fileMutex.WaitOne();
+		ioGate.Wait();
+		bool mutexTaken = false;
 		try {
+			try {
+				mutexTaken = FileMutex.WaitOne(2000);
+			} catch (AbandonedMutexException) {
+				mutexTaken = true;
+			}
 			List<RecentFileItemModel> snapshot;
-			lock (list_lock) {
+			lock (listLock) {
 				snapshot = [.. List];
 			}
 			string json = JsonConvert.SerializeObject(snapshot, Formatting.Indented);
-
-			// Atomic replace to reduce partial write risk: write to temp then move
 			string tempPath = FilePath + ".tmp";
+			Interlocked.Exchange(ref lastSelfWriteTicks, Environment.TickCount64);
 			File.WriteAllText(tempPath, json);
-			File.Copy(tempPath, FilePath, overwrite: true);
-			File.Delete(tempPath);
+			File.Move(tempPath, FilePath, overwrite: true);
+			Interlocked.Exchange(ref lastSelfWriteTicks, Environment.TickCount64);
 		} catch (Exception ex) {
 			Debug.WriteLine(ex);
 		} finally {
-			fileMutex.ReleaseMutex();
+			if (mutexTaken) {
+				FileMutex.ReleaseMutex();
+			}
+			ioGate.Release();
 		}
 	}
 
+	private void SaveInBackground() => _ = Task.Run(SaveToFileSafe);
+
 	public void Update(string filePath) {
-		// Update list under lock
-		lock (list_lock) {
-			RecentFileItemModel? existing = List.FirstOrDefault(x => x.FilePath == filePath);
+		lock (listLock) {
+			RecentFileItemModel? existing = List.FirstOrDefault(x => string.Equals(x.FilePath, filePath, StringComparison.OrdinalIgnoreCase));
 			if (existing != null) {
-				RecentFileItemModel updated = existing with { DateTime = DateTime.Now };
 				int index = List.IndexOf(existing);
-				if (index >= 0) {
-					List[index] = updated;
-				}
+				List[index] = existing with { DateTime = DateTime.Now };
 			} else {
 				List.Add(new RecentFileItemModel(filePath, DateTime.Now));
 			}
 
-			// Keep only latest 20
-			while (List.Count > 20) {
-				RecentFileItemModel? oldest = List.OrderBy(x => x.DateTime).FirstOrDefault();
+			while (List.Count > MaxRecords) {
+				RecentFileItemModel? oldest = List.MinBy(x => x.DateTime);
 				if (oldest is null) {
 					break;
 				}
-
 				List.Remove(oldest);
 			}
 		}
+		SaveInBackground();
+	}
 
-		SaveToFileSafe();
+	public void Remove(string filePath) {
+		lock (listLock) {
+			RecentFileItemModel? existing = List.FirstOrDefault(x => string.Equals(x.FilePath, filePath, StringComparison.OrdinalIgnoreCase));
+			if (existing is null) {
+				return;
+			}
+			List.Remove(existing);
+		}
+		SaveInBackground();
 	}
 
 	public void ClearAllRecords() {
-		lock (list_lock) {
+		lock (listLock) {
 			List.Clear();
 		}
-		SaveToFileSafe();
+		SaveInBackground();
 	}
 }
 
-public record class RecentFileItemModel(string FilePath, DateTime DateTime);
+public record class RecentFileItemModel(string FilePath, DateTime DateTime) {
+	[JsonIgnore]
+	public string FileName => Path.GetFileName(FilePath);
+
+	[JsonIgnore]
+	public string DirectoryName => Path.GetDirectoryName(FilePath) ?? string.Empty;
+
+	[JsonIgnore]
+	public bool Exists => File.Exists(FilePath);
+}

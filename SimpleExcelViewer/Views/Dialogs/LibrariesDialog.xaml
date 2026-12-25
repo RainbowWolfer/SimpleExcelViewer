@@ -1,23 +1,29 @@
-﻿<UserControl
+<UserControl
 	x:Class="SimpleExcelViewer.Views.Dialogs.LibrariesDialog"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:base="RW.Base.WPF"
 	xmlns:controls="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-	xmlns:wpf="RW.Common.WPF"
 	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:LibrariesDialogViewModel}"
-	Style="{StaticResource DialogStyle}"
 	DataContext="{base:DISource Type=local:LibrariesDialogViewModel}"
+	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 
-	<Grid Width="300" Height="200">
-		<ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-			<ItemsControl Name="ItemsControl" ItemsSource="{Binding LibraryRecords}" d:ItemsSource="{d:SampleData ItemCount=5}">
-
+	<Grid Width="360" Height="240">
+		<ScrollViewer
+			HorizontalScrollBarVisibility="Disabled"
+			PanningMode="VerticalOnly"
+			Stylus.IsFlicksEnabled="False"
+			VerticalScrollBarVisibility="Auto">
+			<ItemsControl
+				Name="ItemsControl"
+				d:ItemsSource="{d:SampleData ItemCount=5}"
+				ItemsSource="{Binding LibraryRecords}">
 				<ItemsControl.ItemsPanel>
 					<ItemsPanelTemplate>
 						<StackPanel Orientation="Vertical"/>
@@ -26,18 +32,18 @@
 
 				<ItemsControl.ItemTemplate>
 					<DataTemplate>
-						<Grid>
+						<Grid Margin="0,2">
 							<Grid.ColumnDefinitions>
-								<ColumnDefinition Width="30"/>
+								<ColumnDefinition Width="28"/>
 								<ColumnDefinition Width="*"/>
-								<ColumnDefinition Width="80"/>
+								<ColumnDefinition Width="100"/>
 								<ColumnDefinition Width="auto"/>
 							</Grid.ColumnDefinitions>
 
 							<TextBlock>
 								<TextBlock.Text>
 									<MultiBinding Converter="{StaticResource IListToIndexConverter}">
-										<Binding Path="Items" ElementName="ItemsControl"/>
+										<Binding ElementName="ItemsControl" Path="Items"/>
 										<Binding/>
 									</MultiBinding>
 								</TextBlock.Text>
@@ -45,17 +51,15 @@
 
 							<TextBlock Grid.Column="1" Text="{Binding Name}"/>
 							<TextBlock Grid.Column="2" Text="{Binding Version}"/>
-
-							<controls:HyperLink Grid.Column="3" DisplayText="Source" Link="{Binding Link}"/>
-
+							<controls:HyperLink
+								Grid.Column="3"
+								DisplayText="{l:Loc Libraries_Source}"
+								Link="{Binding Link}"/>
 						</Grid>
 					</DataTemplate>
 				</ItemsControl.ItemTemplate>
-
 			</ItemsControl>
 		</ScrollViewer>
-
-
 	</Grid>
 
 </UserControl>

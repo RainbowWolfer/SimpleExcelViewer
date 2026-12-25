@@ -1,17 +1,17 @@
-﻿<UserControl
+<UserControl
 	x:Class="SimpleExcelViewer.Views.Dialogs.AppSettingsDialog"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:base="RW.Base.WPF"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-	xmlns:enums="clr-namespace:SimpleExcelViewer.Enums"
+	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:wpf="RW.Common.WPF"
 	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:AppSettingsDialogViewModel}"
-	Style="{StaticResource DialogStyle}"
 	DataContext="{base:DISource Type=local:AppSettingsDialogViewModel}"
+	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 
 	<UserControl.Resources>
@@ -21,31 +21,31 @@
 		</Style>
 	</UserControl.Resources>
 
-	<Grid Width="600" Height="400">
-		<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="4">
+	<Grid Width="480">
+		<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="8">
 
-			<!--<GroupBox Padding="4" Header="System">
-				<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="4">
-					<Button Command="{Binding RegisterContextMenuCommand}" Content="Register Context Menu"/>
-					<Button Command="{Binding UnregisterContextMenuCommand}" Content="Unregister Context Menu"/>
-				</wpf:SpacingStackPanel>
-			</GroupBox>-->
-
-			<GroupBox Padding="4" Header="General">
-				<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="4">
-					<wpf:TitleContent Title="Language">
-						<wpf:EnumBindingComboBox EnumType="{x:Type enums:AppLanguage}" SelectedEnum="{Binding Model.AppLanguage}"/>
+			<GroupBox Padding="8" Header="{l:Loc Settings_General}">
+				<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="8">
+					<wpf:TitleContent Title="{l:Loc Settings_Language}">
+						<ComboBox
+							Height="28"
+							VerticalContentAlignment="Center"
+							ItemTemplate="{StaticResource LocEnumItemTemplate}"
+							ItemsSource="{x:Static local:AppSettingsDialogViewModel.Languages}"
+							SelectedItem="{Binding SelectedLanguage}"/>
 					</wpf:TitleContent>
+					<CheckBox Content="{l:Loc Settings_RestoreSession}" IsChecked="{Binding Model.RestoreLastSession}"/>
+					<CheckBox Content="{l:Loc Settings_AllowMultiInstance}" IsChecked="{Binding Model.AllowMultipleInstances}"/>
 				</wpf:SpacingStackPanel>
 			</GroupBox>
 
-			<GroupBox Padding="4" Header="Dialogs">
-				<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="4">
-					<CheckBox Content="Confirm before closing application" IsChecked="{Binding Model.ConfirmOnClosingApplication}"/>
-					<CheckBox Content="Confirm before closing single tab" IsChecked="{Binding Model.ConfirmOnClosingSingleTab}"/>
-					<CheckBox Content="Confirm before closing other tabs" IsChecked="{Binding Model.ConfirmOnClosingOtherTabs}"/>
-					<CheckBox Content="Confirm before closing all tabs" IsChecked="{Binding Model.ConfirmOnClosingAllTabs}"/>
-					<CheckBox Content="Confirm before cancel loading" IsChecked="{Binding Model.ConfirmOnCancelLoading}"/>
+			<GroupBox Padding="8" Header="{l:Loc Settings_Confirmations}">
+				<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="6">
+					<CheckBox Content="{l:Loc Settings_ConfirmExit}" IsChecked="{Binding Model.ConfirmOnClosingApplication}"/>
+					<CheckBox Content="{l:Loc Settings_ConfirmCloseTab}" IsChecked="{Binding Model.ConfirmOnClosingSingleTab}"/>
+					<CheckBox Content="{l:Loc Settings_ConfirmCloseOthers}" IsChecked="{Binding Model.ConfirmOnClosingOtherTabs}"/>
+					<CheckBox Content="{l:Loc Settings_ConfirmCloseAll}" IsChecked="{Binding Model.ConfirmOnClosingAllTabs}"/>
+					<CheckBox Content="{l:Loc Settings_ConfirmCancelLoading}" IsChecked="{Binding Model.ConfirmOnCancelLoading}"/>
 				</wpf:SpacingStackPanel>
 			</GroupBox>
 

@@ -1,4 +1,4 @@
-﻿using SimpleExcelViewer.ViewModels;
+using SimpleExcelViewer.ViewModels;
 using System.Windows;
 using System.Windows.Controls;
 

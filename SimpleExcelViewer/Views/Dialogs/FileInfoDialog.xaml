@@ -1,65 +1,66 @@
-﻿<UserControl
+<UserControl
 	x:Class="SimpleExcelViewer.Views.Dialogs.FileInfoDialog"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:base="RW.Base.WPF"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:wpf="RW.Common.WPF"
 	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:FileInfoDialogViewModel}"
-	Style="{StaticResource DialogStyle}"
 	DataContext="{base:DISource Type=local:FileInfoDialogViewModel}"
+	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 
 	<UserControl.Resources>
 		<Style TargetType="wpf:TitleContent" BasedOn="{StaticResource TitleContentBaseStyle}">
 			<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
 			<Setter Property="Placement" Value="Left"/>
-			<Setter Property="TitleWidth" Value="140"/>
+			<Setter Property="TitleWidth" Value="150"/>
 		</Style>
 		<Style TargetType="TextBox">
 			<Setter Property="IsReadOnly" Value="True"/>
 		</Style>
 	</UserControl.Resources>
 
-	<Grid Width="400">
+	<Grid Width="420">
 		<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="4">
 
-			<wpf:TitleContent Title="File Name">
+			<wpf:TitleContent Title="{l:Loc FileInfo_Name}">
 				<TextBox Text="{Binding FileInfo.Name, Mode=OneWay}"/>
 			</wpf:TitleContent>
 
-			<wpf:TitleContent Title="File Full Path">
+			<wpf:TitleContent Title="{l:Loc FileInfo_FullPath}">
 				<TextBox
-					Height="40"
+					Height="44"
 					Text="{Binding FileInfo.FullName, Mode=OneWay}"
 					TextWrapping="Wrap"
 					VerticalScrollBarVisibility="Auto"/>
 			</wpf:TitleContent>
 
-			<wpf:TitleContent Title="File Size">
+			<wpf:TitleContent Title="{l:Loc FileInfo_Size}">
 				<TextBox Text="{Binding FileInfo.Length, Converter={StaticResource FileSizeConverter}, Mode=OneWay}"/>
 			</wpf:TitleContent>
 
-			<wpf:TitleContent Title="Creation Date Time">
+			<wpf:TitleContent Title="{l:Loc FileInfo_Created}">
 				<TextBox Text="{Binding FileInfo.CreationTime, Mode=OneWay}"/>
 			</wpf:TitleContent>
 
-			<wpf:TitleContent Title="Last Modify Date Time">
+			<wpf:TitleContent Title="{l:Loc FileInfo_Modified}">
 				<TextBox Text="{Binding FileInfo.LastWriteTime, Mode=OneWay}"/>
 			</wpf:TitleContent>
 
-			<wpf:TitleContent Title="Last Access Date Time">
+			<wpf:TitleContent Title="{l:Loc FileInfo_Accessed}">
 				<TextBox Text="{Binding FileInfo.LastAccessTime, Mode=OneWay}"/>
 			</wpf:TitleContent>
 
-			<wpf:TitleContent Title="Is Readonly">
+			<wpf:TitleContent Title="{l:Loc FileInfo_ReadOnly}">
 				<TextBox Text="{Binding FileInfo.IsReadOnly, Mode=OneWay}"/>
 			</wpf:TitleContent>
 
-			<wpf:TitleContent Title="File Attributes">
+			<wpf:TitleContent Title="{l:Loc FileInfo_Attributes}">
 				<TextBox Text="{Binding FileInfo.Attributes, Mode=OneWay}"/>
 			</wpf:TitleContent>
 

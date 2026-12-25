@@ -1,4 +1,4 @@
-﻿using DevExpress.Mvvm;
+using DevExpress.Mvvm;
 using RW.Common.Helpers;
 using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Services;
@@ -24,7 +24,7 @@ internal class ConfigHighlightDialogViewModel(IRegexConfigService regexConfigSer
 
 	protected override void OnInitialized() {
 		base.OnInitialized();
-		DialogTitle = "Config Highlight";
+		DialogTitle = Localization.L.Get("Dialog_Highlight");
 
 		IEnumerable<RegexConfigItem> items = regexConfigService.GetRegexConfigItems();
 		foreach (RegexConfigItem item in items) {
@@ -42,7 +42,7 @@ internal class ConfigHighlightDialogViewModel(IRegexConfigService regexConfigSer
 		for (int i = 0; i < RegexConfigItems.Count; i++) {
 			RegexConfigItem item = RegexConfigItems[i];
 			if (!IsValidRegexPattern(item.Regex)) {
-				message = $"Regex {i + 1} has error.";
+				message = Localization.L.Format("Highlight_InvalidRegex", i + 1);
 				return false;
 			}
 		}

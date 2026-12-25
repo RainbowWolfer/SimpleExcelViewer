@@ -1,4 +1,4 @@
-﻿using RW.Common.Helpers;
+using RW.Common.Helpers;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;

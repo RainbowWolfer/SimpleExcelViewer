@@ -15,7 +15,7 @@ internal class LibrariesDialogViewModel : DialogViewModelOk<object> {
 
 	protected override void OnInitialized() {
 		base.OnInitialized();
-		DialogTitle = "Open Source Libraries";
+		DialogTitle = Localization.L.Get("Dialog_Libraries");
 
 		foreach (LibraryRecord item in GetLibraryRecords()) {
 			LibraryRecords.Add(item);
@@ -24,6 +24,7 @@ internal class LibrariesDialogViewModel : DialogViewModelOk<object> {
 
 	private static IEnumerable<LibraryRecord> GetLibraryRecords() {
 		yield return new LibraryRecord("ExcelDataReader", "v3.9.0", "https://www.nuget.org/packages/ExcelDataReader");
+		yield return new LibraryRecord("ExcelNumberFormat", "v1.2.0", "https://www.nuget.org/packages/ExcelNumberFormat");
 		yield return new LibraryRecord("FastWpfGrid", "v1.3.3 (ReadOnly)", "https://github.com/janproch/fastwpfgrid");
 		yield return new LibraryRecord("gong-wpf-dragdrop", "v4.0.0", "https://www.nuget.org/packages/gong-wpf-dragdrop");
 		yield return new LibraryRecord("RW.Icons", "v2.0.0", "https://github.com/RainbowWolfer");

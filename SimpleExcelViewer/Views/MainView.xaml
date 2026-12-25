@@ -6,7 +6,9 @@
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:dialogs="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:dxmvvm="http://schemas.devexpress.com/winfx/2008/xaml/mvvm"
+	xmlns:enums="clr-namespace:SimpleExcelViewer.Enums"
 	xmlns:icons="http://schemas.rainbowwolfer.com/icons"
+	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:vms="clr-namespace:SimpleExcelViewer.ViewModelServices"
@@ -17,6 +19,9 @@
 	d:DesignWidth="800"
 	DataContext="{base:DISource Type=local:MainViewModel}"
 	AllowDrop="True"
+	DragEnter="MainView_DragEnter"
+	DragLeave="MainView_DragLeave"
+	Drop="MainView_DropVisualReset"
 	mc:Ignorable="d">
 
 	<dxmvvm:Interaction.Behaviors>
@@ -39,6 +44,38 @@
 		<wpf:BindingProxy x:Key="ViewModel" Data="{Binding}"/>
 		<wpf:CommandProxy x:Key="CloseCommand" Command="{Binding CloseCommand}"/>
 		<wpf:CommandProxy x:Key="TabItemMouseDownCommand" Command="{Binding TabItemMouseDownCommand}"/>
+
+		<Style x:Key="RecentFileCardStyle" TargetType="Button">
+			<Setter Property="Padding" Value="12,8"/>
+			<Setter Property="Margin" Value="0,0,0,4"/>
+			<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+			<Setter Property="Background" Value="Transparent"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="Button">
+						<Border
+							x:Name="PART_Border"
+							Padding="{TemplateBinding Padding}"
+							Background="{TemplateBinding Background}"
+							BorderBrush="{DynamicResource Brush.Border.Subtle}"
+							BorderThickness="1"
+							CornerRadius="6">
+							<ContentPresenter/>
+						</Border>
+						<ControlTemplate.Triggers>
+							<Trigger Property="IsMouseOver" Value="True">
+								<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Info.Background}"/>
+								<Setter TargetName="PART_Border" Property="BorderBrush" Value="{DynamicResource Brush.Info.Border}"/>
+							</Trigger>
+							<Trigger Property="IsPressed" Value="True">
+								<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Surface.Checked}"/>
+							</Trigger>
+						</ControlTemplate.Triggers>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
 	</UserControl.Resources>
 
 	<Grid>
@@ -52,31 +89,37 @@
 		<Border>
 			<Grid>
 				<Menu>
-					<MenuItem Header="File">
+					<MenuItem Header="{l:Loc Menu_File}">
 						<MenuItem
 							Command="{Binding OpenCommand}"
-							Header="Open File..."
-							Icon="{icons:Icon Folder_Regular}"
+							Header="{l:Loc Menu_Open}"
+							Icon="{icons:Icon FolderOpen_Regular}"
 							InputGestureText="Ctrl+O"/>
 						<MenuItem
 							Command="{Binding OpenPastedFilePathCommand}"
-							Header="Open from Clipboard"
-							Icon="{icons:Icon Copy_Regular}"
+							Header="{l:Loc Menu_OpenFromClipboard}"
+							Icon="{icons:Icon ClipboardPaste_Regular}"
 							InputGestureText="Ctrl+V"/>
-						<MenuItem Header="Recent Files" IsEnabled="{Binding RecentFilesService.IsEmpty, Converter={StaticResource Boolean2BooleanReConverter}}">
+						<MenuItem Header="{l:Loc Menu_RecentFiles}" IsEnabled="{Binding RecentFilesService.IsEmpty, Converter={StaticResource Boolean2BooleanReConverter}}">
 							<MenuItem.ItemsSource>
 								<CompositeCollection>
 									<CollectionContainer Collection="{Binding Source={StaticResource ViewModel}, Path=Data.RecentFilesService.CollectionView}"/>
 									<Separator/>
 									<MenuItem
 										Command="{Binding Source={StaticResource ViewModel}, Path=Data.ClearAllRecentFilesCommand}"
-										Header="Clear All"
-										Icon="{icons:Icon Delete_Regular, Foreground=#DC2626}"/>
+										Header="{l:Loc Menu_ClearRecent}"
+										HorizontalContentAlignment="Left"
+										Icon="{icons:Icon Delete_Regular, Foreground=#DC2626}"
+										VerticalContentAlignment="Center"/>
 								</CompositeCollection>
 							</MenuItem.ItemsSource>
 							<MenuItem.ItemContainerStyle>
 								<Style TargetType="MenuItem">
-									<Setter Property="Header" Value="{Binding FilePath}"/>
+									<Setter Property="Header" Value="{Binding FileName}"/>
+									<Setter Property="ToolTip" Value="{Binding FilePath}"/>
+									<Setter Property="InputGestureText" Value="{Binding DirectoryName}"/>
+									<Setter Property="HorizontalContentAlignment" Value="Left"/>
+									<Setter Property="VerticalContentAlignment" Value="Center"/>
 									<Setter Property="Command" Value="{Binding Source={StaticResource ViewModel}, Path=Data.OpenFileCommand}"/>
 									<Setter Property="CommandParameter" Value="{Binding}"/>
 								</Style>
@@ -86,62 +129,106 @@
 						<MenuItem
 							Command="{Binding ReloadCommand}"
 							CommandParameter="{Binding SelectedItem}"
-							Header="Reload File"
+							Header="{l:Loc Menu_Reload}"
 							Icon="{icons:Icon ArrowClockwise_Regular}"
 							InputGestureText="F5"/>
 						<MenuItem
+							Command="{Binding ExportActiveCommand}"
+							Header="{l:Loc Menu_ExportView}"
+							Icon="{icons:Icon ArrowExportLtr_Regular}"
+							InputGestureText="Ctrl+Shift+S"/>
+						<MenuItem
 							Command="{Binding OpenInFileExplorerCommand}"
 							CommandParameter="{Binding SelectedItem}"
-							Header="Reveal in File Explorer"/>
+							Header="{l:Loc Menu_RevealInExplorer}"/>
 						<MenuItem
 							Command="{Binding ViewFileInfoCommand}"
 							CommandParameter="{Binding SelectedItem}"
-							Header="View File Info"/>
+							Header="{l:Loc Menu_FileInfo}"/>
 						<Separator/>
 						<MenuItem
 							Command="{Binding CloseCommand}"
 							CommandParameter="{Binding SelectedItem}"
-							Header="Close"
+							Header="{l:Loc Menu_Close}"
 							InputGestureText="Ctrl+W"/>
 						<MenuItem
 							Command="{Binding CloseOthersCommand}"
 							CommandParameter="{Binding SelectedItem}"
-							Header="Close Others"/>
+							Header="{l:Loc Menu_CloseOthers}"/>
 						<MenuItem
 							Command="{Binding CloseAllCommand}"
 							CommandParameter="{Binding SelectedItem}"
-							Header="Close All"/>
+							Header="{l:Loc Menu_CloseAll}"/>
 						<Separator/>
-						<MenuItem Command="{Binding OpenAppSettingsCommand}" Header="Settings"/>
-						<Separator/>
-						<MenuItem Command="{Binding ExitCommand}" Header="Exit"/>
+						<MenuItem Command="{Binding ExitCommand}" Header="{l:Loc Menu_Exit}"/>
 					</MenuItem>
 
-					<MenuItem Header="Search">
+					<MenuItem Header="{l:Loc Menu_View}">
 						<MenuItem
 							Command="{Binding FindInActiveTabCommand}"
-							Header="Find in Table..."
+							Header="{l:Loc Menu_Find}"
 							Icon="{icons:Icon Search_Regular}"
 							InputGestureText="Ctrl+F"/>
-					</MenuItem>
-
-					<MenuItem Header="Config">
-						<MenuItem Command="{Binding ConfigHighlightCommand}" Header="Config Highlight"/>
-					</MenuItem>
-
-					<MenuItem Header="More">
-						<MenuItem Command="{Binding OpenSourceLibrariesCommand}" Header="Open Source Libraries"/>
-						<MenuItem Command="{Binding SourceCodeCommand}" Header="Source Code"/>
+						<MenuItem
+							Command="{Binding FilterInActiveTabCommand}"
+							Header="{l:Loc Menu_Filter}"
+							Icon="{icons:Icon TableSettings_Regular}"
+							InputGestureText="Ctrl+Shift+F"/>
+						<MenuItem
+							Command="{Binding GoToInActiveTabCommand}"
+							Header="{l:Loc Menu_GoTo}"
+							Icon="{icons:Icon ArrowTurnDownRight_Regular}"
+							InputGestureText="Ctrl+G"/>
+						<MenuItem
+							Command="{Binding ToggleDetailInActiveTabCommand}"
+							Header="{l:Loc Menu_CellDetail}"
+							Icon="{icons:Icon PanelRight_Regular}"
+							InputGestureText="F2"/>
 						<Separator/>
-						<MenuItem Command="{Binding AboutCommand}" Header="About"/>
+						<MenuItem
+							Command="{Binding ToggleFullScreenCommand}"
+							Header="{l:Loc Menu_FullScreen}"
+							Icon="{icons:Icon FullScreenMaximize_Regular}"
+							InputGestureText="F11"/>
+						<Separator/>
+						<MenuItem Header="{l:Loc Menu_Language}" Icon="{icons:Icon LocalLanguage_Regular}">
+							<MenuItem
+								Command="{Binding SetLanguageCommand}"
+								CommandParameter="{x:Static enums:AppLanguage.System}"
+								Header="{l:Loc Enum_AppLanguage_System}"
+								IsChecked="{Binding IsLanguageSystem, Mode=OneWay}"/>
+							<MenuItem
+								Command="{Binding SetLanguageCommand}"
+								CommandParameter="{x:Static enums:AppLanguage.English}"
+								Header="English"
+								IsChecked="{Binding IsLanguageEnglish, Mode=OneWay}"/>
+							<MenuItem
+								Command="{Binding SetLanguageCommand}"
+								CommandParameter="{x:Static enums:AppLanguage.ChineseSimplified}"
+								Header="简体中文"
+								IsChecked="{Binding IsLanguageChinese, Mode=OneWay}"/>
+						</MenuItem>
+					</MenuItem>
+
+					<MenuItem Header="{l:Loc Menu_Tools}">
+						<MenuItem Command="{Binding ConfigHighlightCommand}" Header="{l:Loc Menu_HighlightRules}"/>
+						<Separator/>
+						<MenuItem Command="{Binding OpenAppSettingsCommand}" Header="{l:Loc Menu_Settings}"/>
+					</MenuItem>
+
+					<MenuItem Header="{l:Loc Menu_Help}">
+						<MenuItem Command="{Binding OpenSourceLibrariesCommand}" Header="{l:Loc Menu_Libraries}"/>
+						<MenuItem Command="{Binding SourceCodeCommand}" Header="{l:Loc Menu_SourceCode}"/>
+						<Separator/>
+						<MenuItem Command="{Binding AboutCommand}" Header="{l:Loc Menu_About}"/>
 					</MenuItem>
 				</Menu>
 
-				<Border Padding="6,0" HorizontalAlignment="Right">
+				<Border Padding="8,0" HorizontalAlignment="Right">
 					<TextBlock
 						d:Text="102.3 MB"
 						VerticalAlignment="Center"
-						Foreground="#4B5563"
+						Foreground="{DynamicResource Brush.Text.Tertiary}"
 						wpf:ToolTipExtension.FastToolTip="True"
 						Text="{Binding AppMemoryCounter.InfoText}"
 						ToolTip="{Binding AppMemoryCounter.FullInfoText}"/>
@@ -166,10 +253,10 @@
 								<DockPanel>
 									<Border Margin="6,0,0,0" DockPanel.Dock="Right">
 										<Button
-											Style="{StaticResource TabCloseButtonStyle}"
 											Command="{StaticResource CloseCommand}"
 											CommandParameter="{Binding}"
-											ToolTip="Close (Ctrl+W)">
+											Style="{StaticResource TabCloseButtonStyle}"
+											ToolTip="{l:Loc Tip_CloseTab}">
 											<icons:IconView
 												FontSize="12"
 												Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}"
@@ -180,18 +267,18 @@
 										<ProgressBar
 											Width="auto"
 											Margin="-2,0"
-											Minimum="0"
-											Maximum="1"
-											BorderThickness="0"
 											Background="Transparent"
+											BorderThickness="0"
+											Maximum="1"
+											Minimum="0"
 											Opacity="0.35"
 											Visibility="{Binding IsBackgroundIndexing, Converter={StaticResource Boolean2VisibilityConverter}}"
 											wpf:ProgressBarExtension.Progress="{Binding BackgroundProgress}"/>
 										<StackPanel Orientation="Horizontal">
 											<icons:IconView
-												Margin="0,0,4,0"
+												Margin="0,0,6,0"
 												VerticalAlignment="Center"
-												FontSize="14"
+												FontSize="16"
 												Icon="Table_Color"/>
 											<TextBlock
 												d:Text="data.csv"
@@ -207,21 +294,46 @@
 					<TabControl.ItemContainerStyle>
 						<Style TargetType="TabItem">
 							<Setter Property="ToolTip" Value="{Binding FilePath}"/>
+							<Setter Property="MinHeight" Value="30"/>
 							<Setter Property="wpf:ControlExtension.MouseDownCommand" Value="{StaticResource TabItemMouseDownCommand}"/>
 							<Setter Property="ContextMenu">
 								<Setter.Value>
 									<ContextMenu>
-										<MenuItem Command="{Binding Source={StaticResource ViewModel}, Path=Data.CopyFileNameCommand}" CommandParameter="{Binding}" Header="Copy File Name"/>
-										<MenuItem Command="{Binding Source={StaticResource ViewModel}, Path=Data.CopyFilePathCommand}" CommandParameter="{Binding}" Header="Copy File Path"/>
-										<MenuItem Command="{Binding Source={StaticResource ViewModel}, Path=Data.OpenInFileExplorerCommand}" CommandParameter="{Binding}" Header="Reveal in File Explorer"/>
+										<MenuItem
+											Command="{Binding Source={StaticResource ViewModel}, Path=Data.CopyFileNameCommand}"
+											CommandParameter="{Binding}"
+											Header="{l:Loc Menu_CopyFileName}"/>
+										<MenuItem
+											Command="{Binding Source={StaticResource ViewModel}, Path=Data.CopyFilePathCommand}"
+											CommandParameter="{Binding}"
+											Header="{l:Loc Menu_CopyFilePath}"/>
+										<MenuItem
+											Command="{Binding Source={StaticResource ViewModel}, Path=Data.OpenInFileExplorerCommand}"
+											CommandParameter="{Binding}"
+											Header="{l:Loc Menu_RevealInExplorer}"/>
 										<Separator/>
-										<MenuItem Command="{Binding Source={StaticResource ViewModel}, Path=Data.ViewFileInfoCommand}" CommandParameter="{Binding}" Header="View File Info"/>
+										<MenuItem
+											Command="{Binding Source={StaticResource ViewModel}, Path=Data.ViewFileInfoCommand}"
+											CommandParameter="{Binding}"
+											Header="{l:Loc Menu_FileInfo}"/>
 										<Separator/>
-										<MenuItem Command="{Binding Source={StaticResource ViewModel}, Path=Data.ReloadCommand}" CommandParameter="{Binding}" Header="Reload"/>
+										<MenuItem
+											Command="{Binding Source={StaticResource ViewModel}, Path=Data.ReloadCommand}"
+											CommandParameter="{Binding}"
+											Header="{l:Loc Menu_Reload}"/>
 										<Separator/>
-										<MenuItem Command="{Binding Source={StaticResource ViewModel}, Path=Data.CloseCommand}" CommandParameter="{Binding}" Header="Close"/>
-										<MenuItem Command="{Binding Source={StaticResource ViewModel}, Path=Data.CloseOthersCommand}" CommandParameter="{Binding}" Header="Close Others"/>
-										<MenuItem Command="{Binding Source={StaticResource ViewModel}, Path=Data.CloseAllCommand}" CommandParameter="{Binding}" Header="Close All"/>
+										<MenuItem
+											Command="{Binding Source={StaticResource ViewModel}, Path=Data.CloseCommand}"
+											CommandParameter="{Binding}"
+											Header="{l:Loc Menu_Close}"/>
+										<MenuItem
+											Command="{Binding Source={StaticResource ViewModel}, Path=Data.CloseOthersCommand}"
+											CommandParameter="{Binding}"
+											Header="{l:Loc Menu_CloseOthers}"/>
+										<MenuItem
+											Command="{Binding Source={StaticResource ViewModel}, Path=Data.CloseAllCommand}"
+											CommandParameter="{Binding}"
+											Header="{l:Loc Menu_CloseAll}"/>
 									</ContextMenu>
 								</Setter.Value>
 							</Setter>
@@ -230,36 +342,133 @@
 
 					<TabControl.ContentTemplate>
 						<DataTemplate>
-							<Border x:Name="PART_Border">
-								<ContentControl Content="{Binding View}" Focusable="False" IsTabStop="False"/>
-							</Border>
+							<local:TabContentHost Item="{Binding}"/>
 						</DataTemplate>
 					</TabControl.ContentTemplate>
 				</TabControl>
 
-				<Border Visibility="{Binding TabItems.Count, Converter={StaticResource IListToVisibilityReConverter}}">
-					<StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+				<!--  空白启动页：最近文件卡片 + 操作提示  -->
+				<Grid Visibility="{Binding TabItems.Count, Converter={StaticResource IListToVisibilityReConverter}}">
+					<StackPanel
+						MaxWidth="640"
+						Margin="24"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center">
 						<icons:IconView
 							HorizontalAlignment="Center"
 							FontSize="56"
 							Icon="Table_Color"
-							Opacity="0.45"/>
+							Opacity="0.6"/>
 						<TextBlock
 							Margin="0,12,0,4"
 							HorizontalAlignment="Center"
-							FontSize="32"
+							FontSize="28"
 							FontWeight="SemiBold"
-							Foreground="#374151"
-							Opacity="0.45"
+							Foreground="{DynamicResource Brush.Text.Secondary}"
 							Text="Simple Excel Viewer"
 							TextAlignment="Center"/>
 						<TextBlock
 							HorizontalAlignment="Center"
-							FontSize="13"
-							Foreground="#6B7280"
-							Opacity="0.7"
-							Text="Drop files here, press Ctrl+O to browse, or Ctrl+V to open path (CSV · TSV · XLSX · XLS · TXT)"
-							TextAlignment="Center"/>
+							FontSize="14"
+							Foreground="{DynamicResource Brush.Text.Muted}"
+							Text="{l:Loc Start_Hint}"
+							TextAlignment="Center"
+							TextWrapping="Wrap"/>
+						<StackPanel
+							Margin="0,12,0,0"
+							HorizontalAlignment="Center"
+							Orientation="Horizontal">
+							<Button Command="{Binding OpenCommand}" Style="{StaticResource ToolbarButtonStyle}">
+								<StackPanel Orientation="Horizontal">
+									<icons:IconView
+										Margin="0,0,6,0"
+										VerticalAlignment="Center"
+										FontSize="16"
+										Icon="FolderOpen_Regular"/>
+									<TextBlock VerticalAlignment="Center" Text="{l:Loc Menu_Open}"/>
+								</StackPanel>
+							</Button>
+						</StackPanel>
+
+						<StackPanel Margin="0,20,0,0" Visibility="{Binding RecentFilesService.IsEmpty, Converter={StaticResource Boolean2VisibilityReConverter}}">
+							<TextBlock
+								Margin="4,0,0,8"
+								FontSize="14"
+								FontWeight="SemiBold"
+								Foreground="{DynamicResource Brush.Text.Secondary}"
+								Text="{l:Loc Start_RecentFiles}"/>
+							<ScrollViewer
+								MaxHeight="320"
+								HorizontalScrollBarVisibility="Disabled"
+								PanningMode="VerticalOnly"
+								Stylus.IsFlicksEnabled="False"
+								VerticalScrollBarVisibility="Auto">
+								<ItemsControl ItemsSource="{Binding RecentFilesService.CollectionView}">
+									<ItemsControl.ItemTemplate>
+										<DataTemplate>
+											<Button
+												Command="{Binding Source={StaticResource ViewModel}, Path=Data.OpenFileCommand}"
+												CommandParameter="{Binding}"
+												Style="{StaticResource RecentFileCardStyle}"
+												ToolTip="{Binding FilePath}">
+												<DockPanel>
+													<TextBlock
+														Margin="12,0,0,0"
+														VerticalAlignment="Center"
+														DockPanel.Dock="Right"
+														FontSize="12"
+														Foreground="{DynamicResource Brush.Text.Muted}"
+														Text="{Binding DateTime, StringFormat='yyyy-MM-dd HH:mm'}"/>
+													<icons:IconView
+														Margin="0,0,10,0"
+														VerticalAlignment="Center"
+														DockPanel.Dock="Left"
+														FontSize="20"
+														Icon="Table_Color"/>
+													<StackPanel>
+														<TextBlock
+															FontWeight="SemiBold"
+															Foreground="{DynamicResource Brush.Text.Primary}"
+															Text="{Binding FileName}"
+															TextTrimming="CharacterEllipsis"/>
+														<TextBlock
+															FontSize="12"
+															Foreground="{DynamicResource Brush.Text.Muted}"
+															Text="{Binding DirectoryName}"
+															TextTrimming="CharacterEllipsis"/>
+													</StackPanel>
+												</DockPanel>
+											</Button>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</ScrollViewer>
+						</StackPanel>
+					</StackPanel>
+				</Grid>
+
+				<!--  拖入文件时的高亮投放区  -->
+				<Border
+					x:Name="DropOverlay"
+					Margin="8"
+					Background="{DynamicResource Brush.DropOverlay.Background}"
+					BorderBrush="{DynamicResource Brush.Accent}"
+					BorderThickness="2"
+					CornerRadius="8"
+					IsHitTestVisible="False"
+					Visibility="Collapsed">
+					<StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+						<icons:IconView
+							HorizontalAlignment="Center"
+							FontSize="48"
+							Foreground="{DynamicResource Brush.Accent.Text}"
+							Icon="ArrowEnter_Regular"/>
+						<TextBlock
+							Margin="0,8,0,0"
+							FontSize="18"
+							FontWeight="SemiBold"
+							Foreground="{DynamicResource Brush.Accent.Text}"
+							Text="{l:Loc Start_DropHere}"/>
 					</StackPanel>
 				</Border>
 			</Grid>
@@ -268,11 +477,11 @@
 		<Border
 			Grid.Row="2"
 			Height="1"
-			Background="#D3D3D3"
+			Background="{DynamicResource Brush.Border.Strong}"
 			SnapsToDevicePixels="True"
 			UseLayoutRounding="True"/>
 
-		<Border Grid.Row="3" Background="#F3F4F6">
+		<Border Grid.Row="3" Background="{DynamicResource Brush.Surface.StatusBar}">
 			<Grid>
 				<Grid.ColumnDefinitions>
 					<ColumnDefinition Width="*"/>
@@ -280,60 +489,73 @@
 				</Grid.ColumnDefinitions>
 
 				<DockPanel Grid.Column="0">
-					<Border Padding="6,2" Background="#E5E7EB">
+					<Border Padding="8,2" Background="{DynamicResource Brush.Surface.StatusBarStrong}">
 						<Grid>
-							<StackPanel
-								Orientation="Horizontal"
-								Visibility="{Binding SelectedItem, Converter={StaticResource Object2VisibilityConverter}}">
+							<StackPanel Orientation="Horizontal" Visibility="{Binding SelectedItem, Converter={StaticResource Object2VisibilityConverter}}">
 								<TextBlock
 									VerticalAlignment="Center"
 									wpf:ToolTipExtension.FastToolTip="True"
 									Text="{Binding SelectedItem.FileInfo.Length, Converter={StaticResource FileSizeConverter}, FallbackValue=''}"
-									ToolTip="File Size"/>
+									ToolTip="{l:Loc Tip_FileSize}"/>
 								<TextBlock
-									Margin="6,0,0,0"
+									Margin="8,0,0,0"
 									VerticalAlignment="Center"
 									wpf:ToolTipExtension.FastToolTip="True"
-									ToolTip="Table Size (Rows, Columns)"
+									ToolTip="{l:Loc Tip_TableSize}"
 									Visibility="{Binding SelectedItem.TableModel, Converter={StaticResource Object2VisibilityConverter}, FallbackValue=Collapsed}">
-									<Run Text="("/><Run Text="{Binding SelectedItem.TableModel.RowCount, Mode=OneWay, FallbackValue=0}"/><Run Text=" × "/><Run Text="{Binding SelectedItem.TableModel.ColumnCount, Mode=OneWay, FallbackValue=0}"/><Run Text=")"/>
+									<Run Text="{Binding SelectedItem.TableModel.ViewRowCountDisplay, Mode=OneWay, FallbackValue=0}"/><Run Text=" × "/><Run Text="{Binding SelectedItem.TableModel.ColumnCountDisplay, Mode=OneWay, FallbackValue=0}"/>
 								</TextBlock>
 								<TextBlock
 									Margin="8,0,0,0"
 									VerticalAlignment="Center"
-									Foreground="#4B5563"
+									Foreground="{DynamicResource Brush.Text.Tertiary}"
 									Text="{Binding SelectedItem.FileFormatSummary, FallbackValue=''}"
 									Visibility="{Binding SelectedItem.FileFormatSummary, Converter={StaticResource String2VisibilityConverter}, FallbackValue=Collapsed}"/>
-								<icons:IconView
-									Margin="6,0,0,0"
+								<TextBlock
+									Margin="8,0,0,0"
 									VerticalAlignment="Center"
-									FontSize="14"
-									Icon="Warning_Color"
+									Foreground="{DynamicResource Brush.Text.Tertiary}"
+									Text="{Binding SelectedItem.BackgroundStatusText, FallbackValue=''}"
+									Visibility="{Binding SelectedItem.IsBackgroundIndexing, Converter={StaticResource Boolean2VisibilityReConverter}, FallbackValue=Collapsed}"/>
+								<icons:IconView
+									Margin="8,0,0,0"
+									VerticalAlignment="Center"
+									FontSize="16"
+									Icon="ErrorCircle_Color"
 									ToolTip="{Binding SelectedItem.WarningMessage}"
 									Visibility="{Binding SelectedItem.WarningMessage, Converter={StaticResource String2VisibilityConverter}, FallbackValue=Collapsed}"
 									wpf:ToolTipExtension.FastToolTip="True"/>
 							</StackPanel>
 
 							<Border Visibility="{Binding SelectedItem, Converter={StaticResource Object2VisibilityReConverter}}">
-								<TextBlock Foreground="#6B7280" Text="Ready"/>
+								<TextBlock Foreground="{DynamicResource Brush.Text.Muted}" Text="{l:Loc Status_Ready}"/>
 							</Border>
 						</Grid>
 					</Border>
 
 					<Border
-						Padding="6,2"
+						Padding="8,2"
 						Background="Transparent"
 						ContextMenuService.IsEnabled="{Binding SelectedItem, Converter={StaticResource Object2BooleanConverter}}">
 						<Border.ContextMenu>
 							<ContextMenu>
-								<MenuItem Command="{Binding CopyFilePathCommand}" CommandParameter="{Binding SelectedItem}" Header="Copy File Path"/>
-								<MenuItem Command="{Binding CopyFileNameCommand}" CommandParameter="{Binding SelectedItem}" Header="Copy File Name"/>
-								<MenuItem Command="{Binding OpenInFileExplorerCommand}" CommandParameter="{Binding SelectedItem}" Header="Reveal in File Explorer"/>
+								<MenuItem
+									Command="{Binding CopyFilePathCommand}"
+									CommandParameter="{Binding SelectedItem}"
+									Header="{l:Loc Menu_CopyFilePath}"/>
+								<MenuItem
+									Command="{Binding CopyFileNameCommand}"
+									CommandParameter="{Binding SelectedItem}"
+									Header="{l:Loc Menu_CopyFileName}"/>
+								<MenuItem
+									Command="{Binding OpenInFileExplorerCommand}"
+									CommandParameter="{Binding SelectedItem}"
+									Header="{l:Loc Menu_RevealInExplorer}"/>
 							</ContextMenu>
 						</Border.ContextMenu>
 						<TextBlock
 							VerticalAlignment="Center"
-							Foreground="#374151"
+							Foreground="{DynamicResource Brush.Text.Secondary}"
 							wpf:ToolTipExtension.FastToolTip="True"
 							Text="{Binding SelectedItem.FilePath, FallbackValue=''}"
 							TextTrimming="CharacterEllipsis"
@@ -341,7 +563,7 @@
 					</Border>
 				</DockPanel>
 
-				<Border Grid.Column="1" Padding="6,2">
+				<Border Grid.Column="1" Padding="8,2">
 					<Border.Style>
 						<Style TargetType="Border">
 							<Setter Property="Margin" Value="0,0,12,0"/>
@@ -354,7 +576,7 @@
 					</Border.Style>
 					<TextBlock
 						VerticalAlignment="Center"
-						Foreground="#6B7280"
+						Foreground="{DynamicResource Brush.Text.Muted}"
 						Text="{Binding AppManager.AppFullVersion}"/>
 				</Border>
 			</Grid>

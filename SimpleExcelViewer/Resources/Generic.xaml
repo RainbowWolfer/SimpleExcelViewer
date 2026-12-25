@@ -5,6 +5,7 @@
 	xmlns:c="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:conv="clr-namespace:SimpleExcelViewer.Converters"
 	xmlns:dxmvvm="http://schemas.devexpress.com/winfx/2008/xaml/mvvm"
+	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:vm="clr-namespace:SimpleExcelViewer.ViewModels"
 	xmlns:vms="clr-namespace:SimpleExcelViewer.ViewModelServices"
 	xmlns:wpf="RW.Common.WPF">
@@ -13,32 +14,140 @@
 		<ResourceDictionary Source="pack://application:,,,/RW.Common.WPF;component/Resources/Generic.xaml"/>
 	</ResourceDictionary.MergedDictionaries>
 
+	<!--  ===== 语义色板（全局唯一来源，界面中不再散落十六进制颜色） =====  -->
+	<SolidColorBrush x:Key="Brush.Surface" Color="#FFFFFF"/>
+	<SolidColorBrush x:Key="Brush.Surface.Toolbar" Color="#FAFAFA"/>
+	<SolidColorBrush x:Key="Brush.Surface.StatusBar" Color="#F3F4F6"/>
+	<SolidColorBrush x:Key="Brush.Surface.StatusBarStrong" Color="#E5E7EB"/>
+	<SolidColorBrush x:Key="Brush.Surface.Hover" Color="#E5E7EB"/>
+	<SolidColorBrush x:Key="Brush.Surface.Pressed" Color="#D1D5DB"/>
+	<SolidColorBrush x:Key="Brush.Surface.Checked" Color="#DBEAFE"/>
+	<SolidColorBrush x:Key="Brush.Border.Subtle" Color="#E5E7EB"/>
+	<SolidColorBrush x:Key="Brush.Border.Default" Color="#D1D5DB"/>
+	<SolidColorBrush x:Key="Brush.Border.Strong" Color="#D3D3D3"/>
+	<SolidColorBrush x:Key="Brush.Text.Primary" Color="#111827"/>
+	<SolidColorBrush x:Key="Brush.Text.Secondary" Color="#374151"/>
+	<SolidColorBrush x:Key="Brush.Text.Tertiary" Color="#4B5563"/>
+	<SolidColorBrush x:Key="Brush.Text.Muted" Color="#6B7280"/>
+	<SolidColorBrush x:Key="Brush.Accent" Color="#2563EB"/>
+	<SolidColorBrush x:Key="Brush.Accent.Text" Color="#1D4ED8"/>
+	<SolidColorBrush x:Key="Brush.Info.Background" Color="#EFF6FF"/>
+	<SolidColorBrush x:Key="Brush.Info.Border" Color="#BFDBFE"/>
+	<SolidColorBrush x:Key="Brush.Search.Background" Color="#FFFBEB"/>
+	<SolidColorBrush x:Key="Brush.Search.Border" Color="#FDE68A"/>
+	<SolidColorBrush x:Key="Brush.Search.Icon" Color="#92400E"/>
+	<SolidColorBrush x:Key="Brush.Search.Text" Color="#B45309"/>
+	<SolidColorBrush x:Key="Brush.Filter.Background" Color="#F0FDF4"/>
+	<SolidColorBrush x:Key="Brush.Filter.Border" Color="#BBF7D0"/>
+	<SolidColorBrush x:Key="Brush.Filter.Text" Color="#166534"/>
+	<SolidColorBrush x:Key="Brush.Danger" Color="#DC2626"/>
+	<SolidColorBrush x:Key="Brush.Danger.Strong" Color="#B91C1C"/>
+	<SolidColorBrush x:Key="Brush.Danger.Background" Color="#FEF2F2"/>
+	<SolidColorBrush x:Key="Brush.Danger.BackgroundHover" Color="#FEE2E2"/>
+	<SolidColorBrush x:Key="Brush.Danger.Border" Color="#FECACA"/>
+	<SolidColorBrush x:Key="Brush.Danger.Title" Color="#991B1B"/>
+	<SolidColorBrush x:Key="Brush.Danger.Text" Color="#7F1D1D"/>
+	<SolidColorBrush x:Key="Brush.Card.Background" Color="#F9FAFB"/>
+	<SolidColorBrush x:Key="Brush.DropOverlay.Background" Color="#262563EB"/>
+
 	<conv:FileSizeConverter x:Key="FileSizeConverter"/>
 	<conv:SelectionRectDisplayConverter x:Key="SelectionRectDisplayConverter"/>
 	<conv:SimpleCellAddressDisplayConverter x:Key="SimpleCellAddressDisplayConverter"/>
 
+	<!--  枚举值本地化显示模板：语言切换时随 LocalizationManager.Language 一起刷新  -->
+	<DataTemplate x:Key="LocEnumItemTemplate">
+		<TextBlock>
+			<TextBlock.Text>
+				<MultiBinding Converter="{x:Static l:LocEnumConverter.Instance}">
+					<Binding/>
+					<Binding Path="Language" Source="{x:Static l:LocalizationManager.Instance}"/>
+				</MultiBinding>
+			</TextBlock.Text>
+		</TextBlock>
+	</DataTemplate>
+
+	<Style TargetType="MenuItem">
+		<Setter Property="HorizontalContentAlignment" Value="Left"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+	</Style>
+
 	<Style x:Key="Button.Custom" TargetType="Button">
-		<Setter Property="Padding" Value="6,2"/>
+		<Setter Property="Padding" Value="8,2"/>
+		<Setter Property="MinHeight" Value="26"/>
 	</Style>
 
 	<Style TargetType="Button" BasedOn="{StaticResource Button.Custom}"/>
 
+	<!--  工具栏按钮：透明底 + 悬停 / 按下 / 禁用三态，触控高度 28  -->
+	<Style x:Key="ToolbarButtonStyle" TargetType="ButtonBase">
+		<Setter Property="MinHeight" Value="28"/>
+		<Setter Property="Padding" Value="8,2"/>
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="BorderBrush" Value="Transparent"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}"/>
+		<Setter Property="Cursor" Value="Hand"/>
+		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="ButtonBase">
+					<Border
+						x:Name="PART_Border"
+						Padding="{TemplateBinding Padding}"
+						Background="{TemplateBinding Background}"
+						BorderBrush="{TemplateBinding BorderBrush}"
+						BorderThickness="{TemplateBinding BorderThickness}"
+						CornerRadius="4">
+						<ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+					</Border>
+					<ControlTemplate.Triggers>
+						<Trigger Property="IsMouseOver" Value="True">
+							<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+							<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+						</Trigger>
+						<Trigger Property="IsPressed" Value="True">
+							<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Surface.Pressed}"/>
+						</Trigger>
+						<Trigger Property="ToggleButton.IsChecked" Value="True">
+							<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Surface.Checked}"/>
+							<Setter TargetName="PART_Border" Property="BorderBrush" Value="{DynamicResource Brush.Info.Border}"/>
+							<Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Text}"/>
+						</Trigger>
+						<Trigger Property="IsEnabled" Value="False">
+							<Setter Property="Opacity" Value="0.4"/>
+						</Trigger>
+					</ControlTemplate.Triggers>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style x:Key="ToolbarToggleButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource ToolbarButtonStyle}"/>
+
+	<Style x:Key="ToolbarSeparatorStyle" TargetType="Border">
+		<Setter Property="Width" Value="1"/>
+		<Setter Property="Height" Value="18"/>
+		<Setter Property="Margin" Value="4,0"/>
+		<Setter Property="Background" Value="{DynamicResource Brush.Border.Default}"/>
+	</Style>
+
 	<Style x:Key="IconActionButtonStyle" TargetType="Button">
-		<Setter Property="Width" Value="22"/>
-		<Setter Property="Height" Value="22"/>
+		<Setter Property="Width" Value="28"/>
+		<Setter Property="Height" Value="28"/>
 		<Setter Property="Padding" Value="0"/>
 		<Setter Property="Background" Value="Transparent"/>
 		<Setter Property="BorderThickness" Value="0"/>
-		<Setter Property="Foreground" Value="#4B5563"/>
+		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}"/>
 		<Setter Property="Cursor" Value="Hand"/>
 		<Setter Property="Template">
 			<Setter.Value>
 				<ControlTemplate TargetType="Button">
-					<Border x:Name="PART_Border"
+					<Border
+						x:Name="PART_Border"
 						Background="{TemplateBinding Background}"
 						BorderBrush="{TemplateBinding BorderBrush}"
 						BorderThickness="{TemplateBinding BorderThickness}"
-						CornerRadius="3">
+						CornerRadius="4">
 						<ContentPresenter
 							Margin="{TemplateBinding Padding}"
 							HorizontalAlignment="Center"
@@ -46,11 +155,11 @@
 					</Border>
 					<ControlTemplate.Triggers>
 						<Trigger Property="IsMouseOver" Value="True">
-							<Setter TargetName="PART_Border" Property="Background" Value="#E5E7EB"/>
-							<Setter Property="Foreground" Value="#111827"/>
+							<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+							<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
 						</Trigger>
 						<Trigger Property="IsPressed" Value="True">
-							<Setter TargetName="PART_Border" Property="Background" Value="#D1D5DB"/>
+							<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Surface.Pressed}"/>
 						</Trigger>
 						<Trigger Property="IsEnabled" Value="False">
 							<Setter Property="Opacity" Value="0.4"/>
@@ -62,25 +171,23 @@
 	</Style>
 
 	<Style x:Key="TabCloseButtonStyle" TargetType="Button" BasedOn="{StaticResource IconActionButtonStyle}">
-		<Setter Property="Width" Value="18"/>
-		<Setter Property="Height" Value="18"/>
-		<Setter Property="Foreground" Value="#6B7280"/>
+		<Setter Property="Width" Value="20"/>
+		<Setter Property="Height" Value="20"/>
+		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}"/>
 		<Setter Property="Template">
 			<Setter.Value>
 				<ControlTemplate TargetType="Button">
-					<Border x:Name="PART_Border"
-						Background="{TemplateBinding Background}"
-						CornerRadius="3">
+					<Border x:Name="PART_Border" Background="{TemplateBinding Background}" CornerRadius="4">
 						<ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
 					</Border>
 					<ControlTemplate.Triggers>
 						<Trigger Property="IsMouseOver" Value="True">
-							<Setter TargetName="PART_Border" Property="Background" Value="#FEE2E2"/>
-							<Setter Property="Foreground" Value="#DC2626"/>
+							<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Danger.BackgroundHover}"/>
+							<Setter Property="Foreground" Value="{DynamicResource Brush.Danger}"/>
 						</Trigger>
 						<Trigger Property="IsPressed" Value="True">
-							<Setter TargetName="PART_Border" Property="Background" Value="#FECACA"/>
-							<Setter Property="Foreground" Value="#B91C1C"/>
+							<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Danger.Border}"/>
+							<Setter Property="Foreground" Value="{DynamicResource Brush.Danger.Strong}"/>
 						</Trigger>
 					</ControlTemplate.Triggers>
 				</ControlTemplate>
@@ -89,30 +196,28 @@
 	</Style>
 
 	<Style x:Key="StatusPillBorderStyle" TargetType="Border">
-		<Setter Property="Padding" Value="6,2"/>
-		<Setter Property="Background" Value="#EFF6FF"/>
-		<Setter Property="BorderBrush" Value="#BFDBFE"/>
+		<Setter Property="Padding" Value="8,2"/>
+		<Setter Property="Background" Value="{DynamicResource Brush.Info.Background}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Info.Border}"/>
 		<Setter Property="BorderThickness" Value="1"/>
-		<Setter Property="CornerRadius" Value="3"/>
+		<Setter Property="CornerRadius" Value="4"/>
+	</Style>
+
+	<!--  可折叠的内联工具条（搜索 / 过滤 / 跳转 / 文件变化提示）  -->
+	<Style x:Key="InlineBarBorderStyle" TargetType="Border">
+		<Setter Property="Padding" Value="8,4"/>
+		<Setter Property="BorderThickness" Value="0,0,0,1"/>
+		<Setter Property="DockPanel.Dock" Value="Top"/>
 	</Style>
 
 	<Style x:Key="PopupBorder" TargetType="Border">
 		<Setter Property="BorderThickness" Value="1"/>
-		<Setter Property="BorderBrush" Value="LightGray"/>
-		<Setter Property="Background" Value="#F4F4F4"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
+		<Setter Property="Background" Value="{DynamicResource Brush.Surface.StatusBar}"/>
 		<Setter Property="Padding" Value="4"/>
 		<Setter Property="Margin" Value="10"/>
 		<Setter Property="CornerRadius" Value="4"/>
 		<Setter Property="UseLayoutRounding" Value="True"/>
-		<Setter Property="Effect">
-			<Setter.Value>
-				<DropShadowEffect
-					BlurRadius="4"
-					Opacity="0.4"
-					ShadowDepth="4"
-					Color="Gray"/>
-			</Setter.Value>
-		</Setter>
 	</Style>
 
 	<Style x:Key="DialogStyle" TargetType="UserControl">
@@ -139,9 +244,9 @@
 				<ControlTemplate TargetType="c:DialogWindowWrapper">
 					<Border
 						Padding="{TemplateBinding Padding}"
-						BorderThickness="{TemplateBinding BorderThickness}"
+						Background="{TemplateBinding Background}"
 						BorderBrush="{TemplateBinding BorderBrush}"
-						Background="{TemplateBinding Background}">
+						BorderThickness="{TemplateBinding BorderThickness}">
 						<Grid>
 							<Grid.RowDefinitions>
 								<RowDefinition Height="*"/>
@@ -153,7 +258,10 @@
 							</Border>
 
 							<Border Grid.Row="1">
-								<ItemsControl Margin="4" HorizontalAlignment="Right" ItemsSource="{TemplateBinding DialogCommands}">
+								<ItemsControl
+									Margin="4"
+									HorizontalAlignment="Right"
+									ItemsSource="{TemplateBinding DialogCommands}">
 									<ItemsControl.ItemsPanel>
 										<ItemsPanelTemplate>
 											<StackPanel Orientation="Horizontal"/>
@@ -163,8 +271,8 @@
 									<ItemsControl.ItemTemplate>
 										<DataTemplate DataType="{x:Type vm:DialogCommand}">
 											<Button
-												Height="22"
-												MinWidth="72"
+												Height="32"
+												MinWidth="88"
 												Margin="4"
 												Command="{Binding RelativeSource={RelativeSource AncestorType=c:DialogWindowWrapper}, Path=DialogButtonCommand}"
 												CommandParameter="{Binding}"
@@ -203,7 +311,10 @@
 							<ColumnDefinition Width="auto"/>
 						</Grid.ColumnDefinitions>
 
-						<wpf:SpacingStackPanel Width="150" Orientation="Vertical" VerticalSpacing="4">
+						<wpf:SpacingStackPanel
+							Width="150"
+							Orientation="Vertical"
+							VerticalSpacing="4">
 							<DockPanel>
 								<Border
 									Width="20"

@@ -6,17 +6,18 @@
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:dialogs="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:dxmvvm="http://schemas.devexpress.com/winfx/2008/xaml/mvvm"
-	xmlns:enums="clr-namespace:SimpleExcelViewer.Enums"
 	xmlns:fastwpfgrid="clr-namespace:FastWpfGrid;assembly=FastWpfGrid"
 	xmlns:icons="http://schemas.rainbowwolfer.com/icons"
+	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+	xmlns:vm="clr-namespace:SimpleExcelViewer.ViewModels"
 	xmlns:vms="clr-namespace:SimpleExcelViewer.ViewModelServices"
 	xmlns:wpf="RW.Common.WPF"
 	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:TabViewModel}"
 	d:Height="450"
-	d:Width="800"
+	d:Width="900"
 	DataContext="{base:DISource Type=local:TabViewModel}"
 	mc:Ignorable="d">
 
@@ -24,64 +25,47 @@
 		<base:DispatcherServiceEx/>
 		<base:TypedUIObjectService Name="UserControlService"/>
 		<vms:MessageBoxServiceEx/>
+		<dxmvvm:SaveFileDialogService/>
 		<vms:DialogService x:Name="ManageColumnsDialogService" ContentType="{x:Type dialogs:ManageColumnsDialog}"/>
 	</dxmvvm:Interaction.Behaviors>
 
 	<Grid>
 		<DockPanel d:Visibility="Visible" Visibility="{Binding Parameter.IsLoading, Converter={StaticResource Boolean2VisibilityReConverter}}">
 
-			<!-- 顶部主操作栏 -->
+			<!--  顶部主操作栏  -->
 			<Border
 				Padding="6,4"
-				Background="#FAFAFA"
+				Background="{DynamicResource Brush.Surface.Toolbar}"
+				BorderBrush="{DynamicResource Brush.Border.Subtle}"
+				BorderThickness="0,0,0,1"
 				DockPanel.Dock="Top">
 				<DockPanel>
-					<wpf:SpacingStackPanel
-						HorizontalSpacing="6"
-						ItemVerticalAlignment="Center"
-						Orientation="Horizontal">
-						<Button Command="{Binding ManageColumnsCommand}" ToolTip="Show, hide, or reorder columns">
-							<StackPanel Orientation="Horizontal">
-								<icons:IconView
-									Margin="0,0,4,0"
-									VerticalAlignment="Center"
-									FontSize="14"
-									Icon="Column_Regular"/>
-								<TextBlock VerticalAlignment="Center" Text="Columns"/>
-							</StackPanel>
-						</Button>
-
-						<wpf:EnumBindingComboBox
-							Width="175"
-							EnumType="{x:Type enums:ColumnHeaderType}"
-							SelectedEnum="{Binding Parameter.ColumnHeaderType}"/>
-
-						<Button Command="{Binding AutoColumnsWidthCommand}" Content="Auto Width" ToolTip="Auto fit visible columns width"/>
-
-						<CheckBox
-							Margin="2,0"
-							VerticalAlignment="Center"
-							Content="Transpose"
-							IsChecked="{Binding Parameter.IsTransposed, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"/>
-
-						<Button Command="{Binding ToggleSearchCommand}" ToolTip="Find in table (Ctrl+F)">
-							<StackPanel Orientation="Horizontal">
-								<icons:IconView
-									Margin="0,0,4,0"
-									VerticalAlignment="Center"
-									FontSize="14"
-									Icon="Search_Regular"/>
-								<TextBlock VerticalAlignment="Center" Text="Find"/>
-							</StackPanel>
-						</Button>
-					</wpf:SpacingStackPanel>
-
 					<StackPanel
-						HorizontalAlignment="Right"
 						VerticalAlignment="Center"
+						DockPanel.Dock="Right"
 						Orientation="Horizontal">
 
-						<!-- 后台流式多核追平状态胶囊（不阻塞表格交互，支持随时一键截断） -->
+						<!--  排序 / 过滤 / 导出等后台任务  -->
+						<Border
+							Margin="0,0,8,0"
+							Style="{StaticResource StatusPillBorderStyle}"
+							Visibility="{Binding Parameter.IsBusy, Converter={StaticResource Boolean2VisibilityConverter}}">
+							<StackPanel Orientation="Horizontal">
+								<ProgressBar
+									Width="48"
+									Height="4"
+									Margin="0,0,6,0"
+									VerticalAlignment="Center"
+									IsIndeterminate="{Binding Parameter.IsBusy}"/>
+								<TextBlock
+									VerticalAlignment="Center"
+									FontSize="12"
+									Foreground="{DynamicResource Brush.Accent.Text}"
+									Text="{Binding Parameter.BusyText}"/>
+							</StackPanel>
+						</Border>
+
+						<!--  后台流式多核追平状态胶囊（不阻塞表格交互，支持随时截断）  -->
 						<Border
 							Margin="0,0,8,0"
 							Style="{StaticResource StatusPillBorderStyle}"
@@ -90,60 +74,306 @@
 								<TextBlock
 									VerticalAlignment="Center"
 									FontSize="12"
-									Foreground="#1D4ED8"
+									Foreground="{DynamicResource Brush.Accent.Text}"
 									Text="{Binding Parameter.BackgroundStatusText}"/>
 								<Button
 									Margin="6,0,0,0"
-									Padding="6,0"
+									Padding="8,0"
+									MinHeight="22"
 									Command="{Binding InterruptAndShowCommand}"
-									Content="Stop"
-									ToolTip="Stop background indexing and keep currently loaded rows"/>
+									Content="{l:Loc Common_Stop}"
+									ToolTip="{l:Loc Tip_StopIndexing}"/>
 							</StackPanel>
 						</Border>
 
 						<TextBlock
 							VerticalAlignment="Center"
-							Foreground="#374151"
+							Foreground="{DynamicResource Brush.Text.Secondary}"
+							Text="{Binding Parameter.SelectionStatsText}"
+							Visibility="{Binding Parameter.SelectionStatsText, Converter={StaticResource String2VisibilityConverter}}"/>
+						<TextBlock
+							Margin="8,0,0,0"
+							VerticalAlignment="Center"
+							Foreground="{DynamicResource Brush.Text.Muted}"
 							wpf:ToolTipExtension.FastToolTip="True"
 							Text="{Binding Parameter.TableModel.SelectionRect, Converter={StaticResource SelectionRectDisplayConverter}}"
 							Visibility="{Binding Parameter.TableModel.SelectionRect, Converter={StaticResource Object2VisibilityConverter}}">
 							<TextBlock.ToolTip>
 								<StackPanel>
-									<TextBlock FontWeight="SemiBold" Text="Selection Range"/>
+									<TextBlock FontWeight="SemiBold" Text="{l:Loc Tip_SelectionRange}"/>
 									<TextBlock>
-										<Run Text="From: "/><Run Text="{Binding Parameter.TableModel.SelectionRect.RectFrom, Converter={StaticResource SimpleCellAddressDisplayConverter}, Mode=OneWay}"/>
+										<Run Text="{l:Loc Tip_From}"/><Run Text=" "/><Run Text="{Binding Parameter.TableModel.SelectionRect.RectFrom, Converter={StaticResource SimpleCellAddressDisplayConverter}, Mode=OneWay}"/>
 									</TextBlock>
 									<TextBlock>
-										<Run Text="To: "/><Run Text="{Binding Parameter.TableModel.SelectionRect.RectTo, Converter={StaticResource SimpleCellAddressDisplayConverter}, Mode=OneWay}"/>
+										<Run Text="{l:Loc Tip_To}"/><Run Text=" "/><Run Text="{Binding Parameter.TableModel.SelectionRect.RectTo, Converter={StaticResource SimpleCellAddressDisplayConverter}, Mode=OneWay}"/>
 									</TextBlock>
 								</StackPanel>
 							</TextBlock.ToolTip>
 						</TextBlock>
 					</StackPanel>
+
+					<WrapPanel VerticalAlignment="Center" Orientation="Horizontal">
+						<Button
+							Command="{Binding ManageColumnsCommand}"
+							Style="{StaticResource ToolbarButtonStyle}"
+							ToolTip="{l:Loc Tip_ManageColumns}">
+							<StackPanel Orientation="Horizontal">
+								<icons:IconView
+									Margin="0,0,6,0"
+									VerticalAlignment="Center"
+									FontSize="16"
+									Icon="Column_Regular"/>
+								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Columns}"/>
+							</StackPanel>
+						</Button>
+
+						<ComboBox
+							Width="160"
+							Height="28"
+							Margin="2,0"
+							VerticalContentAlignment="Center"
+							ItemTemplate="{StaticResource LocEnumItemTemplate}"
+							ItemsSource="{x:Static local:TabViewModel.ColumnHeaderTypes}"
+							SelectedItem="{Binding Parameter.ColumnHeaderType}"
+							ToolTip="{l:Loc Tip_HeaderFormat}"/>
+
+						<Button
+							Command="{Binding AutoColumnsWidthCommand}"
+							Style="{StaticResource ToolbarButtonStyle}"
+							ToolTip="{l:Loc Tip_AutoWidth}">
+							<StackPanel Orientation="Horizontal">
+								<icons:IconView
+									Margin="0,0,6,0"
+									VerticalAlignment="Center"
+									FontSize="16"
+									Icon="ArrowAutofitWidth_Regular"/>
+								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_AutoWidth}"/>
+							</StackPanel>
+						</Button>
+
+						<ToggleButton
+							IsChecked="{Binding Parameter.IsTransposed, Mode=TwoWay}"
+							Style="{StaticResource ToolbarToggleButtonStyle}"
+							ToolTip="{l:Loc Tip_Transpose}">
+							<StackPanel Orientation="Horizontal">
+								<icons:IconView
+									Margin="0,0,6,0"
+									VerticalAlignment="Center"
+									FontSize="16"
+									Icon="ArrowSwap_Regular"/>
+								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Transpose}"/>
+							</StackPanel>
+						</ToggleButton>
+
+						<Border Style="{StaticResource ToolbarSeparatorStyle}"/>
+
+						<ToggleButton
+							IsChecked="{Binding Parameter.IsSearchOpen, Mode=TwoWay}"
+							Style="{StaticResource ToolbarToggleButtonStyle}"
+							ToolTip="{l:Loc Tip_Find}">
+							<StackPanel Orientation="Horizontal">
+								<icons:IconView
+									Margin="0,0,6,0"
+									VerticalAlignment="Center"
+									FontSize="16"
+									Icon="Search_Regular"/>
+								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Find}"/>
+							</StackPanel>
+						</ToggleButton>
+
+						<ToggleButton
+							IsChecked="{Binding Parameter.IsFilterOpen, Mode=TwoWay}"
+							Style="{StaticResource ToolbarToggleButtonStyle}"
+							ToolTip="{l:Loc Tip_Filter}">
+							<StackPanel Orientation="Horizontal">
+								<icons:IconView
+									Margin="0,0,6,0"
+									VerticalAlignment="Center"
+									FontSize="16"
+									Icon="TableSettings_Regular"/>
+								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Filter}"/>
+							</StackPanel>
+						</ToggleButton>
+
+						<Button
+							Command="{Binding GoToCommand}"
+							Style="{StaticResource ToolbarButtonStyle}"
+							ToolTip="{l:Loc Tip_GoTo}">
+							<StackPanel Orientation="Horizontal">
+								<icons:IconView
+									Margin="0,0,6,0"
+									VerticalAlignment="Center"
+									FontSize="16"
+									Icon="ArrowTurnDownRight_Regular"/>
+								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_GoTo}"/>
+							</StackPanel>
+						</Button>
+
+						<ToggleButton
+							IsChecked="{Binding Parameter.IsDetailOpen, Mode=TwoWay}"
+							Style="{StaticResource ToolbarToggleButtonStyle}"
+							ToolTip="{l:Loc Tip_Detail}">
+							<StackPanel Orientation="Horizontal">
+								<icons:IconView
+									Margin="0,0,6,0"
+									VerticalAlignment="Center"
+									FontSize="16"
+									Icon="PanelRight_Regular"/>
+								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Detail}"/>
+							</StackPanel>
+						</ToggleButton>
+
+						<Border Style="{StaticResource ToolbarSeparatorStyle}"/>
+
+						<Button
+							x:Name="OpenAsButton"
+							Click="OpenAsButton_Click"
+							Style="{StaticResource ToolbarButtonStyle}"
+							ToolTip="{l:Loc Tip_OpenAs}">
+							<StackPanel Orientation="Horizontal">
+								<icons:IconView
+									Margin="0,0,6,0"
+									VerticalAlignment="Center"
+									FontSize="16"
+									Icon="DocumentText_Regular"/>
+								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_OpenAs}"/>
+								<icons:IconView
+									Margin="4,0,0,0"
+									VerticalAlignment="Center"
+									FontSize="12"
+									Icon="ChevronDown_Regular"/>
+							</StackPanel>
+							<Button.ContextMenu>
+								<ContextMenu>
+									<MenuItem
+										Header="{l:Loc Menu_Encoding}"
+										HorizontalContentAlignment="Left"
+										ItemsSource="{Binding EncodingOptions}"
+										VerticalContentAlignment="Center">
+										<MenuItem.ItemContainerStyle>
+											<Style TargetType="MenuItem">
+												<Setter Property="Header" Value="{Binding Name}"/>
+												<Setter Property="HorizontalContentAlignment" Value="Left"/>
+												<Setter Property="VerticalContentAlignment" Value="Center"/>
+												<Setter Property="IsChecked" Value="{Binding IsCurrent, Mode=OneWay}"/>
+												<Setter Property="Command" Value="{Binding DataContext.ReopenWithOptionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+												<Setter Property="CommandParameter" Value="{Binding}"/>
+											</Style>
+										</MenuItem.ItemContainerStyle>
+									</MenuItem>
+									<MenuItem
+										Header="{l:Loc Menu_Delimiter}"
+										HorizontalContentAlignment="Left"
+										ItemsSource="{Binding DelimiterOptions}"
+										VerticalContentAlignment="Center">
+										<MenuItem.ItemContainerStyle>
+											<Style TargetType="MenuItem">
+												<Setter Property="Header" Value="{Binding Name}"/>
+												<Setter Property="HorizontalContentAlignment" Value="Left"/>
+												<Setter Property="VerticalContentAlignment" Value="Center"/>
+												<Setter Property="IsChecked" Value="{Binding IsCurrent, Mode=OneWay}"/>
+												<Setter Property="Command" Value="{Binding DataContext.ReopenWithOptionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+												<Setter Property="CommandParameter" Value="{Binding}"/>
+											</Style>
+										</MenuItem.ItemContainerStyle>
+									</MenuItem>
+									<Separator/>
+									<MenuItem
+										Command="{Binding ToggleHeaderRowCommand}"
+										Header="{l:Loc Menu_FirstRowIsHeader}"
+										HorizontalContentAlignment="Left"
+										IsChecked="{Binding Parameter.OpenOptions.HasHeaderRow, Mode=OneWay}"
+										VerticalContentAlignment="Center"/>
+									<Separator/>
+									<MenuItem
+										Command="{Binding ResetOpenOptionsCommand}"
+										Header="{l:Loc Menu_ResetOpenOptions}"
+										HorizontalContentAlignment="Left"
+										VerticalContentAlignment="Center"/>
+								</ContextMenu>
+							</Button.ContextMenu>
+						</Button>
+
+						<Button
+							Command="{Binding ExportCommand}"
+							Style="{StaticResource ToolbarButtonStyle}"
+							ToolTip="{l:Loc Tip_Export}">
+							<StackPanel Orientation="Horizontal">
+								<icons:IconView
+									Margin="0,0,6,0"
+									VerticalAlignment="Center"
+									FontSize="16"
+									Icon="ArrowExportLtr_Regular"/>
+								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Export}"/>
+							</StackPanel>
+						</Button>
+
+						<ToggleButton
+							IsChecked="{Binding Parameter.FollowTail, Mode=TwoWay}"
+							Style="{StaticResource ToolbarToggleButtonStyle}"
+							ToolTip="{l:Loc Tip_FollowTail}">
+							<StackPanel Orientation="Horizontal">
+								<icons:IconView
+									Margin="0,0,6,0"
+									VerticalAlignment="Center"
+									FontSize="16"
+									Icon="ArrowSync_Regular"/>
+								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_FollowTail}"/>
+							</StackPanel>
+						</ToggleButton>
+					</WrapPanel>
 				</DockPanel>
 			</Border>
 
+			<!--  文件在磁盘上被修改的提示条  -->
 			<Border
-				Height="1"
-				Background="#E5E7EB"
-				DockPanel.Dock="Top"
-				SnapsToDevicePixels="True"
-				UseLayoutRounding="True"/>
+				Background="{DynamicResource Brush.Info.Background}"
+				BorderBrush="{DynamicResource Brush.Info.Border}"
+				Style="{StaticResource InlineBarBorderStyle}"
+				Visibility="{Binding Parameter.IsFileChangedOnDisk, Converter={StaticResource Boolean2VisibilityConverter}}">
+				<DockPanel>
+					<Button
+						Command="{Binding DismissFileChangedCommand}"
+						DockPanel.Dock="Right"
+						Style="{StaticResource IconActionButtonStyle}"
+						ToolTip="{l:Loc Common_Dismiss}">
+						<icons:IconView FontSize="12" Icon="Dismiss_Regular"/>
+					</Button>
+					<StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+						<icons:IconView
+							Margin="0,0,8,0"
+							VerticalAlignment="Center"
+							FontSize="16"
+							Foreground="{DynamicResource Brush.Accent.Text}"
+							Icon="ArrowSync_Regular"/>
+						<TextBlock
+							VerticalAlignment="Center"
+							Foreground="{DynamicResource Brush.Accent.Text}"
+							Text="{l:Loc Banner_FileChanged}"/>
+						<Button
+							Margin="12,0,0,0"
+							Command="{Binding RetryLoadCommand}"
+							Content="{l:Loc Common_Reload}"/>
+						<Button
+							Margin="6,0,0,0"
+							Command="{Binding EnableFollowTailCommand}"
+							Content="{l:Loc Banner_FollowChanges}"/>
+					</StackPanel>
+				</DockPanel>
+			</Border>
 
-			<!-- 可折叠内联极速搜索栏 (Ctrl+F) -->
+			<!--  内联极速搜索栏 (Ctrl+F)  -->
 			<Border
-				Padding="6,4"
-				Background="#FFFBEB"
-				BorderBrush="#FDE68A"
-				BorderThickness="0,0,0,1"
-				DockPanel.Dock="Top"
+				Background="{DynamicResource Brush.Search.Background}"
+				BorderBrush="{DynamicResource Brush.Search.Border}"
+				Style="{StaticResource InlineBarBorderStyle}"
 				Visibility="{Binding Parameter.IsSearchOpen, Converter={StaticResource Boolean2VisibilityConverter}}">
 				<DockPanel>
 					<Button
+						Command="{Binding CloseSearchCommand}"
 						DockPanel.Dock="Right"
 						Style="{StaticResource IconActionButtonStyle}"
-						Command="{Binding CloseSearchCommand}"
-						ToolTip="Close search (Esc)">
+						ToolTip="{l:Loc Tip_CloseBar}">
 						<icons:IconView FontSize="12" Icon="Dismiss_Regular"/>
 					</Button>
 
@@ -152,48 +382,170 @@
 						ItemVerticalAlignment="Center"
 						Orientation="Horizontal">
 						<icons:IconView
-							FontSize="15"
-							Foreground="#92400E"
+							FontSize="16"
+							Foreground="{DynamicResource Brush.Search.Icon}"
 							Icon="Search_Regular"/>
 						<TextBox
 							x:Name="SearchTextBox"
-							Width="240"
-							Padding="4,2"
+							Width="260"
+							Height="28"
+							Padding="4,0"
 							VerticalContentAlignment="Center"
 							PreviewKeyDown="SearchTextBox_PreviewKeyDown"
-							Text="{Binding Parameter.SearchQuery, UpdateSourceTrigger=PropertyChanged, Delay=60}"
-							ToolTip="Enter: Next match, Shift+Enter: Previous match, Esc: Close"/>
+							Text="{Binding Parameter.SearchQuery, UpdateSourceTrigger=PropertyChanged, Delay=120}"
+							ToolTip="{l:Loc Tip_SearchBox}">
+							<TextBox.Style>
+								<Style TargetType="TextBox">
+									<Style.Triggers>
+										<DataTrigger Binding="{Binding Parameter.SearchHasNoMatch}" Value="True">
+											<Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}"/>
+											<Setter Property="Background" Value="{DynamicResource Brush.Danger.Background}"/>
+										</DataTrigger>
+									</Style.Triggers>
+								</Style>
+							</TextBox.Style>
+						</TextBox>
 						<Button
-							Style="{StaticResource IconActionButtonStyle}"
 							Command="{Binding FindPreviousCommand}"
-							ToolTip="Previous match (Shift+F3)">
-							<icons:IconView FontSize="14" Icon="ChevronUp_Regular"/>
+							Style="{StaticResource IconActionButtonStyle}"
+							ToolTip="{l:Loc Tip_FindPrevious}">
+							<icons:IconView FontSize="16" Icon="ChevronUp_Regular"/>
 						</Button>
 						<Button
-							Style="{StaticResource IconActionButtonStyle}"
 							Command="{Binding FindNextCommand}"
-							ToolTip="Next match (F3)">
-							<icons:IconView FontSize="14" Icon="ChevronDown_Regular"/>
+							Style="{StaticResource IconActionButtonStyle}"
+							ToolTip="{l:Loc Tip_FindNext}">
+							<icons:IconView FontSize="16" Icon="ChevronDown_Regular"/>
 						</Button>
 						<CheckBox
 							Margin="4,0"
 							VerticalAlignment="Center"
-							Content="Match Case"
+							Content="{l:Loc Common_MatchCase}"
 							IsChecked="{Binding Parameter.SearchMatchCase, Mode=TwoWay}"/>
 						<TextBlock
 							Margin="4,0,0,0"
 							VerticalAlignment="Center"
 							FontWeight="SemiBold"
-							Foreground="#B45309"
+							Foreground="{DynamicResource Brush.Search.Text}"
 							Text="{Binding Parameter.SearchResultHint}"/>
 					</wpf:SpacingStackPanel>
 				</DockPanel>
 			</Border>
 
-			<!-- 底部多工作表切换页签栏 (仅当 Excel 含多个 Sheet 时显示) -->
+			<!--  过滤栏 (Ctrl+Shift+F)  -->
 			<Border
-				Background="#F3F4F6"
-				BorderBrush="#D1D5DB"
+				Background="{DynamicResource Brush.Filter.Background}"
+				BorderBrush="{DynamicResource Brush.Filter.Border}"
+				Style="{StaticResource InlineBarBorderStyle}"
+				Visibility="{Binding Parameter.IsFilterOpen, Converter={StaticResource Boolean2VisibilityConverter}}">
+				<DockPanel>
+					<Button
+						Command="{Binding CloseFilterCommand}"
+						DockPanel.Dock="Right"
+						Style="{StaticResource IconActionButtonStyle}"
+						ToolTip="{l:Loc Tip_CloseBar}">
+						<icons:IconView FontSize="12" Icon="Dismiss_Regular"/>
+					</Button>
+
+					<wpf:SpacingStackPanel
+						HorizontalSpacing="6"
+						ItemVerticalAlignment="Center"
+						Orientation="Horizontal">
+						<icons:IconView
+							FontSize="16"
+							Foreground="{DynamicResource Brush.Filter.Text}"
+							Icon="TableSettings_Regular"/>
+						<ComboBox
+							Width="180"
+							Height="28"
+							VerticalContentAlignment="Center"
+							DisplayMemberPath="Name"
+							ItemsSource="{Binding Parameter.FilterColumnOptions}"
+							SelectedItem="{Binding Parameter.SelectedFilterColumn}"/>
+						<ComboBox
+							Width="110"
+							Height="28"
+							VerticalContentAlignment="Center"
+							ItemTemplate="{StaticResource LocEnumItemTemplate}"
+							ItemsSource="{x:Static vm:TabItemViewModel.FilterModes}"
+							SelectedItem="{Binding Parameter.FilterMode}"/>
+						<TextBox
+							x:Name="FilterTextBox"
+							Width="240"
+							Height="28"
+							Padding="4,0"
+							VerticalContentAlignment="Center"
+							PreviewKeyDown="FilterTextBox_PreviewKeyDown"
+							Text="{Binding Parameter.FilterText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+							ToolTip="{l:Loc Tip_FilterBox}"/>
+						<CheckBox
+							Margin="4,0"
+							VerticalAlignment="Center"
+							Content="{l:Loc Common_MatchCase}"
+							IsChecked="{Binding Parameter.FilterMatchCase, Mode=TwoWay}"/>
+						<Button Command="{Binding ClearFilterCommand}" Content="{l:Loc Filter_Clear}"/>
+						<TextBlock
+							Margin="4,0,0,0"
+							VerticalAlignment="Center"
+							FontWeight="SemiBold"
+							Foreground="{DynamicResource Brush.Filter.Text}"
+							Text="{Binding Parameter.FilterResultHint}"/>
+					</wpf:SpacingStackPanel>
+				</DockPanel>
+			</Border>
+
+			<!--  跳转栏 (Ctrl+G)  -->
+			<Border
+				Background="{DynamicResource Brush.Surface.Toolbar}"
+				BorderBrush="{DynamicResource Brush.Border.Subtle}"
+				Style="{StaticResource InlineBarBorderStyle}"
+				Visibility="{Binding Parameter.IsGoToOpen, Converter={StaticResource Boolean2VisibilityConverter}}">
+				<DockPanel>
+					<Button
+						Command="{Binding CloseGoToCommand}"
+						DockPanel.Dock="Right"
+						Style="{StaticResource IconActionButtonStyle}"
+						ToolTip="{l:Loc Tip_CloseBar}">
+						<icons:IconView FontSize="12" Icon="Dismiss_Regular"/>
+					</Button>
+					<wpf:SpacingStackPanel
+						HorizontalSpacing="6"
+						ItemVerticalAlignment="Center"
+						Orientation="Horizontal">
+						<icons:IconView FontSize="16" Icon="ArrowTurnDownRight_Regular"/>
+						<TextBlock VerticalAlignment="Center" Text="{l:Loc GoTo_Label}"/>
+						<TextBox
+							x:Name="GoToTextBox"
+							Width="160"
+							Height="28"
+							Padding="4,0"
+							VerticalContentAlignment="Center"
+							PreviewKeyDown="GoToTextBox_PreviewKeyDown"
+							Text="{Binding Parameter.GoToInput, UpdateSourceTrigger=PropertyChanged}">
+							<TextBox.Style>
+								<Style TargetType="TextBox">
+									<Style.Triggers>
+										<DataTrigger Binding="{Binding Parameter.GoToHasError}" Value="True">
+											<Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}"/>
+											<Setter Property="Background" Value="{DynamicResource Brush.Danger.Background}"/>
+										</DataTrigger>
+									</Style.Triggers>
+								</Style>
+							</TextBox.Style>
+						</TextBox>
+						<Button Command="{Binding ConfirmGoToCommand}" Content="{l:Loc GoTo_Go}"/>
+						<TextBlock
+							VerticalAlignment="Center"
+							Foreground="{DynamicResource Brush.Text.Muted}"
+							Text="{l:Loc GoTo_Hint}"/>
+					</wpf:SpacingStackPanel>
+				</DockPanel>
+			</Border>
+
+			<!--  底部多工作表切换页签栏 (仅当 Excel 含多个 Sheet 时显示)  -->
+			<Border
+				Background="{DynamicResource Brush.Surface.StatusBar}"
+				BorderBrush="{DynamicResource Brush.Border.Default}"
 				BorderThickness="0,1,0,0"
 				DockPanel.Dock="Bottom"
 				Visibility="{Binding Parameter.HasMultipleSheets, Converter={StaticResource Boolean2VisibilityConverter}}">
@@ -205,7 +557,8 @@
 					ScrollViewer.HorizontalScrollBarVisibility="Auto"
 					ScrollViewer.PanningMode="HorizontalOnly"
 					ScrollViewer.VerticalScrollBarVisibility="Disabled"
-					SelectedItem="{Binding Parameter.SelectedSheet, Mode=TwoWay}">
+					SelectedItem="{Binding Parameter.SelectedSheet, Mode=TwoWay}"
+					Stylus.IsFlicksEnabled="False">
 					<ListBox.ItemsPanel>
 						<ItemsPanelTemplate>
 							<StackPanel Orientation="Horizontal"/>
@@ -215,9 +568,10 @@
 						<Style TargetType="ListBoxItem">
 							<Setter Property="Padding" Value="12,4"/>
 							<Setter Property="Margin" Value="0,0,4,0"/>
+							<Setter Property="MinHeight" Value="28"/>
 							<Setter Property="Cursor" Value="Hand"/>
-							<Setter Property="Background" Value="#E5E7EB"/>
-							<Setter Property="Foreground" Value="#374151"/>
+							<Setter Property="Background" Value="{DynamicResource Brush.Surface.StatusBarStrong}"/>
+							<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}"/>
 							<Setter Property="Template">
 								<Setter.Value>
 									<ControlTemplate TargetType="ListBoxItem">
@@ -225,16 +579,16 @@
 											x:Name="SheetBorder"
 											Padding="{TemplateBinding Padding}"
 											Background="{TemplateBinding Background}"
-											BorderBrush="#D1D5DB"
+											BorderBrush="{DynamicResource Brush.Border.Default}"
 											BorderThickness="1"
-											CornerRadius="3">
+											CornerRadius="4">
 											<StackPanel Orientation="Horizontal">
 												<icons:IconView
-													Margin="0,0,4,0"
+													Margin="0,0,6,0"
 													VerticalAlignment="Center"
-													FontSize="13"
+													FontSize="14"
 													Foreground="{TemplateBinding Foreground}"
-													Icon="Table_Regular"/>
+													Icon="TableSimple_Regular"/>
 												<TextBlock
 													x:Name="SheetText"
 													VerticalAlignment="Center"
@@ -243,12 +597,12 @@
 										</Border>
 										<ControlTemplate.Triggers>
 											<Trigger Property="IsMouseOver" Value="True">
-												<Setter TargetName="SheetBorder" Property="Background" Value="#FFFFFF"/>
+												<Setter TargetName="SheetBorder" Property="Background" Value="{DynamicResource Brush.Surface}"/>
 											</Trigger>
 											<Trigger Property="IsSelected" Value="True">
-												<Setter TargetName="SheetBorder" Property="Background" Value="#FFFFFF"/>
-												<Setter TargetName="SheetBorder" Property="BorderBrush" Value="#2563EB"/>
-												<Setter Property="Foreground" Value="#1D4ED8"/>
+												<Setter TargetName="SheetBorder" Property="Background" Value="{DynamicResource Brush.Surface}"/>
+												<Setter TargetName="SheetBorder" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+												<Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Text}"/>
 												<Setter TargetName="SheetText" Property="FontWeight" Value="SemiBold"/>
 											</Trigger>
 										</ControlTemplate.Triggers>
@@ -260,24 +614,94 @@
 				</ListBox>
 			</Border>
 
-			<!-- 中央核心视图区：正常表格 vs 错误态卡片 -->
+			<!--  中央核心视图区：表格 + 可拖拽宽度的单元格详情面板 / 错误态卡片  -->
 			<Grid>
-				<fastwpfgrid:FastGridControl
-					x:Name="MainFastGridControl"
-					CellPaddingHorizontal="6"
-					Model="{Binding Parameter.TableModel}"
-					RowHeaderWidth="64"
-					UseClearType="True"
-					UseSystemFont="True"
-					Visibility="{Binding Parameter.HasError, Converter={StaticResource Boolean2VisibilityReConverter}}"/>
+				<DockPanel Visibility="{Binding Parameter.HasError, Converter={StaticResource Boolean2VisibilityReConverter}}">
+					<Border
+						Width="{Binding DetailPanelWidth, Mode=TwoWay}"
+						Background="{DynamicResource Brush.Surface}"
+						BorderBrush="{DynamicResource Brush.Border.Subtle}"
+						BorderThickness="1,0,0,0"
+						DockPanel.Dock="Right"
+						Visibility="{Binding Parameter.IsDetailOpen, Converter={StaticResource Boolean2VisibilityConverter}}">
+						<Grid>
+							<DockPanel>
+								<Border
+									Padding="8,4"
+									Background="{DynamicResource Brush.Surface.Toolbar}"
+									BorderBrush="{DynamicResource Brush.Border.Subtle}"
+									BorderThickness="0,0,0,1"
+									DockPanel.Dock="Top">
+									<DockPanel>
+										<StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+											<CheckBox
+												Margin="0,0,6,0"
+												VerticalAlignment="Center"
+												Content="{l:Loc Detail_FormatJson}"
+												IsChecked="{Binding Parameter.DetailFormatJson, Mode=TwoWay}"
+												Visibility="{Binding Parameter.DetailIsJson, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+											<Button
+												Command="{Binding CopyDetailCommand}"
+												Style="{StaticResource IconActionButtonStyle}"
+												ToolTip="{l:Loc Detail_Copy}">
+												<icons:IconView FontSize="16" Icon="Copy_Regular"/>
+											</Button>
+											<Button
+												Command="{Binding CloseDetailCommand}"
+												Style="{StaticResource IconActionButtonStyle}"
+												ToolTip="{l:Loc Tip_CloseBar}">
+												<icons:IconView FontSize="12" Icon="Dismiss_Regular"/>
+											</Button>
+										</StackPanel>
+										<TextBlock
+											VerticalAlignment="Center"
+											FontWeight="SemiBold"
+											Foreground="{DynamicResource Brush.Text.Secondary}"
+											Text="{Binding Parameter.DetailTitle}"
+											TextTrimming="CharacterEllipsis"
+											ToolTip="{Binding Parameter.DetailTitle}"/>
+									</DockPanel>
+								</Border>
+								<TextBox
+									Padding="8"
+									AcceptsReturn="True"
+									BorderThickness="0"
+									FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+									FontSize="14"
+									HorizontalScrollBarVisibility="Disabled"
+									IsReadOnly="True"
+									ScrollViewer.PanningMode="VerticalOnly"
+									Text="{Binding Parameter.DetailText, Mode=OneWay}"
+									TextWrapping="Wrap"
+									VerticalScrollBarVisibility="Auto"/>
+							</DockPanel>
+							<!--  左边缘拖拽调整宽度（10 DIP 触控热区）  -->
+							<Thumb
+								Width="10"
+								Margin="-5,0,0,0"
+								HorizontalAlignment="Left"
+								Cursor="SizeWE"
+								DragDelta="DetailThumb_DragDelta"
+								Opacity="0"/>
+						</Grid>
+					</Border>
+
+					<fastwpfgrid:FastGridControl
+						x:Name="MainFastGridControl"
+						CellPaddingHorizontal="6"
+						Model="{Binding Parameter.TableModel}"
+						RowHeaderWidth="64"
+						UseClearType="True"
+						UseSystemFont="True"/>
+				</DockPanel>
 
 				<Border
+					MaxWidth="520"
+					Padding="20,16"
 					HorizontalAlignment="Center"
 					VerticalAlignment="Center"
-					Padding="20,16"
-					MaxWidth="480"
-					Background="#FEF2F2"
-					BorderBrush="#FECACA"
+					Background="{DynamicResource Brush.Danger.Background}"
+					BorderBrush="{DynamicResource Brush.Danger.Border}"
 					BorderThickness="1"
 					CornerRadius="6"
 					Visibility="{Binding Parameter.HasError, Converter={StaticResource Boolean2VisibilityConverter}}">
@@ -287,55 +711,60 @@
 								Margin="0,0,8,0"
 								VerticalAlignment="Center"
 								FontSize="20"
-								Icon="Warning_Color"/>
+								Icon="ErrorCircle_Color"/>
 							<TextBlock
 								VerticalAlignment="Center"
-								FontSize="15"
+								FontSize="16"
 								FontWeight="SemiBold"
-								Foreground="#991B1B"
-								Text="Unable to Load File"/>
+								Foreground="{DynamicResource Brush.Danger.Title}"
+								Text="{l:Loc Error_UnableToLoad}"/>
 						</StackPanel>
 						<TextBlock
 							Margin="0,8,0,12"
-							Foreground="#7F1D1D"
+							Foreground="{DynamicResource Brush.Danger.Text}"
 							Text="{Binding Parameter.ErrorMessage}"
 							TextWrapping="Wrap"/>
-						<Button
-							HorizontalAlignment="Left"
-							Padding="12,4"
-							Command="{Binding RetryLoadCommand}"
-							Content="Retry"/>
+						<StackPanel Orientation="Horizontal">
+							<Button
+								Padding="12,4"
+								Command="{Binding RetryLoadCommand}"
+								Content="{l:Loc Common_Retry}"/>
+							<Button
+								Margin="8,0,0,0"
+								Padding="12,4"
+								Click="OpenAsButton_Click"
+								Content="{l:Loc Toolbar_OpenAs}"/>
+						</StackPanel>
 					</StackPanel>
 				</Border>
 			</Grid>
 
 		</DockPanel>
 
-		<!-- 仅首屏采样阶段（毫秒级）展示的轻量加载卡片 -->
+		<!--  仅首屏采样阶段（毫秒级）展示的轻量加载卡片  -->
 		<Grid d:Visibility="Collapsed" Visibility="{Binding Parameter.IsLoading, Converter={StaticResource Boolean2VisibilityConverter}}">
 			<Border
+				Padding="16,12"
 				HorizontalAlignment="Center"
 				VerticalAlignment="Center"
-				Padding="16,12"
-				Background="#F9FAFB"
-				BorderBrush="#D1D5DB"
+				Background="{DynamicResource Brush.Card.Background}"
+				BorderBrush="{DynamicResource Brush.Border.Default}"
 				BorderThickness="1"
 				CornerRadius="6">
 				<StackPanel Orientation="Vertical">
 					<ProgressBar
-						Height="16"
+						Height="6"
 						MinWidth="240"
 						IsIndeterminate="{Binding Parameter.IsLoading}"/>
 					<TextBlock
 						Margin="0,8,0,8"
-						Foreground="#374151"
-						Text="{Binding Parameter.StatusReport.Status}"
+						Foreground="{DynamicResource Brush.Text.Secondary}"
+						Text="{Binding Parameter.BackgroundStatusText}"
 						TextAlignment="Center"/>
 					<Button
 						HorizontalAlignment="Center"
-						Padding="10,2"
 						Command="{Binding CancelLoadingCommand}"
-						Content="Cancel"/>
+						Content="{l:Loc Common_Cancel}"/>
 				</StackPanel>
 			</Border>
 		</Grid>

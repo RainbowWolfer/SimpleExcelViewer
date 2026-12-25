@@ -38,14 +38,14 @@ internal class AppMemoryCounter : BindableBase, IDisposable {
 		long workingSet = process.WorkingSet64;
 		string info = FormatBytes(workingSet);
 		string full = string.Join(Environment.NewLine, [
-			$"Working Set (Physical Memory): {FormatBytes(workingSet)}",
-			$"Private Memory Size: {FormatBytes(process.PrivateMemorySize64)}",
-			$"Paged Memory Size: {FormatBytes(process.PagedMemorySize64)}",
-			$"Virtual Memory Size: {FormatBytes(process.VirtualMemorySize64)}",
-			$"GC Heap Size: {FormatBytes(GC.GetTotalMemory(false))}",
-			$"Thread Count: {process.Threads.Count}",
-			$"Handle Count: {process.HandleCount}",
-			$"Start Time: {process.StartTime}",
+			$"{Localization.L.Get("Mem_WorkingSet")}: {FormatBytes(workingSet)}",
+			$"{Localization.L.Get("Mem_Private")}: {FormatBytes(process.PrivateMemorySize64)}",
+			$"{Localization.L.Get("Mem_Paged")}: {FormatBytes(process.PagedMemorySize64)}",
+			$"{Localization.L.Get("Mem_Virtual")}: {FormatBytes(process.VirtualMemorySize64)}",
+			$"{Localization.L.Get("Mem_GcHeap")}: {FormatBytes(GC.GetTotalMemory(false))}",
+			$"{Localization.L.Get("Mem_Threads")}: {process.Threads.Count}",
+			$"{Localization.L.Get("Mem_Handles")}: {process.HandleCount}",
+			$"{Localization.L.Get("Mem_StartTime")}: {process.StartTime}",
 		]);
 		return (info, full);
 	}

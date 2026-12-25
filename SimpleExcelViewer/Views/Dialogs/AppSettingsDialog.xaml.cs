@@ -1,6 +1,7 @@
-﻿using DevExpress.Mvvm;
 using MapsterMapper;
 using RW.Base.WPF.Extensions;
+using SimpleExcelViewer.Enums;
+using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Services;
 using SimpleExcelViewer.ViewModels;
 using System.Windows.Controls;
@@ -16,72 +17,58 @@ public partial class AppSettingsDialog : UserControl {
 public record class AppSettingsDialogParameter();
 
 internal class AppSettingsDialogViewModel(
-	//SystemService systemService,
 	IAppSettingsService appSettingsService,
 	IMapper mapper
 ) : DialogViewModelOkCancel<AppSettingsDialogParameter> {
+	public static IReadOnlyList<AppLanguage> Languages { get; } = [AppLanguage.System, AppLanguage.English, AppLanguage.ChineseSimplified];
 
+	private AppLanguage _originalLanguage;
+	private bool _saved;
 
 	public AppSettingsModel Model {
 		get => GetProperty(() => Model);
 		set => SetProperty(() => Model, value);
 	}
 
+	/// <summary>语言下拉框即时预览热切换，点取消时恢复原语言。</summary>
+	public AppLanguage SelectedLanguage {
+		get => GetProperty(() => SelectedLanguage);
+		set {
+			if (SetProperty(() => SelectedLanguage, value)) {
+				Model.AppLanguage = value;
+				LocalizationManager.Instance.SetLanguage(value);
+				DialogTitle = L.Get("Dialog_Settings");
+				RefreshLocalizedCommands();
+			}
+		}
+	}
+
 	protected override void OnInitialized() {
 		base.OnInitialized();
-
-		DialogTitle = "Settings";
-
+		DialogTitle = L.Get("Dialog_Settings");
 		Model = mapper.Map<AppSettingsModel>(appSettingsService.Model);
-
+		_originalLanguage = Enum.IsDefined(Model.AppLanguage) ? Model.AppLanguage : AppLanguage.System;
+		SetProperty(() => SelectedLanguage, _originalLanguage);
 	}
-
-	protected override bool Validate(out string message) {
-
-		//message = "!!!";
-		//return false;
-
-		return base.Validate(out message);
-	}
-
-
-	////private DelegateCommand? registerContextMenuCommand;
-	////public IDelegateCommand RegisterContextMenuCommand => registerContextMenuCommand ??= new(RegisterContextMenu);
-	////private void RegisterContextMenu() {
-	////	try {
-	////		systemService.RegisterCsvContextMenu();
-	////		MessageBoxService.ShowInformation("Context menu registered successfully.");
-	////	} catch (Exception ex) {
-	////		DebugLoggerManager.LogHandledException(ex);
-	////		MessageBoxService.ShowError("Failed to register context menu", ex);
-	////	}
-	////}
-
-
-
-	////private DelegateCommand? unregisterContextMenuCommand;
-	////public IDelegateCommand UnregisterContextMenuCommand => unregisterContextMenuCommand ??= new(UnregisterContextMenu);
-	////private void UnregisterContextMenu() {
-	////	try {
-	////		systemService.UnregisterCsvContextMenu();
-	////		MessageBoxService.ShowInformation("Context menu unregistered successfully.");
-	////	} catch (Exception ex) {
-	////		DebugLoggerManager.LogHandledException(ex);
-	////		MessageBoxService.ShowError("Failed to unregister context menu", ex);
-	////	}
-	////}
 
 	protected override bool OnConfirmed() {
 		try {
 			mapper.Map(Model, appSettingsService.Model);
 			appSettingsService.SaveSettings();
+			LocalizationManager.Instance.SetLanguage(Model.AppLanguage);
+			_saved = true;
 			return true;
 		} catch (Exception ex) {
 			DebugLog.LogHandledException(ex, nameof(AppSettingsDialogViewModel));
-			MessageBoxService.ShowError("Saving settings error", ex);
+			MessageBoxService.ShowError(L.Get("Error_SaveSettings"), ex);
 			return false;
 		}
 	}
 
-
+	public override void OnWindowClosed() {
+		base.OnWindowClosed();
+		if (!_saved && LocalizationManager.Instance.Language != _originalLanguage) {
+			LocalizationManager.Instance.SetLanguage(_originalLanguage);
+		}
+	}
 }

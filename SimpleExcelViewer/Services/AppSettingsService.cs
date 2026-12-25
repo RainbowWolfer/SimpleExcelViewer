@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using RW.Base.WPF.DependencyInjections;
 using RW.Base.WPF.Services;
 using SimpleExcelViewer.Configs;
@@ -20,11 +20,15 @@ internal class AppSettingsService(
 /// <summary> map to self </summary>
 [JsonObject]
 public class AppSettingsModel {
-	public bool AllowMultipleInstances { get; set; } = true;
+	/// <summary>
+	/// 是否允许多开。默认单实例：再次从资源管理器打开文件时通过命名管道交给已运行的窗口（毫秒级，无需冷启动进程）。
+	/// </summary>
+	public bool AllowMultipleInstances { get; set; }
 
+	public AppLanguage AppLanguage { get; set; } = AppLanguage.System;
 
-
-	public AppLanguage AppLanguage { get; set; } = AppLanguage.English;
+	/// <summary>启动时恢复上次打开的标签页（未选中的标签页在切换到它时才真正加载）。</summary>
+	public bool RestoreLastSession { get; set; } = true;
 
 	public bool ConfirmOnClosingApplication { get; set; } = true;
 
@@ -36,4 +40,13 @@ public class AppSettingsModel {
 
 	public bool ConfirmOnCancelLoading { get; set; } = true;
 
+	public WindowPlacementModel? WindowPlacement { get; set; }
+}
+
+public sealed class WindowPlacementModel {
+	public double Left { get; set; }
+	public double Top { get; set; }
+	public double Width { get; set; }
+	public double Height { get; set; }
+	public bool IsMaximized { get; set; }
 }

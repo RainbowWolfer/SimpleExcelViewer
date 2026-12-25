@@ -1,4 +1,4 @@
-﻿using RW.Base.WPF.ViewModels;
+using RW.Base.WPF.ViewModels;
 
 namespace SimpleExcelViewer.Configs;
 

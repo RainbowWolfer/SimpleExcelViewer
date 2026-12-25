@@ -1,3 +1,5 @@
+using SimpleExcelViewer.Localization;
+
 namespace SimpleExcelViewer;
 
 public static class AppConfig {
@@ -24,6 +26,8 @@ public static class AppConfig {
 		".xlsx",
 		".xls",
 		".xlsb",
+		".jsonl",
+		".ndjson",
 	};
 
 	public static readonly string[] ValidExtensionsWithoutDot = [
@@ -33,12 +37,15 @@ public static class AppConfig {
 		"xlsx",
 		"xls",
 		"xlsb",
+		"jsonl",
+		"ndjson",
 	];
 
-	public static string ValidFileFilterString { get; } = string.Join(separator: "|", value: [
-		"All Supported Tables (*.csv;*.tsv;*.xlsx;*.xls;*.xlsb;*.txt)|*.csv;*.tsv;*.xlsx;*.xls;*.xlsb;*.txt",
-		"CSV / TSV Files (*.csv;*.tsv;*.txt)|*.csv;*.tsv;*.txt",
-		"Excel Workbooks (*.xlsx;*.xls;*.xlsb)|*.xlsx;*.xls;*.xlsb",
-		"All Files (*.*)|*.*",
+	public static string GetFileFilterString() => string.Join("|", [
+		$"{L.Get("FileFilter_AllSupported")} (*.csv;*.tsv;*.xlsx;*.xls;*.xlsb;*.jsonl;*.ndjson;*.txt)|*.csv;*.tsv;*.xlsx;*.xls;*.xlsb;*.jsonl;*.ndjson;*.txt",
+		$"{L.Get("FileFilter_Csv")} (*.csv;*.tsv;*.txt)|*.csv;*.tsv;*.txt",
+		$"{L.Get("FileFilter_Excel")} (*.xlsx;*.xls;*.xlsb)|*.xlsx;*.xls;*.xlsb",
+		$"{L.Get("FileFilter_JsonLines")} (*.jsonl;*.ndjson)|*.jsonl;*.ndjson",
+		$"{L.Get("FileFilter_All")} (*.*)|*.*",
 	]);
 }

@@ -1,4 +1,4 @@
-﻿using DevExpress.Mvvm.Native;
+using DevExpress.Mvvm.Native;
 using DevExpress.Mvvm.UI;
 using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Controls;

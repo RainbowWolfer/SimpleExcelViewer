@@ -1,4 +1,4 @@
-﻿using DevExpress.Mvvm;
+using DevExpress.Mvvm;
 using System.Windows.Media;
 
 namespace SimpleExcelViewer.ViewModels;

@@ -1,4 +1,4 @@
-﻿using DevExpress.Mvvm;
+using DevExpress.Mvvm;
 using SimpleExcelViewer.Interfaces;
 using SimpleExcelViewer.Models;
 using SimpleExcelViewer.ViewModels;
@@ -25,7 +25,7 @@ internal class ManageColumnsDialogViewModel() : DialogViewModelOkCancel<ManageCo
 	protected override void OnInitialized() {
 		base.OnInitialized();
 
-		DialogTitle = "Manage Columns";
+		DialogTitle = Localization.L.Get("Dialog_ManageColumns");
 
 		Columns.CollectionChanged += Columns_CollectionChanged;
 

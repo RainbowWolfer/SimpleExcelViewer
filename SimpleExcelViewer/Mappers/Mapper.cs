@@ -1,4 +1,4 @@
-﻿using Mapster;
+using Mapster;
 using SimpleExcelViewer.Services;
 
 namespace SimpleExcelViewer.Mappers;

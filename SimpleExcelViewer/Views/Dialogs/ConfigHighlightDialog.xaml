@@ -7,13 +7,14 @@
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:dd="urn:gong-wpf-dragdrop"
 	xmlns:icons="http://schemas.rainbowwolfer.com/icons"
+	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:wpf="RW.Common.WPF"
 	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:ConfigHighlightDialogViewModel}"
-	Style="{StaticResource DialogStyle}"
 	DataContext="{base:DISource Type=local:ConfigHighlightDialogViewModel}"
+	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 
 	<UserControl.Resources>
@@ -22,16 +23,17 @@
 
 		<Style x:Key="ColorButtonStyle" TargetType="Button">
 			<Setter Property="BorderThickness" Value="1"/>
-			<Setter Property="BorderBrush" Value="Gray"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
 			<Setter Property="Cursor" Value="Hand"/>
 			<Setter Property="Template">
 				<Setter.Value>
 					<ControlTemplate TargetType="Button">
-						<Border x:Name="PART_Border"
-							BorderThickness="{TemplateBinding BorderThickness}"
-							BorderBrush="{TemplateBinding BorderBrush}"
+						<Border
+							x:Name="PART_Border"
 							Background="{TemplateBinding Background}"
-							CornerRadius="2">
+							BorderBrush="{TemplateBinding BorderBrush}"
+							BorderThickness="{TemplateBinding BorderThickness}"
+							CornerRadius="3">
 							<ContentPresenter
 								Margin="{TemplateBinding Padding}"
 								HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -56,23 +58,23 @@
 		</Style>
 	</UserControl.Resources>
 
-	<Grid Width="600" Height="400">
+	<Grid Width="620" Height="400">
 		<DockPanel>
 
 			<Border DockPanel.Dock="Top">
-				<Button Command="{Binding AddCommand}" Content="Add Rule"/>
+				<Button Command="{Binding AddCommand}" Content="{l:Loc Highlight_AddRule}"/>
 			</Border>
 
 			<Border Margin="0,6,0,0">
 				<ScrollViewer Padding="0,0,4,0" PanningMode="VerticalOnly" Stylus.IsFlicksEnabled="False">
 					<ItemsControl
+						d:ItemsSource="{d:SampleData ItemCount=15}"
 						dd:DragDrop.DropTargetScrollViewer="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
 						dd:DragDrop.IsDragSource="True"
 						dd:DragDrop.IsDropTarget="True"
 						dd:DragDrop.MinimumHorizontalDragDistance="10"
 						dd:DragDrop.MinimumVerticalDragDistance="10"
-						ItemsSource="{Binding RegexConfigItems}"
-						d:ItemsSource="{d:SampleData ItemCount=15}">
+						ItemsSource="{Binding RegexConfigItems}">
 						<ItemsControl.ItemsPanel>
 							<ItemsPanelTemplate>
 								<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="4"/>
@@ -92,10 +94,10 @@
 
 										<Border
 											Grid.Column="0"
-											Width="30"
-											Background="LightGray"
-											CornerRadius="2"
-											ToolTip="Priority">
+											Width="32"
+											Background="{DynamicResource Brush.Surface.StatusBarStrong}"
+											CornerRadius="3"
+											ToolTip="{l:Loc Highlight_Priority}">
 											<TextBlock VerticalAlignment="Center" TextAlignment="Center">
 												<TextBlock.Text>
 													<MultiBinding Converter="{StaticResource IListToIndexConverter}">
@@ -108,39 +110,50 @@
 
 										<Border Grid.Column="1" Margin="6,0,0,0">
 											<wpf:SpacingStackPanel HorizontalSpacing="4" Orientation="Horizontal">
-												<Border>
-													<CheckBox VerticalAlignment="Center" Content="Back" IsChecked="{Binding EnableBackColor}"/>
-												</Border>
-												<Button x:Name="BackColorButton"
+												<CheckBox
+													VerticalAlignment="Center"
+													Content="{l:Loc Highlight_Back}"
+													IsChecked="{Binding EnableBackColor}"/>
+												<Button
+													x:Name="BackColorButton"
+													Width="24"
+													Height="24"
 													d:Background="Red"
-													Style="{StaticResource ColorButtonStyle}"
-													Width="20"
 													Background="{Binding BackColor.Color, Converter={StaticResource ColorToBrushConverter}}"
-													IsEnabled="{Binding EnableBackColor}"/>
-												<Border>
-													<CheckBox VerticalAlignment="Center" Content="Text" IsChecked="{Binding EnableTextColor}"/>
-												</Border>
-												<Button x:Name="TextColorButton"
+													IsEnabled="{Binding EnableBackColor}"
+													Style="{StaticResource ColorButtonStyle}"/>
+												<CheckBox
+													VerticalAlignment="Center"
+													Content="{l:Loc Highlight_Text}"
+													IsChecked="{Binding EnableTextColor}"/>
+												<Button
+													x:Name="TextColorButton"
+													Width="24"
+													Height="24"
 													d:Background="Black"
-													Style="{StaticResource ColorButtonStyle}"
-													Width="20"
 													Background="{Binding TextColor.Color, Converter={StaticResource ColorToBrushConverter}}"
-													IsEnabled="{Binding EnableTextColor}"/>
+													IsEnabled="{Binding EnableTextColor}"
+													Style="{StaticResource ColorButtonStyle}"/>
 											</wpf:SpacingStackPanel>
 										</Border>
 
-										<TextBox Grid.Column="2" Margin="6,0" Text="{Binding Regex, UpdateSourceTrigger=PropertyChanged}"/>
+										<TextBox
+											Grid.Column="2"
+											Height="28"
+											Margin="6,0"
+											VerticalContentAlignment="Center"
+											Text="{Binding Regex, UpdateSourceTrigger=PropertyChanged}"/>
 
 										<Border Grid.Column="3">
 											<Button
-												Style="{StaticResource TabCloseButtonStyle}"
-												Width="22"
-												Height="22"
+												Width="28"
+												Height="28"
 												Command="{StaticResource RemoveCommand}"
 												CommandParameter="{Binding}"
-												ToolTip="Remove rule">
+												Style="{StaticResource TabCloseButtonStyle}"
+												ToolTip="{l:Loc Highlight_RemoveRule}">
 												<icons:IconView
-													FontSize="13"
+													FontSize="14"
 													Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}"
 													Icon="Dismiss_Regular"/>
 											</Button>

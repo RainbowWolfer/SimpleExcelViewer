@@ -1,4 +1,4 @@
-﻿using SimpleExcelViewer.ViewModels;
+using SimpleExcelViewer.ViewModels;
 using System.IO;
 using System.Windows.Controls;
 
@@ -23,7 +23,7 @@ internal class FileInfoDialogViewModel : DialogViewModelOk<FileInfoDialogParamet
 	protected override void OnInitialized() {
 		base.OnInitialized();
 
-		DialogTitle = "File Info";
+		DialogTitle = Localization.L.Get("Dialog_FileInfo");
 
 		FileInfo = Parameter.FileInfo;
 	}

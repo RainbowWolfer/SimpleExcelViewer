@@ -1,4 +1,4 @@
-﻿using DevExpress.Mvvm.Native;
+using DevExpress.Mvvm.Native;
 using Newtonsoft.Json;
 using RW.Base.WPF.Extensions;
 using RW.Base.WPF.Interfaces;

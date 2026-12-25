@@ -1,4 +1,4 @@
-﻿using DevExpress.Mvvm;
+using DevExpress.Mvvm;
 using RW.Common.Helpers;
 
 namespace SimpleExcelViewer.ViewModels;

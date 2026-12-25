@@ -15,6 +15,8 @@
 	</ResourceDictionary.MergedDictionaries>
 
 	<conv:FileSizeConverter x:Key="FileSizeConverter"/>
+	<conv:FileExtensionToIconConverter x:Key="FileExtensionToIconConverter"/>
+	<conv:FileExtensionToBrushConverter x:Key="FileExtensionToBrushConverter"/>
 	<conv:SelectionRectDisplayConverter x:Key="SelectionRectDisplayConverter"/>
 	<conv:SimpleCellAddressDisplayConverter x:Key="SimpleCellAddressDisplayConverter"/>
 

@@ -12,6 +12,7 @@
 	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+	xmlns:svc="clr-namespace:SimpleExcelViewer.Services"
 	xmlns:vms="clr-namespace:SimpleExcelViewer.ViewModelServices"
 	xmlns:wpf="RW.Common.WPF"
 	d:DataContext="{d:DesignInstance Type=local:MainViewModel}"
@@ -377,10 +378,18 @@
 											Visibility="{Binding IsBackgroundIndexing, Converter={StaticResource Boolean2VisibilityConverter}}"
 											wpf:ProgressBarExtension.Progress="{Binding BackgroundProgress}"/>
 										<StackPanel Orientation="Horizontal">
-											<c:AppLogoControl
+											<icons:IconView
 												Margin="0,0,6,0"
 												VerticalAlignment="Center"
-												Size="16"/>
+												FontSize="16"
+												Icon="{Binding FilePath, Converter={StaticResource FileExtensionToIconConverter}}">
+												<icons:IconView.Foreground>
+													<MultiBinding Converter="{StaticResource FileExtensionToBrushConverter}">
+														<Binding Path="FilePath"/>
+														<Binding Path="IsDark" Source="{x:Static svc:ThemeManager.Instance}"/>
+													</MultiBinding>
+												</icons:IconView.Foreground>
+											</icons:IconView>
 											<TextBlock
 												d:Text="data.csv"
 												VerticalAlignment="Center"
@@ -634,11 +643,19 @@
 													FontSize="12"
 													Foreground="{DynamicResource Brush.Text.Muted}"
 													Text="{Binding DateTime, StringFormat='yyyy-MM-dd HH:mm'}"/>
-												<c:AppLogoControl
+												<icons:IconView
 													Margin="0,0,12,0"
 													VerticalAlignment="Center"
 													DockPanel.Dock="Left"
-													Size="24"/>
+													FontSize="20"
+													Icon="{Binding FilePath, Converter={StaticResource FileExtensionToIconConverter}}">
+													<icons:IconView.Foreground>
+														<MultiBinding Converter="{StaticResource FileExtensionToBrushConverter}">
+															<Binding Path="FilePath"/>
+															<Binding Path="IsDark" Source="{x:Static svc:ThemeManager.Instance}"/>
+														</MultiBinding>
+													</icons:IconView.Foreground>
+												</icons:IconView>
 												<StackPanel>
 													<TextBlock
 														FontWeight="SemiBold"

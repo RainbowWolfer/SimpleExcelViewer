@@ -40,13 +40,15 @@
 				VerticalAlignment="Top"
 				FocusVisualStyle="{x:Null}"
 				Focusable="True"
+				IsManipulationEnabled="True"
 				KeyDown="ImageKeyDown"
 				Mouse.MouseLeave="ImageMouseLeave"
 				MouseDown="ImageMouseDown"
 				MouseWheel="ImageMouseWheel"
 				RenderOptions.BitmapScalingMode="NearestNeighbor"
 				SnapsToDevicePixels="True"
-				Stretch="None"/>
+				Stretch="None"
+				Stylus.IsFlicksEnabled="False"/>
 		</Grid>
 
 		<ScrollBar x:Name="Hscroll"

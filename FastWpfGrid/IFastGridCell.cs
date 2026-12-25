@@ -2,11 +2,6 @@ using System.Windows.Media;
 
 namespace FastWpfGrid;
 
-public enum CellDecoration {
-	None,
-	StrikeOutHorizontal,
-}
-
 public enum TooltipVisibilityMode {
 	Always,
 	OnlyWhenTrimmed,
@@ -31,8 +26,6 @@ public readonly struct FastGridCell {
 	public RenderTextAlignment Alignment { get; init; }
 	public bool IsBold { get; init; }
 	public bool IsItalic { get; init; }
-	public CellDecoration Decoration { get; init; }
-	public Color? DecorationColor { get; init; }
 	public string? ToolTipText { get; init; }
 	public TooltipVisibilityMode ToolTipVisibility { get; init; }
 

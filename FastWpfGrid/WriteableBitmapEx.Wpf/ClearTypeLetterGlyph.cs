@@ -35,14 +35,16 @@ internal class ClearTypeLetterGlyph {
 		int width;
 		int height;
 		string text = ch.ToString();
+		// GDI+ MeasureString 对极扁符号（如 '_'）可能返回偏小的高度，与 GlyphTypeface 行高取较大值避免底部像素被裁掉
+		int minHeight = Math.Max(4, (int)Math.Ceiling(glyphTypeface.Height * size * DpiDetector.DpiYKoef) + 2);
 
 		using (Bitmap bmp1 = new(1, 1, System.Drawing.Imaging.PixelFormat.Format32bppPArgb)) {
 			UseScreenDpi(bmp1);
 			using Graphics g = Graphics.FromImage(bmp1);
 			g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 			SizeF sizef = g.MeasureString(text, font, new PointF(0, 0), StringFormat.GenericTypographic);
-			width = (int)Math.Ceiling(sizef.Width);
-			height = (int)Math.Ceiling(sizef.Height);
+			width = Math.Max(1, (int)Math.Ceiling(sizef.Width));
+			height = Math.Max(minHeight, (int)Math.Ceiling(sizef.Height));
 		}
 
 		if (width <= 0 || height <= 0) {

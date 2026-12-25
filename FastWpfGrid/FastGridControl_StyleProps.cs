@@ -6,28 +6,24 @@ namespace FastWpfGrid;
 
 public partial class FastGridControl
 {
-	private Color _cellFontColor = Colors.Black;
-	private Color _headerBackground = Color.FromRgb(230, 230, 230);
-	private Color _headerCurrentBackground = Color.FromRgb(190, 207, 220);
-	private Color _selectedColor = Color.FromRgb(51, 153, 255);
+	private Color _cellFontColor = Color.FromRgb(17, 24, 39);
+	private Color _headerBackground = Color.FromRgb(243, 244, 246);
+	private Color _headerCurrentBackground = Color.FromRgb(219, 234, 254);
+	private Color _selectedColor = Color.FromRgb(37, 99, 235);
 	private Color _selectedTextColor = Colors.White;
-	private Color _mouseOverRowColor = Color.FromRgb(240, 240, 240);
-	private string _cellFontName = "Arial";
-	private Color _gridLineColor = Colors.LightGray;
-	private int _cellPaddingHorizontal = 2;
-	private int _cellPaddingVertical = 1;
+	private Color _mouseOverRowColor = Color.FromRgb(241, 245, 249);
+	private string _cellFontName = "Segoe UI";
+	private Color _gridLineColor = Color.FromRgb(229, 231, 235);
+	private int _cellPaddingHorizontal = 4;
+	private int _cellPaddingVertical = 3;
 	private int _blockPadding = 2;
-	private int _columnResizeThreshold = 2;
-	private int? _minColumnWidthOverride = 40;
+	private int _columnResizeThreshold = 6;
+	private int? _minColumnWidthOverride = 48;
 
 	private Color[] _alternatingColors =
 	[
 		Colors.White,
-		Colors.White,
-		Color.FromRgb(235, 235, 235),
-		Colors.White,
-		Colors.White,
-		Color.FromRgb(235, 245, 255)
+		Color.FromRgb(249, 250, 251),
 	];
 
 	private Color _activeRegionFrameColor = Color.FromRgb(0xAA, 0xAA, 0xFF);
@@ -86,7 +82,7 @@ public partial class FastGridControl
 		nameof(CellFontSize),
 		typeof(int),
 		typeof(FastGridControl),
-		new PropertyMetadata(11, OnCellFontSizeChanged)
+		new PropertyMetadata(12, OnCellFontSizeChanged)
 	);
 
 	private static void OnCellFontSizeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

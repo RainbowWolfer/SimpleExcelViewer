@@ -53,6 +53,9 @@ public partial class FastGridControl {
 	private DateTime _lastResizingColumnSet;
 	private DateTime? _lastDblClickResize;
 	private ColumnReorderAdorner? columnReorderAdorner;
+	private double _touchRemainderX;
+	private double _touchRemainderY;
+	private double _touchScaleAccumulator = 1.0;
 
 	internal ColumnReorderAdorner? ColumnReorderAdorner {
 		get => columnReorderAdorner;
@@ -446,25 +449,82 @@ public partial class FastGridControl {
 	}
 
 	private void ImageMouseWheel(object sender, MouseWheelEventArgs e) {
-		if (ControlPressed || ShiftPressed) {
+		if (ControlPressed && !ShiftPressed) {
+			// Ctrl + 滚轮：按正偶整数阶梯缩放字号（10 ~ 28），命中多 DPI 物理像素网格
+			int next = Math.Clamp(CellFontSize + (e.Delta > 0 ? 2 : -2), 10, 28);
+			if ((next & 1) != 0) {
+				next++;
+			}
+			if (next != CellFontSize) {
+				CellFontSize = next;
+			}
+			e.Handled = true;
+			return;
+		}
+		if (ShiftPressed) {
 			if (EnableHorizontalScroll) {
 				double step = Math.Max(1, Hscroll.LargeChange / 2);
-				if (e.Delta < 0) {
-					Hscroll.Value += step;
-				} else if (e.Delta > 0) {
-					Hscroll.Value -= step;
-				}
+				Hscroll.Value = Math.Clamp(Hscroll.Value + (e.Delta < 0 ? step : -step), 0, Hscroll.Maximum);
 				ScrollChanged();
 			}
 		} else if (EnableVerticalScroll) {
 			double step = Math.Max(1, Vscroll.LargeChange / 2);
-			if (e.Delta < 0) {
-				Vscroll.Value += step;
-			} else if (e.Delta > 0) {
-				Vscroll.Value -= step;
+			Vscroll.Value = Math.Clamp(Vscroll.Value + (e.Delta < 0 ? step : -step), 0, Vscroll.Maximum);
+			ScrollChanged();
+		}
+	}
+
+	// 触屏平移 + 惯性滚动 + 双指捏合缩放字号（Surface Pro 等触屏设备原生支持）
+	protected override void OnManipulationStarting(ManipulationStartingEventArgs e) {
+		e.ManipulationContainer = this;
+		e.Mode = ManipulationModes.Translate | ManipulationModes.Scale;
+		_touchRemainderX = 0;
+		_touchRemainderY = 0;
+		_touchScaleAccumulator = 1.0;
+		e.Handled = true;
+	}
+
+	protected override void OnManipulationDelta(ManipulationDeltaEventArgs e) {
+		double scaleFactor = (e.DeltaManipulation.Scale.X + e.DeltaManipulation.Scale.Y) * 0.5;
+		if (Math.Abs(scaleFactor - 1.0) > 0.005) {
+			_touchScaleAccumulator *= scaleFactor;
+			if (_touchScaleAccumulator >= 1.16 || _touchScaleAccumulator <= 0.86) {
+				int next = Math.Clamp(CellFontSize + (_touchScaleAccumulator > 1 ? 2 : -2), 10, 28);
+				if ((next & 1) != 0) {
+					next++;
+				}
+				_touchScaleAccumulator = 1.0;
+				if (next != CellFontSize) {
+					CellFontSize = next;
+				}
+			}
+		}
+
+		Vector t = e.DeltaManipulation.Translation;
+		_touchRemainderY -= t.Y * DpiDetector.DpiYKoef;
+		_touchRemainderX -= t.X * DpiDetector.DpiXKoef;
+
+		int rowHeight = Math.Max(12, _rowSizes.DefaultSize);
+		int colWidth = Math.Max(24, _columnSizes.DefaultSize);
+		int dRows = (int)(_touchRemainderY / rowHeight);
+		int dCols = (int)(_touchRemainderX / colWidth);
+		if (dRows != 0 || dCols != 0) {
+			_touchRemainderY -= dRows * rowHeight;
+			_touchRemainderX -= dCols * colWidth;
+			if (dRows != 0 && EnableVerticalScroll) {
+				Vscroll.Value = Math.Clamp(Vscroll.Value + dRows, 0, Vscroll.Maximum);
+			}
+			if (dCols != 0 && EnableHorizontalScroll) {
+				Hscroll.Value = Math.Clamp(Hscroll.Value + dCols, 0, Hscroll.Maximum);
 			}
 			ScrollChanged();
 		}
+		e.Handled = true;
+	}
+
+	protected override void OnManipulationInertiaStarting(ManipulationInertiaStartingEventArgs e) {
+		e.TranslationBehavior.DesiredDeceleration = 10.0 * 96.0 / (1000.0 * 1000.0);
+		e.Handled = true;
 	}
 
 	public double GetVerticalScrollValue() => Vscroll.Value;

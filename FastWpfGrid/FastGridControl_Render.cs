@@ -16,9 +16,7 @@ public partial class FastGridControl {
 			int colsToRender = VisibleColumnCount;
 			int rowsToRender = VisibleRowCount;
 
-			if (_invalidatedCells.Count > 250 ||
-				Math.Abs(Hscroll.Value - Hscroll.Maximum) < 0.01 ||
-				Math.Abs(Vscroll.Value - Vscroll.Maximum) < 0.01) {
+			if (_invalidatedCells.Count > 250) {
 				_isInvalidatedAll = true;
 			}
 
@@ -296,10 +294,6 @@ public partial class FastGridControl {
 					_mouseOverCellIsTrimmed = maxRenderedWidth > rectContent.Width;
 				}
 			}
-		}
-
-		if (cell.Decoration == CellDecoration.StrikeOutHorizontal && _drawBuffer != null) {
-			_drawBuffer.DrawLine(rect.Left, rect.Top + (rect.Height / 2), rect.Right, rect.Top + (rect.Height / 2), cell.DecorationColor ?? Colors.Black);
 		}
 	}
 

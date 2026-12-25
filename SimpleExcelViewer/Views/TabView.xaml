@@ -113,11 +113,8 @@
 											ItemsSource="{Binding EncodingOptions}"
 											VerticalContentAlignment="Center">
 											<MenuItem.ItemContainerStyle>
-												<Style TargetType="MenuItem">
+												<Style TargetType="MenuItem" BasedOn="{StaticResource DefaultMenuItemStyle}">
 													<Setter Property="Header" Value="{Binding Name}"/>
-													<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
-													<Setter Property="HorizontalContentAlignment" Value="Left"/>
-													<Setter Property="VerticalContentAlignment" Value="Center"/>
 													<Setter Property="IsChecked" Value="{Binding IsCurrent, Mode=OneWay}"/>
 													<Setter Property="Command" Value="{Binding DataContext.ReopenWithOptionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
 													<Setter Property="CommandParameter" Value="{Binding}"/>
@@ -130,11 +127,8 @@
 											ItemsSource="{Binding DelimiterOptions}"
 											VerticalContentAlignment="Center">
 											<MenuItem.ItemContainerStyle>
-												<Style TargetType="MenuItem">
+												<Style TargetType="MenuItem" BasedOn="{StaticResource DefaultMenuItemStyle}">
 													<Setter Property="Header" Value="{Binding Name}"/>
-													<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
-													<Setter Property="HorizontalContentAlignment" Value="Left"/>
-													<Setter Property="VerticalContentAlignment" Value="Center"/>
 													<Setter Property="IsChecked" Value="{Binding IsCurrent, Mode=OneWay}"/>
 													<Setter Property="Command" Value="{Binding DataContext.ReopenWithOptionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
 													<Setter Property="CommandParameter" Value="{Binding}"/>

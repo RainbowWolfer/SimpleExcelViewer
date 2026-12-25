@@ -49,7 +49,9 @@
 						</wpf:TitleContent>
 					</Grid>
 					<CheckBox Content="{l:Loc Settings_RestoreSession}" IsChecked="{Binding Model.RestoreLastSession}"/>
-					<CheckBox Content="{l:Loc Settings_AllowMultiInstance}" IsChecked="{Binding Model.AllowMultipleInstances}"/>
+					<CheckBox IsChecked="{Binding Model.AllowMultipleInstances}">
+						<TextBlock Text="{l:Loc Settings_AllowMultiInstance}" TextWrapping="Wrap"/>
+					</CheckBox>
 				</wpf:SpacingStackPanel>
 			</GroupBox>
 

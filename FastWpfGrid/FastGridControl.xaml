@@ -68,11 +68,11 @@
 		<Grid
 			Grid.Row="1"
 			Grid.Column="1"
-			Width="17"
-			Height="17"
+			Width="{Binding ElementName=Vscroll, Path=ActualWidth}"
+			Height="{Binding ElementName=Hscroll, Path=ActualHeight}"
 			HorizontalAlignment="Right"
 			VerticalAlignment="Bottom"
-			Background="Transparent">
+			Background="{Binding ElementName=Hscroll, Path=Background}">
 			<ContentControl Content="{Binding ElementName=Root, Path=CornerContent}"/>
 		</Grid>
 	</Grid>

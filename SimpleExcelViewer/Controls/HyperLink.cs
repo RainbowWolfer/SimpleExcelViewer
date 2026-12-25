@@ -63,6 +63,7 @@ internal class HyperLink : Control {
 
 	public HyperLink() {
 		link.RequestNavigate += Link_RequestNavigate;
+		link.SetResourceReference(Hyperlink.ForegroundProperty, "Brush.Accent.Text");
 		textBlock.Inlines.Add(link);
 	}
 

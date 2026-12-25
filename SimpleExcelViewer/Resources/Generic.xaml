@@ -30,34 +30,82 @@
 		</TextBlock>
 	</DataTemplate>
 
-	<!--  ===== 基础原生控件主题适配（保持桌面克制质感，浅深色零违和） =====  -->
-	<Style TargetType="Menu">
+	<!--  ======================================================================  -->
+	<!--  1. Menu / ContextMenu / MenuItem（完整覆盖全部 4 种 Role，彻底淘汰 Aero2 浅灰白底）  -->
+	<!--  ======================================================================  -->
+	<Style TargetType="{x:Type Menu}">
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface.TabStrip}"/>
 		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
 		<Setter Property="BorderThickness" Value="0"/>
+		<Setter Property="SnapsToDevicePixels" Value="True"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type Menu}">
+					<Border
+						Padding="{TemplateBinding Padding}"
+						Background="{TemplateBinding Background}"
+						BorderBrush="{TemplateBinding BorderBrush}"
+						BorderThickness="{TemplateBinding BorderThickness}"
+						SnapsToDevicePixels="True">
+						<ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+					</Border>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
 	</Style>
 
-	<Style TargetType="ContextMenu">
+	<Style TargetType="{x:Type ContextMenu}">
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface.Popup}"/>
 		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
 		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
 		<Setter Property="BorderThickness" Value="1"/>
-		<Setter Property="Padding" Value="2"/>
-	</Style>
-
-	<Style TargetType="MenuItem">
-		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
-		<Setter Property="HorizontalContentAlignment" Value="Left"/>
-		<Setter Property="VerticalContentAlignment" Value="Center"/>
-	</Style>
-
-	<Style TargetType="Separator">
-		<Setter Property="Background" Value="{DynamicResource Brush.Border.Subtle}"/>
-		<Setter Property="Height" Value="1"/>
-		<Setter Property="Margin" Value="0,4"/>
+		<Setter Property="Padding" Value="4"/>
+		<Setter Property="HasDropShadow" Value="True"/>
+		<Setter Property="SnapsToDevicePixels" Value="True"/>
+		<Setter Property="Grid.IsSharedSizeScope" Value="True"/>
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="Separator">
+				<ControlTemplate TargetType="{x:Type ContextMenu}">
+					<Border
+						Margin="0,0,6,6"
+						Padding="{TemplateBinding Padding}"
+						Background="{TemplateBinding Background}"
+						BorderBrush="{TemplateBinding BorderBrush}"
+						BorderThickness="{TemplateBinding BorderThickness}"
+						CornerRadius="6"
+						SnapsToDevicePixels="True">
+						<Border.Effect>
+							<DropShadowEffect
+								BlurRadius="10"
+								Direction="270"
+								Opacity="0.24"
+								ShadowDepth="3"
+								Color="#000000"/>
+						</Border.Effect>
+						<ScrollViewer
+							CanContentScroll="True"
+							HorizontalScrollBarVisibility="Disabled"
+							PanningMode="VerticalOnly"
+							Stylus.IsFlicksEnabled="False"
+							VerticalScrollBarVisibility="Auto">
+							<StackPanel
+								ClipToBounds="True"
+								IsItemsHost="True"
+								KeyboardNavigation.DirectionalNavigation="Cycle"/>
+						</ScrollViewer>
+					</Border>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="{x:Type Separator}">
+		<Setter Property="Height" Value="1"/>
+		<Setter Property="Margin" Value="6,4"/>
+		<Setter Property="Background" Value="{DynamicResource Brush.Border.Subtle}"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type Separator}">
 					<Border
 						Height="{TemplateBinding Height}"
 						Margin="{TemplateBinding Margin}"
@@ -68,25 +116,680 @@
 		</Setter>
 	</Style>
 
-	<Style TargetType="ToolTip">
+	<Style TargetType="{x:Type Separator}" BasedOn="{StaticResource {x:Static MenuItem.SeparatorStyleKey}}">
+		<Setter Property="Margin" Value="0,4"/>
+	</Style>
+
+	<!--  顶层菜单项（如“文件 / 视图 / 工具 / 帮助”含下拉子菜单）  -->
+	<ControlTemplate x:Key="MenuItemTopLevelHeaderTemplate" TargetType="{x:Type MenuItem}">
+		<Grid SnapsToDevicePixels="True">
+			<Border
+				x:Name="RootBorder"
+				Margin="1,1"
+				Padding="10,4"
+				Background="Transparent"
+				CornerRadius="4">
+				<ContentPresenter
+					ContentSource="Header"
+					RecognizesAccessKey="True"
+					SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"
+					VerticalAlignment="Center"/>
+			</Border>
+
+			<Popup
+				x:Name="PART_Popup"
+				AllowsTransparency="True"
+				Focusable="False"
+				HorizontalOffset="1"
+				IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
+				Placement="Bottom"
+				PopupAnimation="Fade"
+				VerticalOffset="2">
+				<Border
+					Margin="0,0,8,8"
+					Padding="4"
+					MinWidth="210"
+					Background="{DynamicResource Brush.Surface.Popup}"
+					BorderBrush="{DynamicResource Brush.Border.Default}"
+					BorderThickness="1"
+					CornerRadius="6"
+					Grid.IsSharedSizeScope="True"
+					SnapsToDevicePixels="True">
+					<Border.Effect>
+						<DropShadowEffect
+							BlurRadius="10"
+							Direction="270"
+							Opacity="0.24"
+							ShadowDepth="3"
+							Color="#000000"/>
+					</Border.Effect>
+					<ScrollViewer
+						CanContentScroll="True"
+						MaxHeight="520"
+						HorizontalScrollBarVisibility="Disabled"
+						PanningMode="VerticalOnly"
+						Stylus.IsFlicksEnabled="False"
+						VerticalScrollBarVisibility="Auto">
+						<StackPanel
+							IsItemsHost="True"
+							KeyboardNavigation.DirectionalNavigation="Cycle"/>
+					</ScrollViewer>
+				</Border>
+			</Popup>
+		</Grid>
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsHighlighted" Value="True">
+				<Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+			</Trigger>
+			<Trigger Property="IsSubmenuOpen" Value="True">
+				<Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource Brush.Surface.Pressed}"/>
+			</Trigger>
+			<Trigger Property="IsEnabled" Value="False">
+				<Setter Property="Opacity" Value="0.42"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+	<!--  顶层无子项菜单按钮  -->
+	<ControlTemplate x:Key="MenuItemTopLevelItemTemplate" TargetType="{x:Type MenuItem}">
+		<Border
+			x:Name="RootBorder"
+			Margin="1,1"
+			Padding="10,4"
+			Background="Transparent"
+			CornerRadius="4"
+			SnapsToDevicePixels="True">
+			<ContentPresenter
+				ContentSource="Header"
+				RecognizesAccessKey="True"
+				SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"
+				VerticalAlignment="Center"/>
+		</Border>
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsHighlighted" Value="True">
+				<Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+			</Trigger>
+			<Trigger Property="IsPressed" Value="True">
+				<Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource Brush.Surface.Pressed}"/>
+			</Trigger>
+			<Trigger Property="IsEnabled" Value="False">
+				<Setter Property="Opacity" Value="0.42"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+	<!--  下拉子菜单普通叶子项（图标/勾选列 + 标题 + 快捷键右对齐列）  -->
+	<ControlTemplate x:Key="MenuItemSubmenuItemTemplate" TargetType="{x:Type MenuItem}">
+		<Border
+			x:Name="RootBorder"
+			MinHeight="28"
+			Padding="8,4"
+			Background="Transparent"
+			CornerRadius="4"
+			SnapsToDevicePixels="True">
+			<Grid>
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="24" SharedSizeGroup="MenuItemIconColumnGroup"/>
+					<ColumnDefinition Width="*"/>
+					<ColumnDefinition Width="Auto" SharedSizeGroup="MenuItemIGTColumnGroup"/>
+				</Grid.ColumnDefinitions>
+
+				<ContentPresenter
+					x:Name="IconHost"
+					Grid.Column="0"
+					Width="16"
+					Height="16"
+					Margin="0,0,6,0"
+					HorizontalAlignment="Center"
+					VerticalAlignment="Center"
+					ContentSource="Icon"
+					SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+
+				<Border
+					x:Name="CheckGlyph"
+					Grid.Column="0"
+					Width="16"
+					Height="16"
+					Margin="0,0,6,0"
+					HorizontalAlignment="Center"
+					VerticalAlignment="Center"
+					Visibility="Collapsed">
+					<Path
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						Data="M 1.5 5.5 L 4.5 8.5 L 10.5 2.0"
+						Stroke="{DynamicResource Brush.Accent.Text}"
+						StrokeEndLineCap="Round"
+						StrokeLineJoin="Round"
+						StrokeStartLineCap="Round"
+						StrokeThickness="1.8"/>
+				</Border>
+
+				<ContentPresenter
+					Grid.Column="1"
+					Margin="0,0,16,0"
+					VerticalAlignment="Center"
+					ContentSource="Header"
+					RecognizesAccessKey="True"
+					SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+
+				<TextBlock
+					x:Name="GestureText"
+					Grid.Column="2"
+					Margin="8,0,2,0"
+					MaxWidth="240"
+					VerticalAlignment="Center"
+					FontSize="12"
+					Foreground="{DynamicResource Brush.Text.Muted}"
+					Text="{TemplateBinding InputGestureText}"
+					TextTrimming="CharacterEllipsis"/>
+			</Grid>
+		</Border>
+		<ControlTemplate.Triggers>
+			<Trigger Property="Icon" Value="{x:Null}">
+				<Setter TargetName="IconHost" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+			<Trigger Property="IsChecked" Value="True">
+				<Setter TargetName="CheckGlyph" Property="Visibility" Value="Visible"/>
+				<Setter TargetName="IconHost" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+			<Trigger Property="InputGestureText" Value="">
+				<Setter TargetName="GestureText" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+			<Trigger Property="IsHighlighted" Value="True">
+				<Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+			</Trigger>
+			<Trigger Property="IsEnabled" Value="False">
+				<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}"/>
+				<Setter TargetName="IconHost" Property="Opacity" Value="0.4"/>
+				<Setter TargetName="GestureText" Property="Opacity" Value="0.5"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+	<!--  下拉子菜单带二级展开项（如“最近打开的文件 ▸”、“外观主题 ▸”、“语言 ▸”）  -->
+	<ControlTemplate x:Key="MenuItemSubmenuHeaderTemplate" TargetType="{x:Type MenuItem}">
+		<Grid SnapsToDevicePixels="True">
+			<Border
+				x:Name="RootBorder"
+				MinHeight="28"
+				Padding="8,4"
+				Background="Transparent"
+				CornerRadius="4">
+				<Grid>
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="24" SharedSizeGroup="MenuItemIconColumnGroup"/>
+						<ColumnDefinition Width="*"/>
+						<ColumnDefinition Width="16"/>
+					</Grid.ColumnDefinitions>
+
+					<ContentPresenter
+						x:Name="IconHost"
+						Grid.Column="0"
+						Width="16"
+						Height="16"
+						Margin="0,0,6,0"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						ContentSource="Icon"
+						SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+
+					<ContentPresenter
+						Grid.Column="1"
+						Margin="0,0,16,0"
+						VerticalAlignment="Center"
+						ContentSource="Header"
+						RecognizesAccessKey="True"
+						SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+
+					<Path
+						x:Name="ArrowPath"
+						Grid.Column="2"
+						HorizontalAlignment="Right"
+						VerticalAlignment="Center"
+						Data="M 0 0 L 4.5 4 L 0 8"
+						Stroke="{DynamicResource Brush.Text.Muted}"
+						StrokeEndLineCap="Round"
+						StrokeLineJoin="Round"
+						StrokeStartLineCap="Round"
+						StrokeThickness="1.5"/>
+				</Grid>
+			</Border>
+
+			<Popup
+				x:Name="PART_Popup"
+				AllowsTransparency="True"
+				Focusable="False"
+				HorizontalOffset="-2"
+				IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
+				Placement="Right"
+				PopupAnimation="Fade"
+				VerticalOffset="-4">
+				<Border
+					Margin="0,0,8,8"
+					Padding="4"
+					MinWidth="190"
+					Background="{DynamicResource Brush.Surface.Popup}"
+					BorderBrush="{DynamicResource Brush.Border.Default}"
+					BorderThickness="1"
+					CornerRadius="6"
+					Grid.IsSharedSizeScope="True"
+					SnapsToDevicePixels="True">
+					<Border.Effect>
+						<DropShadowEffect
+							BlurRadius="10"
+							Direction="270"
+							Opacity="0.24"
+							ShadowDepth="3"
+							Color="#000000"/>
+					</Border.Effect>
+					<ScrollViewer
+						CanContentScroll="True"
+						MaxHeight="480"
+						HorizontalScrollBarVisibility="Disabled"
+						PanningMode="VerticalOnly"
+						Stylus.IsFlicksEnabled="False"
+						VerticalScrollBarVisibility="Auto">
+						<StackPanel
+							IsItemsHost="True"
+							KeyboardNavigation.DirectionalNavigation="Cycle"/>
+					</ScrollViewer>
+				</Border>
+			</Popup>
+		</Grid>
+		<ControlTemplate.Triggers>
+			<Trigger Property="Icon" Value="{x:Null}">
+				<Setter TargetName="IconHost" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+			<Trigger Property="IsHighlighted" Value="True">
+				<Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+				<Setter TargetName="ArrowPath" Property="Stroke" Value="{DynamicResource Brush.Text.Primary}"/>
+			</Trigger>
+			<Trigger Property="IsSubmenuOpen" Value="True">
+				<Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+			</Trigger>
+			<Trigger Property="IsEnabled" Value="False">
+				<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}"/>
+				<Setter TargetName="IconHost" Property="Opacity" Value="0.4"/>
+				<Setter TargetName="ArrowPath" Property="Opacity" Value="0.4"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+	<Style x:Key="DefaultMenuItemStyle" TargetType="{x:Type MenuItem}">
+		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+		<Setter Property="HorizontalContentAlignment" Value="Left"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+		<Setter Property="OverridesDefaultStyle" Value="True"/>
+		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+		<Setter Property="Template" Value="{StaticResource MenuItemSubmenuItemTemplate}"/>
+		<Style.Triggers>
+			<Trigger Property="Role" Value="TopLevelHeader">
+				<Setter Property="Template" Value="{StaticResource MenuItemTopLevelHeaderTemplate}"/>
+			</Trigger>
+			<Trigger Property="Role" Value="TopLevelItem">
+				<Setter Property="Template" Value="{StaticResource MenuItemTopLevelItemTemplate}"/>
+			</Trigger>
+			<Trigger Property="Role" Value="SubmenuHeader">
+				<Setter Property="Template" Value="{StaticResource MenuItemSubmenuHeaderTemplate}"/>
+			</Trigger>
+			<Trigger Property="Role" Value="SubmenuItem">
+				<Setter Property="Template" Value="{StaticResource MenuItemSubmenuItemTemplate}"/>
+			</Trigger>
+		</Style.Triggers>
+	</Style>
+
+	<Style TargetType="{x:Type MenuItem}" BasedOn="{StaticResource DefaultMenuItemStyle}"/>
+
+	<!--  ======================================================================  -->
+	<!--  2. 现代细胶囊 ScrollBar（彻底取代 Aero2 17px 粗白条，兼顾鼠标拖拽与窄视觉干扰）  -->
+	<!--  ======================================================================  -->
+	<Style x:Key="ScrollBarPageButtonStyle" TargetType="{x:Type RepeatButton}">
+		<Setter Property="OverridesDefaultStyle" Value="True"/>
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="Focusable" Value="False"/>
+		<Setter Property="IsTabStop" Value="False"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type RepeatButton}">
+					<Border Background="Transparent"/>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style x:Key="ScrollBarThumbVerticalStyle" TargetType="{x:Type Thumb}">
+		<Setter Property="OverridesDefaultStyle" Value="True"/>
+		<Setter Property="IsTabStop" Value="False"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type Thumb}">
+					<Border Padding="3,2" Background="Transparent">
+						<Border
+							x:Name="ThumbBar"
+							Background="{DynamicResource Brush.ScrollThumb}"
+							CornerRadius="3"/>
+					</Border>
+					<ControlTemplate.Triggers>
+						<Trigger Property="IsMouseOver" Value="True">
+							<Setter TargetName="ThumbBar" Property="Background" Value="{DynamicResource Brush.ScrollThumb.Hover}"/>
+						</Trigger>
+						<Trigger Property="IsDragging" Value="True">
+							<Setter TargetName="ThumbBar" Property="Background" Value="{DynamicResource Brush.ScrollThumb.Dragging}"/>
+						</Trigger>
+					</ControlTemplate.Triggers>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style x:Key="ScrollBarThumbHorizontalStyle" TargetType="{x:Type Thumb}">
+		<Setter Property="OverridesDefaultStyle" Value="True"/>
+		<Setter Property="IsTabStop" Value="False"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type Thumb}">
+					<Border Padding="2,3" Background="Transparent">
+						<Border
+							x:Name="ThumbBar"
+							Background="{DynamicResource Brush.ScrollThumb}"
+							CornerRadius="3"/>
+					</Border>
+					<ControlTemplate.Triggers>
+						<Trigger Property="IsMouseOver" Value="True">
+							<Setter TargetName="ThumbBar" Property="Background" Value="{DynamicResource Brush.ScrollThumb.Hover}"/>
+						</Trigger>
+						<Trigger Property="IsDragging" Value="True">
+							<Setter TargetName="ThumbBar" Property="Background" Value="{DynamicResource Brush.ScrollThumb.Dragging}"/>
+						</Trigger>
+					</ControlTemplate.Triggers>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style TargetType="{x:Type ScrollBar}">
+		<Setter Property="OverridesDefaultStyle" Value="True"/>
+		<Setter Property="SnapsToDevicePixels" Value="True"/>
+		<Setter Property="Background" Value="Transparent"/>
+		<Style.Triggers>
+			<Trigger Property="Orientation" Value="Vertical">
+				<Setter Property="Width" Value="12"/>
+				<Setter Property="Height" Value="Auto"/>
+				<Setter Property="Template">
+					<Setter.Value>
+						<ControlTemplate TargetType="{x:Type ScrollBar}">
+							<Grid Width="{TemplateBinding Width}" Background="{TemplateBinding Background}">
+								<Track
+									x:Name="PART_Track"
+									IsDirectionReversed="True">
+									<Track.DecreaseRepeatButton>
+										<RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource ScrollBarPageButtonStyle}"/>
+									</Track.DecreaseRepeatButton>
+									<Track.Thumb>
+										<Thumb MinHeight="24" Style="{StaticResource ScrollBarThumbVerticalStyle}"/>
+									</Track.Thumb>
+									<Track.IncreaseRepeatButton>
+										<RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource ScrollBarPageButtonStyle}"/>
+									</Track.IncreaseRepeatButton>
+								</Track>
+							</Grid>
+						</ControlTemplate>
+					</Setter.Value>
+				</Setter>
+			</Trigger>
+			<Trigger Property="Orientation" Value="Horizontal">
+				<Setter Property="Width" Value="Auto"/>
+				<Setter Property="Height" Value="12"/>
+				<Setter Property="Template">
+					<Setter.Value>
+						<ControlTemplate TargetType="{x:Type ScrollBar}">
+							<Grid Height="{TemplateBinding Height}" Background="{TemplateBinding Background}">
+								<Track
+									x:Name="PART_Track"
+									IsDirectionReversed="False">
+									<Track.DecreaseRepeatButton>
+										<RepeatButton Command="ScrollBar.PageLeftCommand" Style="{StaticResource ScrollBarPageButtonStyle}"/>
+									</Track.DecreaseRepeatButton>
+									<Track.Thumb>
+										<Thumb MinWidth="24" Style="{StaticResource ScrollBarThumbHorizontalStyle}"/>
+									</Track.Thumb>
+									<Track.IncreaseRepeatButton>
+										<RepeatButton Command="ScrollBar.PageRightCommand" Style="{StaticResource ScrollBarPageButtonStyle}"/>
+									</Track.IncreaseRepeatButton>
+								</Track>
+							</Grid>
+						</ControlTemplate>
+					</Setter.Value>
+				</Setter>
+			</Trigger>
+		</Style.Triggers>
+	</Style>
+
+	<!--  ======================================================================  -->
+	<!--  3. CheckBox / CustomCheckBox / GroupBox / ProgressBar / ToolTip / Slider  -->
+	<!--  ======================================================================  -->
+	<Style x:Key="ThemedCheckBoxStyle" TargetType="{x:Type CheckBox}">
+		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+		<Setter Property="Background" Value="{DynamicResource Brush.Surface.Input}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+		<Setter Property="Cursor" Value="Hand"/>
+		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type CheckBox}">
+					<Grid Background="Transparent">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="*"/>
+						</Grid.ColumnDefinitions>
+						<Border
+							x:Name="BoxBorder"
+							Grid.Column="0"
+							Width="16"
+							Height="16"
+							Margin="0,2,0,0"
+							VerticalAlignment="Top"
+							Background="{TemplateBinding Background}"
+							BorderBrush="{TemplateBinding BorderBrush}"
+							BorderThickness="{TemplateBinding BorderThickness}"
+							CornerRadius="3"
+							SnapsToDevicePixels="True">
+							<Path
+								x:Name="CheckMark"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								Data="M 1 4.5 L 4 7.5 L 9.5 1.5"
+								Stroke="#FFFFFF"
+								StrokeEndLineCap="Round"
+								StrokeLineJoin="Round"
+								StrokeStartLineCap="Round"
+								StrokeThickness="1.8"
+								Visibility="Collapsed"/>
+						</Border>
+						<ContentPresenter
+							x:Name="ContentHost"
+							Grid.Column="1"
+							Margin="6,0,0,0"
+							VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+							RecognizesAccessKey="True"
+							SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+					</Grid>
+					<ControlTemplate.Triggers>
+						<Trigger Property="HasContent" Value="False">
+							<Setter TargetName="ContentHost" Property="Margin" Value="0"/>
+						</Trigger>
+						<Trigger Property="IsMouseOver" Value="True">
+							<Setter TargetName="BoxBorder" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+						</Trigger>
+						<Trigger Property="IsChecked" Value="True">
+							<Setter TargetName="BoxBorder" Property="Background" Value="{DynamicResource Brush.Accent}"/>
+							<Setter TargetName="BoxBorder" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+							<Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
+						</Trigger>
+						<Trigger Property="IsEnabled" Value="False">
+							<Setter Property="Opacity" Value="0.45"/>
+						</Trigger>
+					</ControlTemplate.Triggers>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style TargetType="{x:Type CheckBox}" BasedOn="{StaticResource ThemedCheckBoxStyle}"/>
+	<Style TargetType="{x:Type c:CustomCheckBox}" BasedOn="{StaticResource ThemedCheckBoxStyle}"/>
+
+	<Style TargetType="{x:Type GroupBox}">
+		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}"/>
+		<Setter Property="Background" Value="{DynamicResource Brush.Card.Background}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="Padding" Value="10,8"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type GroupBox}">
+					<StackPanel>
+						<ContentPresenter
+							Margin="2,0,0,6"
+							ContentSource="Header"
+							RecognizesAccessKey="True"
+							TextElement.FontWeight="SemiBold"
+							TextElement.Foreground="{DynamicResource Brush.Text.Secondary}"/>
+						<Border
+							Padding="{TemplateBinding Padding}"
+							Background="{TemplateBinding Background}"
+							BorderBrush="{TemplateBinding BorderBrush}"
+							BorderThickness="{TemplateBinding BorderThickness}"
+							CornerRadius="6"
+							SnapsToDevicePixels="True">
+							<ContentPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+						</Border>
+					</StackPanel>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<!--  ProgressBar：纯 TranslateTransform Indeterminate 动画，带 IsIndeterminate && IsVisible 配对 RemoveStoryboard 杜绝时钟泄漏  -->
+	<Style TargetType="{x:Type ProgressBar}">
+		<Setter Property="Background" Value="{DynamicResource Brush.Surface.StatusBarStrong}"/>
+		<Setter Property="Foreground" Value="{DynamicResource Brush.Accent}"/>
+		<Setter Property="BorderThickness" Value="0"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type ProgressBar}">
+					<Border
+						x:Name="PART_Track"
+						Background="{TemplateBinding Background}"
+						BorderBrush="{TemplateBinding BorderBrush}"
+						BorderThickness="{TemplateBinding BorderThickness}"
+						ClipToBounds="True"
+						CornerRadius="2"
+						SnapsToDevicePixels="True">
+						<Grid>
+							<Border
+								x:Name="PART_Indicator"
+								HorizontalAlignment="Left"
+								Background="{TemplateBinding Foreground}"
+								CornerRadius="2"/>
+							<Border
+								x:Name="IndeterminateBar"
+								Width="80"
+								HorizontalAlignment="Left"
+								Background="{TemplateBinding Foreground}"
+								CornerRadius="2"
+								Visibility="Collapsed">
+								<Border.RenderTransform>
+									<TranslateTransform x:Name="IndeterminateShift" X="-80"/>
+								</Border.RenderTransform>
+							</Border>
+						</Grid>
+					</Border>
+					<ControlTemplate.Triggers>
+						<Trigger Property="IsIndeterminate" Value="True">
+							<Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
+							<Setter TargetName="IndeterminateBar" Property="Visibility" Value="Visible"/>
+						</Trigger>
+						<MultiTrigger>
+							<MultiTrigger.Conditions>
+								<Condition Property="IsIndeterminate" Value="True"/>
+								<Condition Property="IsVisible" Value="True"/>
+							</MultiTrigger.Conditions>
+							<MultiTrigger.EnterActions>
+								<BeginStoryboard x:Name="IndeterminateStoryboard">
+									<Storyboard RepeatBehavior="Forever">
+										<DoubleAnimation
+											Storyboard.TargetName="IndeterminateShift"
+											Storyboard.TargetProperty="X"
+											From="-80"
+											To="260"
+											Duration="0:0:1.1"/>
+									</Storyboard>
+								</BeginStoryboard>
+							</MultiTrigger.EnterActions>
+							<MultiTrigger.ExitActions>
+								<RemoveStoryboard BeginStoryboardName="IndeterminateStoryboard"/>
+							</MultiTrigger.ExitActions>
+						</MultiTrigger>
+					</ControlTemplate.Triggers>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style TargetType="{x:Type ToolTip}">
+		<Setter Property="OverridesDefaultStyle" Value="True"/>
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface.Popup}"/>
 		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
 		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
 		<Setter Property="BorderThickness" Value="1"/>
-		<Setter Property="Padding" Value="8,4"/>
+		<Setter Property="Padding" Value="8,5"/>
+		<Setter Property="HasDropShadow" Value="True"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type ToolTip}">
+					<Border
+						Margin="0,0,6,6"
+						Padding="{TemplateBinding Padding}"
+						Background="{TemplateBinding Background}"
+						BorderBrush="{TemplateBinding BorderBrush}"
+						BorderThickness="{TemplateBinding BorderThickness}"
+						CornerRadius="4"
+						SnapsToDevicePixels="True">
+						<Border.Effect>
+							<DropShadowEffect
+								BlurRadius="6"
+								Direction="270"
+								Opacity="0.2"
+								ShadowDepth="2"
+								Color="#000000"/>
+						</Border.Effect>
+						<ContentPresenter
+							TextElement.Foreground="{TemplateBinding Foreground}"
+							SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+					</Border>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
 	</Style>
 
-	<Style TargetType="TextBox">
+	<!--  ======================================================================  -->
+	<!--  4. TextBox / ComboBox / Button / 工具栏与弹窗组件  -->
+	<!--  ======================================================================  -->
+	<Style TargetType="{x:Type TextBox}">
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface.Input}"/>
 		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
 		<Setter Property="CaretBrush" Value="{DynamicResource Brush.Text.Primary}"/>
+		<Setter Property="SelectionBrush" Value="{DynamicResource Brush.Accent}"/>
 		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
 		<Setter Property="BorderThickness" Value="1"/>
 		<Setter Property="Padding" Value="6,2"/>
 		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="TextBox">
+				<ControlTemplate TargetType="{x:Type TextBox}">
 					<Border
 						x:Name="PART_Border"
 						Background="{TemplateBinding Background}"
@@ -108,7 +811,7 @@
 							<Setter TargetName="PART_Border" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
 						</Trigger>
 						<Trigger Property="IsEnabled" Value="False">
-							<Setter Property="Opacity" Value="0.45"/>
+							<Setter Property="Opacity" Value="0.5"/>
 						</Trigger>
 					</ControlTemplate.Triggers>
 				</ControlTemplate>
@@ -116,30 +819,19 @@
 		</Setter>
 	</Style>
 
-	<Style TargetType="CheckBox">
-		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
-		<Setter Property="VerticalContentAlignment" Value="Center"/>
-	</Style>
-
-	<Style TargetType="GroupBox">
-		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
-		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}"/>
-		<Setter Property="BorderThickness" Value="1"/>
-	</Style>
-
-	<Style TargetType="ComboBoxItem">
+	<Style TargetType="{x:Type ComboBoxItem}">
 		<Setter Property="Background" Value="Transparent"/>
 		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
-		<Setter Property="Padding" Value="8,4"/>
+		<Setter Property="Padding" Value="8,5"/>
 		<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="ComboBoxItem">
+				<ControlTemplate TargetType="{x:Type ComboBoxItem}">
 					<Border
 						x:Name="Bd"
 						Padding="{TemplateBinding Padding}"
 						Background="{TemplateBinding Background}"
-						CornerRadius="3">
+						CornerRadius="4">
 						<ContentPresenter VerticalAlignment="Center"/>
 					</Border>
 					<ControlTemplate.Triggers>
@@ -156,7 +848,7 @@
 		</Setter>
 	</Style>
 
-	<Style TargetType="ComboBox">
+	<Style TargetType="{x:Type ComboBox}">
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface.Input}"/>
 		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
 		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
@@ -165,7 +857,7 @@
 		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="ComboBox">
+				<ControlTemplate TargetType="{x:Type ComboBox}">
 					<Grid>
 						<ToggleButton
 							x:Name="ToggleButton"
@@ -173,7 +865,7 @@
 							Focusable="False"
 							IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
 							<ToggleButton.Template>
-								<ControlTemplate TargetType="ToggleButton">
+								<ControlTemplate TargetType="{x:Type ToggleButton}">
 									<Border
 										x:Name="Bd"
 										Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}"
@@ -225,13 +917,21 @@
 							<Border
 								MinWidth="{TemplateBinding ActualWidth}"
 								MaxHeight="{TemplateBinding MaxDropDownHeight}"
-								Margin="0,2,0,0"
-								Padding="2"
+								Margin="0,2,8,8"
+								Padding="3"
 								Background="{DynamicResource Brush.Surface.Popup}"
 								BorderBrush="{DynamicResource Brush.Border.Default}"
 								BorderThickness="1"
-								CornerRadius="4"
+								CornerRadius="6"
 								SnapsToDevicePixels="True">
+								<Border.Effect>
+									<DropShadowEffect
+										BlurRadius="10"
+										Direction="270"
+										Opacity="0.24"
+										ShadowDepth="3"
+										Color="#000000"/>
+								</Border.Effect>
 								<ScrollViewer
 									PanningMode="VerticalOnly"
 									SnapsToDevicePixels="True"
@@ -246,8 +946,7 @@
 		</Setter>
 	</Style>
 
-	<!--  通用对话框与普通按钮（扁平描边，无渐变浮雕）  -->
-	<Style x:Key="Button.Custom" TargetType="Button">
+	<Style x:Key="Button.Custom" TargetType="{x:Type Button}">
 		<Setter Property="Padding" Value="10,3"/>
 		<Setter Property="MinHeight" Value="26"/>
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface.Input}"/>
@@ -258,7 +957,7 @@
 		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="Button">
+				<ControlTemplate TargetType="{x:Type Button}">
 					<Border
 						x:Name="PART_Border"
 						Padding="{TemplateBinding Padding}"
@@ -288,10 +987,9 @@
 		</Setter>
 	</Style>
 
-	<Style TargetType="Button" BasedOn="{StaticResource Button.Custom}"/>
+	<Style TargetType="{x:Type Button}" BasedOn="{StaticResource Button.Custom}"/>
 
-	<!--  工具栏图文按钮（高频动作，高度 28）  -->
-	<Style x:Key="ToolbarButtonStyle" TargetType="ButtonBase">
+	<Style x:Key="ToolbarButtonStyle" TargetType="{x:Type ButtonBase}">
 		<Setter Property="MinHeight" Value="28"/>
 		<Setter Property="Padding" Value="8,2"/>
 		<Setter Property="Background" Value="Transparent"/>
@@ -302,7 +1000,7 @@
 		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="ButtonBase">
+				<ControlTemplate TargetType="{x:Type ButtonBase}">
 					<Border
 						x:Name="PART_Border"
 						Padding="{TemplateBinding Padding}"
@@ -334,25 +1032,24 @@
 		</Setter>
 	</Style>
 
-	<Style x:Key="ToolbarToggleButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource ToolbarButtonStyle}"/>
+	<Style x:Key="ToolbarToggleButtonStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource ToolbarButtonStyle}"/>
 
-	<!--  紧凑纯图标工具按钮（低频动作：跳转/打开方式/导出/追踪追加，28x28，永不挤占折行）  -->
-	<Style x:Key="ToolbarIconButtonStyle" TargetType="ButtonBase" BasedOn="{StaticResource ToolbarButtonStyle}">
+	<Style x:Key="ToolbarIconButtonStyle" TargetType="{x:Type ButtonBase}" BasedOn="{StaticResource ToolbarButtonStyle}">
 		<Setter Property="Width" Value="28"/>
 		<Setter Property="Height" Value="28"/>
 		<Setter Property="Padding" Value="0"/>
 	</Style>
 
-	<Style x:Key="ToolbarIconToggleButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource ToolbarIconButtonStyle}"/>
+	<Style x:Key="ToolbarIconToggleButtonStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource ToolbarIconButtonStyle}"/>
 
-	<Style x:Key="ToolbarSeparatorStyle" TargetType="Border">
+	<Style x:Key="ToolbarSeparatorStyle" TargetType="{x:Type Border}">
 		<Setter Property="Width" Value="1"/>
 		<Setter Property="Height" Value="16"/>
 		<Setter Property="Margin" Value="4,0"/>
 		<Setter Property="Background" Value="{DynamicResource Brush.Border.Default}"/>
 	</Style>
 
-	<Style x:Key="IconActionButtonStyle" TargetType="Button">
+	<Style x:Key="IconActionButtonStyle" TargetType="{x:Type Button}">
 		<Setter Property="Width" Value="26"/>
 		<Setter Property="Height" Value="26"/>
 		<Setter Property="Padding" Value="0"/>
@@ -363,7 +1060,7 @@
 		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="Button">
+				<ControlTemplate TargetType="{x:Type Button}">
 					<Border
 						x:Name="PART_Border"
 						Background="{TemplateBinding Background}"
@@ -392,8 +1089,7 @@
 		</Setter>
 	</Style>
 
-	<!--  状态栏可点击段（像 VS Code 状态栏点 UTF-8 切编码、点路径复制）  -->
-	<Style x:Key="StatusBarSegmentButtonStyle" TargetType="Button">
+	<Style x:Key="StatusBarSegmentButtonStyle" TargetType="{x:Type Button}">
 		<Setter Property="Padding" Value="8,2"/>
 		<Setter Property="MinHeight" Value="22"/>
 		<Setter Property="Background" Value="Transparent"/>
@@ -403,7 +1099,7 @@
 		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="Button">
+				<ControlTemplate TargetType="{x:Type Button}">
 					<Border
 						x:Name="PART_Border"
 						Padding="{TemplateBinding Padding}"
@@ -427,13 +1123,13 @@
 		</Setter>
 	</Style>
 
-	<Style x:Key="TabCloseButtonStyle" TargetType="Button" BasedOn="{StaticResource IconActionButtonStyle}">
+	<Style x:Key="TabCloseButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconActionButtonStyle}">
 		<Setter Property="Width" Value="18"/>
 		<Setter Property="Height" Value="18"/>
 		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}"/>
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="Button">
+				<ControlTemplate TargetType="{x:Type Button}">
 					<Border x:Name="PART_Border" Background="{TemplateBinding Background}" CornerRadius="3">
 						<ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
 					</Border>
@@ -452,7 +1148,7 @@
 		</Setter>
 	</Style>
 
-	<Style x:Key="StatusPillBorderStyle" TargetType="Border">
+	<Style x:Key="StatusPillBorderStyle" TargetType="{x:Type Border}">
 		<Setter Property="Padding" Value="8,2"/>
 		<Setter Property="Background" Value="{DynamicResource Brush.Info.Background}"/>
 		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Info.Border}"/>
@@ -460,8 +1156,7 @@
 		<Setter Property="CornerRadius" Value="4"/>
 	</Style>
 
-	<!--  干净克制的内联工具条（统一浅灰/深灰底，不铺大面积彩底）  -->
-	<Style x:Key="InlineBarBorderStyle" TargetType="Border">
+	<Style x:Key="InlineBarBorderStyle" TargetType="{x:Type Border}">
 		<Setter Property="Padding" Value="8,4"/>
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface.InlineBar}"/>
 		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}"/>
@@ -469,17 +1164,28 @@
 		<Setter Property="DockPanel.Dock" Value="Top"/>
 	</Style>
 
-	<Style x:Key="PopupBorder" TargetType="Border">
+	<Style x:Key="PopupBorder" TargetType="{x:Type Border}">
+		<Setter Property="Margin" Value="0,0,8,8"/>
 		<Setter Property="BorderThickness" Value="1"/>
 		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface.Popup}"/>
 		<Setter Property="Padding" Value="8"/>
 		<Setter Property="CornerRadius" Value="6"/>
 		<Setter Property="UseLayoutRounding" Value="True"/>
+		<Setter Property="Effect">
+			<Setter.Value>
+				<DropShadowEffect
+					BlurRadius="10"
+					Direction="270"
+					Opacity="0.24"
+					ShadowDepth="3"
+					Color="#000000"/>
+			</Setter.Value>
+		</Setter>
 	</Style>
 
-	<Style x:Key="DialogStyle" TargetType="UserControl">
-		<Setter Property="Padding" Value="6"/>
+	<Style x:Key="DialogStyle" TargetType="{x:Type UserControl}">
+		<Setter Property="Padding" Value="8"/>
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
 		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
 		<Setter Property="dxmvvm:Interaction.BehaviorsTemplate">
@@ -496,14 +1202,14 @@
 		</Setter>
 	</Style>
 
-	<Style TargetType="c:DialogWindowWrapper">
+	<Style TargetType="{x:Type c:DialogWindowWrapper}">
 		<Setter Property="Padding" Value="6,0,6,6"/>
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
 		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
 		<Setter Property="IsTabStop" Value="False"/>
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="c:DialogWindowWrapper">
+				<ControlTemplate TargetType="{x:Type c:DialogWindowWrapper}">
 					<Border
 						Padding="{TemplateBinding Padding}"
 						Background="{TemplateBinding Background}"
@@ -519,9 +1225,13 @@
 								<ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
 							</Border>
 
-							<Border Grid.Row="1">
+							<Border
+								Grid.Row="1"
+								Padding="0,6,0,0"
+								BorderBrush="{DynamicResource Brush.Border.Subtle}"
+								BorderThickness="0,1,0,0">
 								<ItemsControl
-									Margin="4"
+									Margin="4,2"
 									HorizontalAlignment="Right"
 									ItemsSource="{TemplateBinding DialogCommands}">
 									<ItemsControl.ItemsPanel>
@@ -535,7 +1245,7 @@
 											<Button
 												Height="32"
 												MinWidth="88"
-												Margin="4"
+												Margin="4,0,0,0"
 												Command="{Binding RelativeSource={RelativeSource AncestorType=c:DialogWindowWrapper}, Path=DialogButtonCommand}"
 												CommandParameter="{Binding}"
 												Content="{Binding Content}"
@@ -551,22 +1261,89 @@
 		</Setter>
 	</Style>
 
-	<Style x:Key="HyperLink" TargetType="c:HyperLink">
+	<Style x:Key="HyperLink" TargetType="{x:Type c:HyperLink}">
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="c:HyperLink">
+				<ControlTemplate TargetType="{x:Type c:HyperLink}">
 					<Border Name="PART_RootBorder"/>
 				</ControlTemplate>
 			</Setter.Value>
 		</Setter>
 	</Style>
 
-	<Style TargetType="c:HyperLink" BasedOn="{StaticResource HyperLink}"/>
+	<Style TargetType="{x:Type c:HyperLink}" BasedOn="{StaticResource HyperLink}"/>
 
-	<Style x:Key="ColorConfigControl" TargetType="c:ColorConfigControl">
+	<!--  Slider：扁平细轨道 + 圆滑圆点手柄，适配高亮规则 RGB 调色浮层  -->
+	<Style x:Key="SliderTrackButtonStyle" TargetType="{x:Type RepeatButton}">
+		<Setter Property="OverridesDefaultStyle" Value="True"/>
+		<Setter Property="IsTabStop" Value="False"/>
+		<Setter Property="Focusable" Value="False"/>
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="c:ColorConfigControl">
+				<ControlTemplate TargetType="{x:Type RepeatButton}">
+					<Border Background="Transparent"/>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style x:Key="SliderThumbStyle" TargetType="{x:Type Thumb}">
+		<Setter Property="OverridesDefaultStyle" Value="True"/>
+		<Setter Property="Width" Value="14"/>
+		<Setter Property="Height" Value="14"/>
+		<Setter Property="Cursor" Value="Hand"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type Thumb}">
+					<Border
+						x:Name="ThumbCircle"
+						Background="{DynamicResource Brush.Accent}"
+						BorderBrush="{DynamicResource Brush.Surface}"
+						BorderThickness="2"
+						CornerRadius="7"/>
+					<ControlTemplate.Triggers>
+						<Trigger Property="IsMouseOver" Value="True">
+							<Setter TargetName="ThumbCircle" Property="Background" Value="{DynamicResource Brush.Accent.Text}"/>
+						</Trigger>
+					</ControlTemplate.Triggers>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style TargetType="{x:Type Slider}">
+		<Setter Property="OverridesDefaultStyle" Value="True"/>
+		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type Slider}">
+					<Grid VerticalAlignment="Center">
+						<Border
+							Height="4"
+							VerticalAlignment="Center"
+							Background="{DynamicResource Brush.Surface.StatusBarStrong}"
+							CornerRadius="2"/>
+						<Track x:Name="PART_Track">
+							<Track.DecreaseRepeatButton>
+								<RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource SliderTrackButtonStyle}"/>
+							</Track.DecreaseRepeatButton>
+							<Track.Thumb>
+								<Thumb Style="{StaticResource SliderThumbStyle}"/>
+							</Track.Thumb>
+							<Track.IncreaseRepeatButton>
+								<RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource SliderTrackButtonStyle}"/>
+							</Track.IncreaseRepeatButton>
+						</Track>
+					</Grid>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style x:Key="ColorConfigControl" TargetType="{x:Type c:ColorConfigControl}">
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type c:ColorConfigControl}">
 					<Grid DataContext="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}}">
 						<Grid.ColumnDefinitions>
 							<ColumnDefinition Width="*"/>
@@ -574,26 +1351,31 @@
 						</Grid.ColumnDefinitions>
 
 						<wpf:SpacingStackPanel
-							Width="150"
+							Width="160"
 							Orientation="Vertical"
-							VerticalSpacing="4">
+							VerticalSpacing="6">
 							<DockPanel>
 								<Border
 									Width="20"
 									Margin="2,0"
 									Background="#DC2626"
-									CornerRadius="2">
+									CornerRadius="3">
 									<TextBlock
 										VerticalAlignment="Center"
 										Foreground="White"
 										Text="R"
 										TextAlignment="Center"/>
 								</Border>
-								<Border Margin="2,0" DockPanel.Dock="Right">
-									<TextBlock VerticalAlignment="Center" Text="{Binding ColorEditItem.R}"/>
+								<Border Width="28" Margin="4,0,0,0" DockPanel.Dock="Right">
+									<TextBlock
+										VerticalAlignment="Center"
+										Foreground="{DynamicResource Brush.Text.Secondary}"
+										Text="{Binding ColorEditItem.R}"
+										TextAlignment="Right"/>
 								</Border>
 								<Slider
-									Margin="2,0,0,0"
+									Margin="4,0,0,0"
+									VerticalAlignment="Center"
 									IsSnapToTickEnabled="True"
 									LargeChange="10"
 									Maximum="255"
@@ -608,18 +1390,23 @@
 									Width="20"
 									Margin="2,0"
 									Background="#16A34A"
-									CornerRadius="2">
+									CornerRadius="3">
 									<TextBlock
 										VerticalAlignment="Center"
 										Foreground="White"
 										Text="G"
 										TextAlignment="Center"/>
 								</Border>
-								<Border Margin="2,0" DockPanel.Dock="Right">
-									<TextBlock VerticalAlignment="Center" Text="{Binding ColorEditItem.G}"/>
+								<Border Width="28" Margin="4,0,0,0" DockPanel.Dock="Right">
+									<TextBlock
+										VerticalAlignment="Center"
+										Foreground="{DynamicResource Brush.Text.Secondary}"
+										Text="{Binding ColorEditItem.G}"
+										TextAlignment="Right"/>
 								</Border>
 								<Slider
-									Margin="2,0,0,0"
+									Margin="4,0,0,0"
+									VerticalAlignment="Center"
 									IsSnapToTickEnabled="True"
 									LargeChange="10"
 									Maximum="255"
@@ -634,18 +1421,23 @@
 									Width="20"
 									Margin="2,0"
 									Background="#2563EB"
-									CornerRadius="2">
+									CornerRadius="3">
 									<TextBlock
 										VerticalAlignment="Center"
 										Foreground="White"
 										Text="B"
 										TextAlignment="Center"/>
 								</Border>
-								<Border Margin="2,0" DockPanel.Dock="Right">
-									<TextBlock VerticalAlignment="Center" Text="{Binding ColorEditItem.B}"/>
+								<Border Width="28" Margin="4,0,0,0" DockPanel.Dock="Right">
+									<TextBlock
+										VerticalAlignment="Center"
+										Foreground="{DynamicResource Brush.Text.Secondary}"
+										Text="{Binding ColorEditItem.B}"
+										TextAlignment="Right"/>
 								</Border>
 								<Slider
-									Margin="2,0,0,0"
+									Margin="4,0,0,0"
+									VerticalAlignment="Center"
 									IsSnapToTickEnabled="True"
 									LargeChange="10"
 									Maximum="255"
@@ -656,13 +1448,13 @@
 							</DockPanel>
 						</wpf:SpacingStackPanel>
 
-						<Border Grid.Column="1">
-							<Rectangle
-								Width="60"
-								Margin="4,2"
-								Fill="{Binding ColorEditItem.Color, Converter={StaticResource ColorToBrushConverter}}"
-								RadiusX="4"
-								RadiusY="4"/>
+						<Border Grid.Column="1" Margin="8,2,0,2">
+							<Border
+								Width="56"
+								Background="{Binding ColorEditItem.Color, Converter={StaticResource ColorToBrushConverter}}"
+								BorderBrush="{DynamicResource Brush.Border.Default}"
+								BorderThickness="1"
+								CornerRadius="4"/>
 						</Border>
 					</Grid>
 				</ControlTemplate>
@@ -670,6 +1462,6 @@
 		</Setter>
 	</Style>
 
-	<Style TargetType="c:ColorConfigControl" BasedOn="{StaticResource ColorConfigControl}"/>
+	<Style TargetType="{x:Type c:ColorConfigControl}" BasedOn="{StaticResource ColorConfigControl}"/>
 
 </ResourceDictionary>

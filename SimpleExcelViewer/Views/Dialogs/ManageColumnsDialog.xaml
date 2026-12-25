@@ -62,11 +62,36 @@
 										Margin="0,0,0,4"
 										Padding="0"
 										HorizontalContentAlignment="Stretch"
-										Background="Transparent"
-										BorderBrush="{DynamicResource Brush.Border.Default}"
+										Background="{DynamicResource Brush.Card.Background}"
+										BorderBrush="{DynamicResource Brush.Border.Subtle}"
 										BorderThickness="1"
 										Command="{StaticResource RowButtonCommand}"
-										CommandParameter="{Binding}">
+										CommandParameter="{Binding}"
+										Cursor="Hand"
+										FocusVisualStyle="{x:Null}">
+										<Button.Template>
+											<ControlTemplate TargetType="Button">
+												<Border
+													x:Name="Bd"
+													Margin="{TemplateBinding Margin}"
+													Background="{TemplateBinding Background}"
+													BorderBrush="{TemplateBinding BorderBrush}"
+													BorderThickness="{TemplateBinding BorderThickness}"
+													CornerRadius="4"
+													SnapsToDevicePixels="True">
+													<ContentPresenter/>
+												</Border>
+												<ControlTemplate.Triggers>
+													<Trigger Property="IsMouseOver" Value="True">
+														<Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+														<Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
+													</Trigger>
+													<Trigger Property="IsPressed" Value="True">
+														<Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Surface.Pressed}"/>
+													</Trigger>
+												</ControlTemplate.Triggers>
+											</ControlTemplate>
+										</Button.Template>
 
 										<DockPanel>
 											<Border
@@ -75,9 +100,13 @@
 												MinHeight="28"
 												VerticalAlignment="Stretch"
 												Background="{DynamicResource Brush.Surface.StatusBarStrong}"
+												CornerRadius="3,0,0,3"
 												SnapsToDevicePixels="True"
 												UseLayoutRounding="True">
-												<TextBlock HorizontalAlignment="Center" VerticalAlignment="Center">
+												<TextBlock
+													HorizontalAlignment="Center"
+													VerticalAlignment="Center"
+													Foreground="{DynamicResource Brush.Text.Secondary}">
 													<TextBlock.Text>
 														<MultiBinding Converter="{StaticResource IListToIndexConverter}">
 															<Binding Path="Data.Columns" Source="{StaticResource ViewModel}"/>
@@ -87,7 +116,7 @@
 												</TextBlock>
 											</Border>
 
-											<Border Padding="6,4">
+											<Border Padding="8,4">
 												<c:CustomCheckBox
 													x:Name="RowCheckBox"
 													VerticalAlignment="Center"
@@ -98,15 +127,6 @@
 										</DockPanel>
 									</Button>
 								</Border>
-
-								<DataTemplate.Triggers>
-									<Trigger SourceName="RowButton" Property="IsMouseOver" Value="True">
-										<Setter TargetName="LeftBorder" Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
-									</Trigger>
-									<Trigger SourceName="RowButton" Property="IsPressed" Value="True">
-										<Setter TargetName="LeftBorder" Property="Background" Value="{DynamicResource Brush.Surface.Pressed}"/>
-									</Trigger>
-								</DataTemplate.Triggers>
 							</DataTemplate>
 						</ItemsControl.ItemTemplate>
 					</ItemsControl>

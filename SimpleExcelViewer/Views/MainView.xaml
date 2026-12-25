@@ -211,13 +211,10 @@
 								</CompositeCollection>
 							</MenuItem.ItemsSource>
 							<MenuItem.ItemContainerStyle>
-								<Style TargetType="MenuItem">
+								<Style TargetType="MenuItem" BasedOn="{StaticResource DefaultMenuItemStyle}">
 									<Setter Property="Header" Value="{Binding FileName}"/>
-									<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
 									<Setter Property="ToolTip" Value="{Binding FilePath}"/>
 									<Setter Property="InputGestureText" Value="{Binding DirectoryName}"/>
-									<Setter Property="HorizontalContentAlignment" Value="Left"/>
-									<Setter Property="VerticalContentAlignment" Value="Center"/>
 									<Setter Property="Command" Value="{Binding Source={StaticResource ViewModel}, Path=Data.OpenFileCommand}"/>
 									<Setter Property="CommandParameter" Value="{Binding}"/>
 								</Style>
@@ -487,20 +484,22 @@
 					</TabControl.ContentTemplate>
 				</TabControl>
 
-				<!--  空白启动页：克制干净的欢迎区 + 最近文件列表  -->
+				<!--  空白启动页：自适应网格排版（无最近文件时居中，有最近文件时上方头部 + 下方随窗口高度自然伸展，绝不在卡片正中间死板截断）  -->
 				<Grid Visibility="{Binding TabItems.Count, Converter={StaticResource IListToVisibilityReConverter}}">
+					<!--  无最近文件时的居中简洁欢迎页  -->
 					<StackPanel
-						MaxWidth="620"
+						MaxWidth="560"
 						Margin="24"
 						HorizontalAlignment="Center"
-						VerticalAlignment="Center">
+						VerticalAlignment="Center"
+						Visibility="{Binding RecentFilesService.IsEmpty, Converter={StaticResource Boolean2VisibilityConverter}}">
 						<icons:IconView
 							HorizontalAlignment="Center"
 							FontSize="48"
 							Icon="Table_Color"
-							Opacity="0.8"/>
+							Opacity="0.85"/>
 						<TextBlock
-							Margin="0,12,0,4"
+							Margin="0,12,0,6"
 							HorizontalAlignment="Center"
 							FontSize="24"
 							FontWeight="SemiBold"
@@ -514,12 +513,70 @@
 							Text="{l:Loc Start_Hint}"
 							TextAlignment="Center"
 							TextWrapping="Wrap"/>
-						<StackPanel
-							Margin="0,14,0,0"
+						<Button
+							Margin="0,16,0,0"
+							Padding="14,5"
 							HorizontalAlignment="Center"
-							Orientation="Horizontal">
+							Command="{Binding OpenCommand}">
+							<StackPanel Orientation="Horizontal">
+								<icons:IconView
+									Margin="0,0,6,0"
+									VerticalAlignment="Center"
+									FontSize="16"
+									Icon="FolderOpen_Regular"/>
+								<TextBlock VerticalAlignment="Center" Text="{l:Loc Menu_Open}"/>
+							</StackPanel>
+						</Button>
+					</StackPanel>
+
+					<!--  含最近文件时的上下分区布局：上方紧凑引导头 + 下方自适应高度列表  -->
+					<Grid
+						MaxWidth="680"
+						Margin="24,28,24,20"
+						HorizontalAlignment="Stretch"
+						Visibility="{Binding RecentFilesService.IsEmpty, Converter={StaticResource Boolean2VisibilityReConverter}}">
+						<Grid.RowDefinitions>
+							<RowDefinition Height="Auto"/>
+							<RowDefinition Height="Auto"/>
+							<RowDefinition Height="*"/>
+						</Grid.RowDefinitions>
+
+						<Grid Grid.Row="0" Margin="2,0,2,20">
+							<Grid.ColumnDefinitions>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="Auto"/>
+							</Grid.ColumnDefinitions>
+
+							<Grid Grid.Column="0">
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="Auto"/>
+									<ColumnDefinition Width="*"/>
+								</Grid.ColumnDefinitions>
+								<icons:IconView
+									Grid.Column="0"
+									Margin="0,0,14,0"
+									VerticalAlignment="Center"
+									FontSize="36"
+									Icon="Table_Color"/>
+								<StackPanel Grid.Column="1" VerticalAlignment="Center">
+									<TextBlock
+										FontSize="20"
+										FontWeight="SemiBold"
+										Foreground="{DynamicResource Brush.Text.Primary}"
+										Text="Simple Excel Viewer"/>
+									<TextBlock
+										Margin="0,3,16,0"
+										FontSize="12"
+										Foreground="{DynamicResource Brush.Text.Muted}"
+										Text="{l:Loc Start_Hint}"
+										TextWrapping="Wrap"/>
+								</StackPanel>
+							</Grid>
+
 							<Button
+								Grid.Column="1"
 								Padding="14,5"
+								VerticalAlignment="Center"
 								Command="{Binding OpenCommand}">
 								<StackPanel Orientation="Horizontal">
 									<icons:IconView
@@ -530,63 +587,82 @@
 									<TextBlock VerticalAlignment="Center" Text="{l:Loc Menu_Open}"/>
 								</StackPanel>
 							</Button>
-						</StackPanel>
+						</Grid>
 
-						<StackPanel Margin="0,24,0,0" Visibility="{Binding RecentFilesService.IsEmpty, Converter={StaticResource Boolean2VisibilityReConverter}}">
+						<DockPanel Grid.Row="1" Margin="2,0,6,8">
+							<Button
+								Padding="8,2"
+								MinHeight="24"
+								Command="{Binding ClearAllRecentFilesCommand}"
+								DockPanel.Dock="Right"
+								FontSize="12"
+								Style="{StaticResource ToolbarButtonStyle}">
+								<StackPanel Orientation="Horizontal">
+									<icons:IconView
+										Margin="0,0,4,0"
+										VerticalAlignment="Center"
+										FontSize="14"
+										Icon="Delete_Regular"/>
+									<TextBlock VerticalAlignment="Center" Text="{l:Loc Menu_ClearRecent}"/>
+								</StackPanel>
+							</Button>
 							<TextBlock
-								Margin="4,0,0,8"
+								VerticalAlignment="Center"
 								FontSize="14"
 								FontWeight="SemiBold"
 								Foreground="{DynamicResource Brush.Text.Secondary}"
 								Text="{l:Loc Start_RecentFiles}"/>
-							<ScrollViewer
-								MaxHeight="300"
-								HorizontalScrollBarVisibility="Disabled"
-								PanningMode="VerticalOnly"
-								Stylus.IsFlicksEnabled="False"
-								VerticalScrollBarVisibility="Auto">
-								<ItemsControl ItemsSource="{Binding RecentFilesService.CollectionView}">
-									<ItemsControl.ItemTemplate>
-										<DataTemplate>
-											<Button
-												Command="{Binding Source={StaticResource ViewModel}, Path=Data.OpenFileCommand}"
-												CommandParameter="{Binding}"
-												Style="{StaticResource RecentFileCardStyle}"
-												ToolTip="{Binding FilePath}">
-												<DockPanel>
+						</DockPanel>
+
+						<ScrollViewer
+							Grid.Row="2"
+							Padding="0,0,6,0"
+							HorizontalScrollBarVisibility="Disabled"
+							PanningMode="VerticalOnly"
+							Stylus.IsFlicksEnabled="False"
+							VerticalScrollBarVisibility="Auto">
+							<ItemsControl ItemsSource="{Binding RecentFilesService.CollectionView}">
+								<ItemsControl.ItemTemplate>
+									<DataTemplate>
+										<Button
+											Command="{Binding Source={StaticResource ViewModel}, Path=Data.OpenFileCommand}"
+											CommandParameter="{Binding}"
+											Style="{StaticResource RecentFileCardStyle}"
+											ToolTip="{Binding FilePath}">
+											<DockPanel>
+												<TextBlock
+													Margin="12,0,0,0"
+													VerticalAlignment="Center"
+													DockPanel.Dock="Right"
+													FontSize="12"
+													Foreground="{DynamicResource Brush.Text.Muted}"
+													Text="{Binding DateTime, StringFormat='yyyy-MM-dd HH:mm'}"/>
+												<icons:IconView
+													Margin="0,0,10,0"
+													VerticalAlignment="Center"
+													DockPanel.Dock="Left"
+													FontSize="20"
+													Icon="Table_Color"/>
+												<StackPanel>
 													<TextBlock
-														Margin="12,0,0,0"
-														VerticalAlignment="Center"
-														DockPanel.Dock="Right"
+														FontWeight="SemiBold"
+														Foreground="{DynamicResource Brush.Text.Primary}"
+														Text="{Binding FileName}"
+														TextTrimming="CharacterEllipsis"/>
+													<TextBlock
+														Margin="0,2,0,0"
 														FontSize="12"
 														Foreground="{DynamicResource Brush.Text.Muted}"
-														Text="{Binding DateTime, StringFormat='yyyy-MM-dd HH:mm'}"/>
-													<icons:IconView
-														Margin="0,0,10,0"
-														VerticalAlignment="Center"
-														DockPanel.Dock="Left"
-														FontSize="20"
-														Icon="Table_Color"/>
-													<StackPanel>
-														<TextBlock
-															FontWeight="SemiBold"
-															Foreground="{DynamicResource Brush.Text.Primary}"
-															Text="{Binding FileName}"
-															TextTrimming="CharacterEllipsis"/>
-														<TextBlock
-															FontSize="12"
-															Foreground="{DynamicResource Brush.Text.Muted}"
-															Text="{Binding DirectoryName}"
-															TextTrimming="CharacterEllipsis"/>
-													</StackPanel>
-												</DockPanel>
-											</Button>
-										</DataTemplate>
-									</ItemsControl.ItemTemplate>
-								</ItemsControl>
-							</ScrollViewer>
-						</StackPanel>
-					</StackPanel>
+														Text="{Binding DirectoryName}"
+														TextTrimming="CharacterEllipsis"/>
+												</StackPanel>
+											</DockPanel>
+										</Button>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+						</ScrollViewer>
+					</Grid>
 				</Grid>
 
 				<!--  拖入文件时的高亮投放区  -->

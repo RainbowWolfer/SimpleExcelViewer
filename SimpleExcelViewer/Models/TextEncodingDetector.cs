@@ -15,9 +15,16 @@ public readonly record struct DelimitedFormatInfo(
 
 public static class TextEncodingDetector {
 	private static readonly char[] CandidateDelimiters = [',', '\t', ';', '|'];
+	private static IReadOnlyList<Encoding>? s_commonEncodings;
 
-	public static DelimitedFormatInfo Detect(ReadOnlySpan<byte> sample, string fileExtension) {
+	public static DelimitedFormatInfo Detect(ReadOnlySpan<byte> sample, string fileExtension, Encoding? forcedEncoding = null, char? forcedDelimiter = null) {
 		(Encoding encoding, int bomLength, string encodingName) = DetectEncoding(sample);
+		if (forcedEncoding is not null) {
+			int forcedBom = GetBomLength(sample, forcedEncoding);
+			encoding = forcedEncoding;
+			bomLength = forcedBom;
+			encodingName = GetDisplayName(forcedEncoding);
+		}
 
 		ReadOnlySpan<byte> payload = sample.Length > bomLength ? sample[bomLength..] : ReadOnlySpan<byte>.Empty;
 		// 取前 32KB 解码为文本用于嗅探分隔符
@@ -25,7 +32,7 @@ public static class TextEncodingDetector {
 		decodeBytes = TrimIncompleteTrailingBytes(payload[..decodeBytes], encoding);
 		string sampleText = decodeBytes > 0 ? encoding.GetString(payload[..decodeBytes]) : string.Empty;
 
-		char delimiter = DetectDelimiter(sampleText, fileExtension);
+		char delimiter = forcedDelimiter ?? DetectDelimiter(sampleText, fileExtension);
 		string delimiterDisplay = delimiter switch {
 			',' => "Comma (,)",
 			'\t' => "Tab (\\t)",
@@ -37,12 +44,62 @@ public static class TextEncodingDetector {
 		return new DelimitedFormatInfo(encoding, bomLength, delimiter, encodingName, delimiterDisplay);
 	}
 
+	/// <summary>
+	/// 手动指定编码时，仅当文件开头确实是该编码的 BOM 才跳过 BOM 字节。
+	/// </summary>
+	private static int GetBomLength(ReadOnlySpan<byte> sample, Encoding encoding) {
+		ReadOnlySpan<byte> preamble = encoding.Preamble;
+		if (preamble.IsEmpty && encoding.CodePage == 65001) {
+			preamble = [0xEF, 0xBB, 0xBF];
+		}
+		return !preamble.IsEmpty && sample.StartsWith(preamble) ? preamble.Length : 0;
+	}
+
+	public static string GetDisplayName(Encoding encoding) {
+		return encoding.CodePage switch {
+			65001 => "UTF-8",
+			1200 => "UTF-16 LE",
+			1201 => "UTF-16 BE",
+			12000 => "UTF-32 LE",
+			12001 => "UTF-32 BE",
+			54936 => "GB18030 / GBK",
+			936 => "GBK",
+			932 => "Shift-JIS",
+			950 => "Big5",
+			949 => "EUC-KR",
+			1252 => "Windows-1252",
+			1251 => "Windows-1251",
+			1250 => "Windows-1250",
+			28591 => "ISO-8859-1",
+			_ => encoding.WebName.ToUpperInvariant(),
+		};
+	}
+
+	/// <summary>
+	/// 供“重新打开为指定编码”菜单使用的常用编码列表。
+	/// </summary>
+	public static IReadOnlyList<Encoding> CommonEncodings => s_commonEncodings ??= [
+		new UTF8Encoding(false),
+		Encoding.GetEncoding(54936),
+		Encoding.GetEncoding(950),
+		Encoding.GetEncoding(932),
+		Encoding.GetEncoding(949),
+		Encoding.GetEncoding(1252),
+		Encoding.GetEncoding(1251),
+		Encoding.GetEncoding(1250),
+		Encoding.Unicode,
+		Encoding.BigEndianUnicode,
+	];
+
 	private static (Encoding Encoding, int BomLength, string DisplayName) DetectEncoding(ReadOnlySpan<byte> sample) {
 		if (sample.Length >= 3 && sample[0] == 0xEF && sample[1] == 0xBB && sample[2] == 0xBF) {
 			return (new UTF8Encoding(false), 3, "UTF-8 (BOM)");
 		}
 		if (sample.Length >= 4 && sample[0] == 0xFF && sample[1] == 0xFE && sample[2] == 0x00 && sample[3] == 0x00) {
-			return (Encoding.UTF32, 4, "UTF-32 LE");
+			return (new UTF32Encoding(false, false), 4, "UTF-32 LE");
+		}
+		if (sample.Length >= 4 && sample[0] == 0x00 && sample[1] == 0x00 && sample[2] == 0xFE && sample[3] == 0xFF) {
+			return (new UTF32Encoding(true, false), 4, "UTF-32 BE");
 		}
 		if (sample.Length >= 2 && sample[0] == 0xFF && sample[1] == 0xFE) {
 			return (Encoding.Unicode, 2, "UTF-16 LE");
@@ -83,9 +140,64 @@ public static class TextEncodingDetector {
 			return (new UTF8Encoding(false), 0, "UTF-8");
 		}
 
-		// 国内与东亚 CSV 最常见的非 UTF-8 编码：GB18030（完整超集兼容 GBK / GB2312）
-		Encoding gb18030 = Encoding.GetEncoding("GB18030");
-		return (gb18030, 0, "GB18030 / GBK");
+		Encoding legacy = DetectLegacyEncoding(validCheckSpan);
+		return (legacy, 0, GetDisplayName(legacy));
+	}
+
+	/// <summary>
+	/// 非 UTF-8 文本的多候选打分：逐个用替换回退解码，统计非法序列（U+FFFD）占比。
+	/// 双字节编码的非法序列极具区分度（西欧单字节文本按 GB18030 解码时 "é," 这类组合必然出错），
+	/// 同分时优先系统 ANSI 代码页，单字节编码（永远合法）作为最终兜底。
+	/// </summary>
+	private static Encoding DetectLegacyEncoding(ReadOnlySpan<byte> sample) {
+		ReadOnlySpan<byte> probe = sample.Length > 64 * 1024 ? sample[..(64 * 1024)] : sample;
+		int systemAnsi = GetSystemAnsiCodePage();
+
+		List<int> candidates = [];
+		if (systemAnsi is 936 or 54936 or 932 or 949 or 950) {
+			candidates.Add(systemAnsi == 936 ? 54936 : systemAnsi);
+		}
+		foreach (int cp in (int[])[54936, 932, 950, 949]) {
+			if (!candidates.Contains(cp)) {
+				candidates.Add(cp);
+			}
+		}
+
+		int highBytes = 0;
+		foreach (byte b in probe) {
+			if (b >= 0x80) {
+				highBytes++;
+			}
+		}
+
+		Encoding? best = null;
+		double bestErrorRatio = double.MaxValue;
+		foreach (int cp in candidates) {
+			Encoding enc = Encoding.GetEncoding(cp, EncoderFallback.ReplacementFallback, new DecoderReplacementFallback("\uFFFD"));
+			int usable = TrimIncompleteTrailingBytes(probe, enc);
+			string text = enc.GetString(probe[..usable]);
+			int errors = text.AsSpan().Count('\uFFFD');
+			double ratio = highBytes == 0 ? 0 : (double)errors / highBytes;
+			if (ratio < bestErrorRatio) {
+				bestErrorRatio = ratio;
+				best = Encoding.GetEncoding(cp);
+			}
+		}
+
+		// 双字节编码基本零错误才采信，否则判定为单字节西文编码
+		if (best is not null && bestErrorRatio <= 0.002) {
+			return best;
+		}
+		int singleByte = systemAnsi is 1250 or 1251 or 1252 or 1253 or 1254 or 1255 or 1256 or 1257 or 1258 ? systemAnsi : 1252;
+		return Encoding.GetEncoding(singleByte);
+	}
+
+	private static int GetSystemAnsiCodePage() {
+		try {
+			return System.Globalization.CultureInfo.InstalledUICulture.TextInfo.ANSICodePage;
+		} catch {
+			return 1252;
+		}
 	}
 
 	private static ReadOnlySpan<byte> TrimIncompleteUtf8Tail(ReadOnlySpan<byte> span) {
@@ -124,6 +236,12 @@ public static class TextEncodingDetector {
 		}
 		if (encoding.CodePage is 1200 or 1201) {
 			return span.Length & ~1;
+		}
+		if (encoding.CodePage is 12000 or 12001) {
+			return span.Length & ~3;
+		}
+		if (encoding.IsSingleByte) {
+			return span.Length;
 		}
 		if (encoding.CodePage == 65001) {
 			return TrimIncompleteUtf8Tail(span).Length;

@@ -2,8 +2,10 @@ using FastWpfGrid;
 using RW.Common.Helpers;
 using RW.Common.WPF.Helpers;
 using RW.Common.WPF.Models;
+using RW.Icons;
 using SimpleExcelViewer.Enums;
 using SimpleExcelViewer.Interfaces;
+using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Services;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -12,18 +14,48 @@ using System.Windows.Threading;
 
 namespace SimpleExcelViewer.Models;
 
+public enum CopyFormat {
+	Tsv,
+	Csv,
+	Markdown,
+	Json,
+	SqlInsert,
+}
+
+/// <summary>
+/// 表格模型的宿主（标签页 ViewModel）：右键菜单中的排序、过滤、复制、详情等操作委托给宿主异步执行。
+/// </summary>
+public interface ITableModelHost {
+	bool CanSortOrFilter { get; }
+	bool HasActiveFilter { get; }
+	void RequestSort(int dataColumn, bool? ascending);
+	void RequestFilterByValue(int dataColumn, string value);
+	void RequestClearFilter();
+	void RequestCopy(CopyFormat format, bool includeHeaders);
+	void RequestShowCellDetail();
+}
+
+/// <summary>
+/// FastWpfGrid 数据模型：负责逻辑列映射（隐藏 / 重排）、行映射（排序 / 过滤）、转置、搜索高亮、正则染色与列对齐推断。
+/// 渲染热路径（GetCell）只做数组下标映射与单次 GetCellText，不分配任何集合。
+/// </summary>
 public class TableModel : FastGridModelBase, IDisposable {
 	private static readonly Color SearchActiveBg = Color.FromRgb(254, 240, 138);
 	private static readonly Color SearchActiveFg = Color.FromRgb(113, 63, 18);
 	private static readonly Color SearchActiveBorder = Color.FromRgb(234, 88, 12);
 	private static readonly Color SearchPassiveBg = Color.FromRgb(254, 249, 195);
+	private const int AlignmentSampleRows = 200;
 
 	public ITableData Data { get; }
+	public ITableModelHost? Host { get; set; }
 
 	private List<int> _visibleColumnMap = [];
-	public IReadOnlyList<int> CurrentColumnMap => _visibleColumnMap;
+	private int _knownDataColumnCount;
+	private int[]? _rowMap;
+	private int[]? _inverseRowMap;
+	private byte[] _columnAlignment = [];
 
-	private bool isTransposed = false;
+	private bool isTransposed;
 	private ColumnHeaderType columnHeaderType;
 	private bool _disposed;
 
@@ -31,6 +63,16 @@ public class TableModel : FastGridModelBase, IDisposable {
 	private bool _searchMatchCase;
 	private int? _matchDataRow;
 	private int? _matchDataCol;
+
+	private readonly List<CompiledRegexItem> _compiledRegexes = [];
+
+	private sealed record CompiledRegexItem(Regex Pattern, Color? BackgroundColor, Color? ForegroundColor);
+
+	public IReadOnlyList<int> CurrentColumnMap => _visibleColumnMap;
+	public IReadOnlyList<int>? RowMap => _rowMap;
+	public int? SortDataColumn { get; private set; }
+	public bool SortAscending { get; private set; } = true;
+	public bool IsFiltered { get; private set; }
 
 	public override bool EnableDragReorderColumn => !isTransposed;
 
@@ -41,6 +83,7 @@ public class TableModel : FastGridModelBase, IDisposable {
 				isTransposed = value;
 				SetColumnArrange(hidden: [], frozen: []);
 				SetRowArrange(hidden: [], frozen: []);
+				Layout.ColumnWidths.Clear();
 				RefreshDimensions();
 				InvalidateAll();
 			}
@@ -57,13 +100,8 @@ public class TableModel : FastGridModelBase, IDisposable {
 		}
 	}
 
-	private readonly List<CompiledRegexItem> _compiledRegexes = [];
-
-	private sealed class CompiledRegexItem(Regex pattern, Color? backgroundColor, Color? foregroundColor) {
-		public Regex Pattern { get; } = pattern;
-		public Color? BackgroundColor { get; } = backgroundColor;
-		public Color? ForegroundColor { get; } = foregroundColor;
-	}
+	/// <summary>视图行数（过滤后）。</summary>
+	public int ViewRowCount => _rowMap?.Length ?? Data.RowCount;
 
 	public TableModel(ITableData data) : base(data.ColumnCount, data.RowCount) {
 		Data = data;
@@ -91,22 +129,38 @@ public class TableModel : FastGridModelBase, IDisposable {
 	}
 
 	public void RefreshDimensions() {
-		if (_visibleColumnMap.Count == 0 && Data.ColumnCount > 0) {
-			_visibleColumnMap = [.. Enumerable.Range(0, Data.ColumnCount)];
+		int dataColumns = Data.ColumnCount;
+		if (dataColumns > _knownDataColumnCount) {
+			// 后续数据出现更多列（CSV 超宽行 / JSONL 新键）：自动追加到可见列末尾
+			for (int c = _knownDataColumnCount; c < dataColumns; c++) {
+				_visibleColumnMap.Add(c);
+			}
+			_knownDataColumnCount = dataColumns;
 		}
 
 		int visibleDataColumnCount = _visibleColumnMap.Count;
-		int dataRowCount = Data.RowCount;
-
+		int viewRows = ViewRowCount;
 		if (IsTransposed) {
-			UpdateColumnAndRowCount(dataRowCount, visibleDataColumnCount, recountColumnWidths: false);
+			UpdateColumnAndRowCount(viewRows, visibleDataColumnCount, recountColumnWidths: false);
 		} else {
-			UpdateColumnAndRowCount(visibleDataColumnCount, dataRowCount, recountColumnWidths: false);
+			UpdateColumnAndRowCount(visibleDataColumnCount, viewRows, recountColumnWidths: false);
 		}
+		RaisePropertyChanged(nameof(ViewRowCountDisplay));
+		RaisePropertyChanged(nameof(ColumnCountDisplay));
 	}
 
+	/// <summary>状态栏显示用的千分位行数（过滤时显示“可见 / 总数”）。</summary>
+	public string ViewRowCountDisplay => _rowMap is null
+		? Data.RowCount.ToString("N0")
+		: $"{_rowMap.Length:N0} / {Data.RowCount:N0}";
+
+	public string ColumnCountDisplay => _visibleColumnMap.Count == Data.ColumnCount
+		? Data.ColumnCount.ToString("N0")
+		: $"{_visibleColumnMap.Count:N0} / {Data.ColumnCount:N0}";
+
 	public void ResetColumns() {
-		_visibleColumnMap = [.. Enumerable.Range(0, Data.ColumnCount)];
+		_knownDataColumnCount = Data.ColumnCount;
+		_visibleColumnMap = [.. Enumerable.Range(0, _knownDataColumnCount)];
 		SetColumnArrange(hidden: [], frozen: []);
 		SetRowArrange(hidden: [], frozen: []);
 		RefreshDimensions();
@@ -117,12 +171,28 @@ public class TableModel : FastGridModelBase, IDisposable {
 		if (orderedVisibleIndices is null) {
 			return;
 		}
-
 		_visibleColumnMap = [.. orderedVisibleIndices];
 		SetColumnArrange(hidden: [], frozen: []);
+		Layout.ColumnWidths.Clear();
 		RefreshDimensions();
 		AutoColumnWidth();
 		InvalidateAll();
+	}
+
+	/// <summary>
+	/// 应用排序 / 过滤后的行映射（null 恢复原始顺序）。
+	/// </summary>
+	public void SetRowMap(int[]? rowMap, int? sortDataColumn, bool sortAscending, bool isFiltered) {
+		_rowMap = rowMap;
+		_inverseRowMap = null;
+		SortDataColumn = sortDataColumn;
+		SortAscending = sortAscending;
+		IsFiltered = isFiltered;
+		SetRowArrange(hidden: [], frozen: []);
+		RefreshDimensions();
+		InvalidateAll();
+		RaisePropertyChanged(nameof(IsFiltered));
+		RaisePropertyChanged(nameof(SortDataColumn));
 	}
 
 	public override void OnColumnReorder(int startIndex, int targetIndex) {
@@ -156,42 +226,53 @@ public class TableModel : FastGridModelBase, IDisposable {
 		InvalidateAll();
 	}
 
-	public bool TryMapDataToModelAddress(int dataRow, int dataCol, out int modelRow, out int modelCol) {
-		int mappedCol = -1;
-		for (int i = 0; i < _visibleColumnMap.Count; i++) {
-			if (_visibleColumnMap[i] == dataCol) {
-				mappedCol = i;
-				break;
+	/// <summary>视图行 → 数据行。</summary>
+	public int MapViewRowToData(int viewRow) {
+		int[]? map = _rowMap;
+		if (map is null) {
+			return viewRow;
+		}
+		return (uint)viewRow < (uint)map.Length ? map[viewRow] : -1;
+	}
+
+	/// <summary>数据行 → 视图行（被过滤掉时返回 -1）。</summary>
+	public int MapDataRowToView(int dataRow) {
+		int[]? map = _rowMap;
+		if (map is null) {
+			return (uint)dataRow < (uint)Data.RowCount ? dataRow : -1;
+		}
+		int[]? inverse = _inverseRowMap;
+		if (inverse is null) {
+			inverse = new int[Data.RowCount];
+			Array.Fill(inverse, -1);
+			for (int i = 0; i < map.Length; i++) {
+				if ((uint)map[i] < (uint)inverse.Length) {
+					inverse[map[i]] = i;
+				}
 			}
+			_inverseRowMap = inverse;
 		}
+		return (uint)dataRow < (uint)inverse.Length ? inverse[dataRow] : -1;
+	}
 
-		if (mappedCol < 0 || dataRow < 0 || dataRow >= Data.RowCount) {
-			modelRow = -1;
-			modelCol = -1;
-			return false;
-		}
+	/// <summary>视图坐标（行、可见列下标）→ 模型（网格）坐标。</summary>
+	public (int ModelRow, int ModelCol) MapViewToModel(int viewRow, int mapIndex) {
+		return isTransposed ? (mapIndex, viewRow) : (viewRow, mapIndex);
+	}
 
-		if (isTransposed) {
-			modelRow = mappedCol;
-			modelCol = dataRow;
-		} else {
-			modelRow = dataRow;
-			modelCol = mappedCol;
-		}
-		return true;
+	/// <summary>模型（网格）坐标 → 视图坐标（行、可见列下标）。</summary>
+	public (int ViewRow, int MapIndex) MapModelToView(int modelRow, int modelCol) {
+		return isTransposed ? (modelCol, modelRow) : (modelRow, modelCol);
 	}
 
 	public (int DataRow, int DataCol) MapModelToDataAddress(int modelRow, int modelCol) {
-		if (isTransposed) {
-			int dCol = (uint)modelRow < (uint)_visibleColumnMap.Count ? _visibleColumnMap[modelRow] : 0;
-			int dRow = Math.Max(0, modelCol);
-			return (dRow, dCol);
-		} else {
-			int dCol = (uint)modelCol < (uint)_visibleColumnMap.Count ? _visibleColumnMap[modelCol] : 0;
-			int dRow = Math.Max(0, modelRow);
-			return (dRow, dCol);
-		}
+		(int viewRow, int mapIndex) = MapModelToView(modelRow, modelCol);
+		int dCol = (uint)mapIndex < (uint)_visibleColumnMap.Count ? _visibleColumnMap[mapIndex] : 0;
+		int dRow = Math.Max(0, MapViewRowToData(Math.Max(0, viewRow)));
+		return (dRow, dCol);
 	}
+
+	public int IndexOfDataColumn(int dataCol) => _visibleColumnMap.IndexOf(dataCol);
 
 	public SelectionRect? SelectionRect {
 		get => GetProperty(() => SelectionRect);
@@ -203,14 +284,31 @@ public class TableModel : FastGridModelBase, IDisposable {
 		SelectionRect = selectionRect;
 	}
 
+	/// <summary>当前单元格变化（单元格详情面板据此刷新）。</summary>
+	public event Action? CurrentCellChanged;
+
+	public override void OnSelectedCellChanged(FastGridCellAddress current) {
+		base.OnSelectedCellChanged(current);
+		CurrentCellChanged?.Invoke();
+	}
+
+	/// <summary>不带表头格式修饰的原始列名（复制 / 导出使用）。</summary>
+	public string GetPlainColumnName(int dataCol) => Data.GetColumnName(dataCol);
+
 	public override string GetColumnHeaderText(int column) {
 		if (IsTransposed) {
-			return $"Row {column + 1}";
+			int dataRow = MapViewRowToData(column);
+			return L.Format("Grid_RowHeader", dataRow + 1);
 		}
 		if ((uint)column >= (uint)_visibleColumnMap.Count) {
 			return string.Empty;
 		}
-		return FormatColumnName(_visibleColumnMap[column]);
+		int dataCol = _visibleColumnMap[column];
+		string text = FormatColumnName(dataCol);
+		if (SortDataColumn == dataCol) {
+			text += SortAscending ? "  ▲" : "  ▼";
+		}
+		return text;
 	}
 
 	public override string GetRowHeaderText(int row) {
@@ -218,15 +316,17 @@ public class TableModel : FastGridModelBase, IDisposable {
 			if ((uint)row >= (uint)_visibleColumnMap.Count) {
 				return string.Empty;
 			}
-			return FormatColumnName(_visibleColumnMap[row]);
+			int dataCol = _visibleColumnMap[row];
+			string text = FormatColumnName(dataCol);
+			return SortDataColumn == dataCol ? text + (SortAscending ? "  ▲" : "  ▼") : text;
 		}
-		return (row + 1).ToString();
+		// 排序 / 过滤后仍显示原始数据行号，便于溯源
+		return (MapViewRowToData(row) + 1).ToString();
 	}
 
 	private string FormatColumnName(int dataColIndex) {
 		string name = Data.GetColumnName(dataColIndex);
 		return ColumnHeaderType switch {
-			ColumnHeaderType.Name => name,
 			ColumnHeaderType.Name_Index => $"{name} ({dataColIndex})",
 			ColumnHeaderType.Name_Number => $"{name} ({dataColIndex + 1})",
 			ColumnHeaderType.Name_Alphabet => $"{name} ({(dataColIndex + 1).IndexToColumn()})",
@@ -235,21 +335,112 @@ public class TableModel : FastGridModelBase, IDisposable {
 	}
 
 	public override string GetCellText(int row, int column) {
-		if (IsTransposed) {
-			if ((uint)row >= (uint)_visibleColumnMap.Count) {
-				return string.Empty;
-			}
-			return Data.GetCellText(column, _visibleColumnMap[row]);
-		} else {
-			if ((uint)column >= (uint)_visibleColumnMap.Count) {
-				return string.Empty;
-			}
-			return Data.GetCellText(row, _visibleColumnMap[column]);
+		(int viewRow, int mapIndex) = MapModelToView(row, column);
+		if ((uint)mapIndex >= (uint)_visibleColumnMap.Count) {
+			return string.Empty;
 		}
+		int dataRow = MapViewRowToData(viewRow);
+		return dataRow < 0 ? string.Empty : Data.GetCellText(dataRow, _visibleColumnMap[mapIndex]);
+	}
+
+	public override FastGridCell GetCell(IFastGridView view, int row, int column) {
+		int viewRow;
+		int mapIndex;
+		if (isTransposed) {
+			viewRow = column;
+			mapIndex = row;
+		} else {
+			viewRow = row;
+			mapIndex = column;
+		}
+		if ((uint)mapIndex >= (uint)_visibleColumnMap.Count) {
+			return FastGridCell.Empty;
+		}
+		int realDataCol = _visibleColumnMap[mapIndex];
+		int realDataRow = MapViewRowToData(viewRow);
+		if (realDataRow < 0) {
+			return FastGridCell.Empty;
+		}
+
+		string cellText = Data.GetCellText(realDataRow, realDataCol);
+		RenderTextAlignment alignment = GetColumnAlignment(realDataCol);
+
+		// 1. 当前搜索焦点单元格高亮（最高优先级）
+		if (_matchDataRow == realDataRow && _matchDataCol == realDataCol) {
+			return FastGridCell.CreateText(cellText, alignment, SearchActiveBg, SearchActiveFg, SearchActiveBorder, isBold: true);
+		}
+
+		Color? bgColor = null;
+		Color? fgColor = null;
+
+		// 2. 搜索词全局视口高亮
+		if (_searchQuery != null && cellText.Length >= _searchQuery.Length
+			&& cellText.Contains(_searchQuery, _searchMatchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase)) {
+			bgColor = SearchPassiveBg;
+		}
+
+		// 3. 正则表达式条件染色（NonBacktracking / 超时保护，绝不卡死渲染线程）
+		if (_compiledRegexes.Count > 0 && cellText.Length > 0) {
+			for (int i = 0; i < _compiledRegexes.Count; i++) {
+				CompiledRegexItem item = _compiledRegexes[i];
+				bool matched;
+				try {
+					matched = item.Pattern.IsMatch(cellText);
+				} catch (RegexMatchTimeoutException) {
+					matched = false;
+				}
+				if (matched) {
+					bgColor ??= item.BackgroundColor;
+					if (item.ForegroundColor != null) {
+						fgColor = item.ForegroundColor;
+					}
+					break;
+				}
+			}
+		}
+
+		return FastGridCell.CreateText(cellText, alignment, bgColor, fgColor);
+	}
+
+	/// <summary>
+	/// 列对齐推断：采样前 200 行，≥ 80% 非空值为数字的列右对齐，其余左对齐（结果缓存，渲染期零开销）。
+	/// </summary>
+	private RenderTextAlignment GetColumnAlignment(int dataCol) {
+		byte[] cache = _columnAlignment;
+		if ((uint)dataCol < (uint)cache.Length && cache[dataCol] != 0) {
+			return cache[dataCol] == 2 ? RenderTextAlignment.Right : RenderTextAlignment.Left;
+		}
+
+		int rows = Math.Min(Data.RowCount, AlignmentSampleRows);
+		bool sampleIsFinal = rows >= AlignmentSampleRows || !Data.IsLoading;
+		int nonEmpty = 0;
+		int numeric = 0;
+		for (int r = 0; r < rows; r++) {
+			if (Data.TryGetCellNumber(r, dataCol, out _)) {
+				numeric++;
+				nonEmpty++;
+			} else if (Data.GetCellText(r, dataCol).Length > 0) {
+				nonEmpty++;
+			}
+		}
+		bool isNumeric = nonEmpty > 0 && numeric >= nonEmpty * 0.8;
+		if (sampleIsFinal) {
+			if (dataCol >= cache.Length) {
+				Array.Resize(ref cache, Math.Max(dataCol + 1, Data.ColumnCount));
+				_columnAlignment = cache;
+			}
+			cache[dataCol] = isNumeric ? (byte)2 : (byte)1;
+		}
+		return isNumeric ? RenderTextAlignment.Right : RenderTextAlignment.Left;
+	}
+
+	public override FastGridCell GetColumnHeader(IFastGridView view, int column) {
+		FastGridCell cell = FastGridCell.CreateText(GetColumnHeaderText(column), RenderTextAlignment.Center, isBold: true);
+		return cell;
 	}
 
 	public override IContextMenuCreator? GetContextMenu(IFastGridView grid, SelectionRect? selectionRect, FastGridCellAddress cell) {
-		IEnumerable<ContextMenuModelItem> items;
+		List<ContextMenuModelItem?> items;
 		if (cell.IsColumnHeader) {
 			items = isTransposed
 				? BuildRowAxisContextMenuItems(grid, cell.Column)
@@ -261,26 +452,62 @@ public class TableModel : FastGridModelBase, IDisposable {
 		} else if (cell.IsGridHeader) {
 			items = BuildGridHeaderContextMenuItems(grid);
 		} else if (cell.IsCell) {
-			items = BuildCellContextMenuItems(grid, selectionRect);
+			items = BuildCellContextMenuItems(grid, selectionRect, cell);
 		} else {
 			return null;
 		}
 
-		List<ContextMenuModelItem> materialized = [.. items];
-		if (materialized.Count == 0) {
+		if (items.Count == 0) {
 			return null;
 		}
-
-		ContextMenuModelEx contextMenu = [.. materialized];
+		ContextMenuModelEx contextMenu = [];
+		foreach (ContextMenuModelItem? item in items) {
+			contextMenu.Add(item!);
+		}
 		return contextMenu;
 	}
 
-	private IEnumerable<ContextMenuModelItem> BuildDataColumnHeaderContextMenuItems(
-		IFastGridView grid,
-		SelectionRect? selectionRect,
-		int? clickedAxisIndex
-	) {
-		yield return new ContextMenuModelItem("Copy selected column name(s)", "", () => {
+	private static IconView Icon(IconNameEnum icon) => new() { Icon = icon, FontSize = 16 };
+
+	private static ContextMenuModelItem Item(string key, Action action, IconNameEnum? icon = null, string gesture = "", bool enabled = true) {
+		return new ContextMenuModelItem(L.Get(key), icon is IconNameEnum i ? Icon(i) : null!, action) {
+			InputGestureText = gesture,
+			IsEnabled = enabled,
+		};
+	}
+
+	private ContextMenuModelItem BuildCopyAsMenu(bool hasSelection) {
+		List<ContextMenuModelItem> children = [
+			Item("Menu_CopyAsCsv", () => Host?.RequestCopy(CopyFormat.Csv, true), enabled: hasSelection),
+			Item("Menu_CopyAsMarkdown", () => Host?.RequestCopy(CopyFormat.Markdown, true), enabled: hasSelection),
+			Item("Menu_CopyAsJson", () => Host?.RequestCopy(CopyFormat.Json, true), enabled: hasSelection),
+			Item("Menu_CopyAsSql", () => Host?.RequestCopy(CopyFormat.SqlInsert, true), enabled: hasSelection),
+		];
+		return new ContextMenuModelItem(L.Get("Menu_CopyAs"), Icon(IconNameEnum.ClipboardMultiple_Regular), children) {
+			IsEnabled = hasSelection,
+		};
+	}
+
+	private List<ContextMenuModelItem?> BuildSortItems(int dataCol) {
+		bool canSort = Host?.CanSortOrFilter == true;
+		List<ContextMenuModelItem?> items = [
+			Item("Menu_SortAscending", () => Host?.RequestSort(dataCol, true), IconNameEnum.ArrowSortUp_Regular, enabled: canSort),
+			Item("Menu_SortDescending", () => Host?.RequestSort(dataCol, false), IconNameEnum.ArrowSortDown_Regular, enabled: canSort),
+		];
+		if (SortDataColumn is not null) {
+			items.Add(Item("Menu_ClearSort", () => Host?.RequestSort(dataCol, null), IconNameEnum.ArrowSort_Regular));
+		}
+		return items;
+	}
+
+	private List<ContextMenuModelItem?> BuildDataColumnHeaderContextMenuItems(IFastGridView grid, SelectionRect? selectionRect, int? clickedAxisIndex) {
+		List<ContextMenuModelItem?> items = [];
+		if (clickedAxisIndex is int axis && (uint)axis < (uint)_visibleColumnMap.Count) {
+			items.AddRange(BuildSortItems(_visibleColumnMap[axis]));
+			items.Add(null);
+		}
+
+		items.Add(Item("Menu_CopyColumnNames", () => {
 			List<string> names = [];
 			if (selectionRect != null) {
 				int from = isTransposed ? selectionRect.RectFrom.Row : selectionRect.RectFrom.Column;
@@ -296,167 +523,126 @@ public class TableModel : FastGridModelBase, IDisposable {
 			if (names.Count > 0) {
 				string.Join(", ", names).CopyToClipboard();
 			}
-		}) {
-			IsEnabled = selectionRect != null || clickedAxisIndex != null,
-		};
+		}, IconNameEnum.Copy_Regular, enabled: selectionRect != null || clickedAxisIndex != null));
 
-		yield return new ContextMenuModelItem("Copy all visible column names", "", () => {
+		items.Add(Item("Menu_CopyAllColumnNames", () => {
 			List<string> names = new(_visibleColumnMap.Count);
 			foreach (int dataIdx in _visibleColumnMap) {
 				names.Add(Data.GetColumnName(dataIdx));
 			}
 			string.Join(", ", names).CopyToClipboard();
-		});
+		}));
 
 		if (!isTransposed && clickedAxisIndex is int colIdx && (uint)colIdx < (uint)_visibleColumnMap.Count) {
-			yield return new ContextMenuModelItem("Freeze up to this column", "", () => {
+			items.Add(null);
+			items.Add(Item("Menu_FreezeColumns", () => {
 				HashSet<int> frozen = [];
 				for (int c = 0; c <= colIdx; c++) {
 					frozen.Add(c);
 				}
 				SetColumnArrange(hidden: [], frozen: frozen);
-			});
+			}, IconNameEnum.TableFreezeColumn_Regular));
 
 			if (FrozenColumns.Count > 0) {
-				yield return new ContextMenuModelItem("Unfreeze columns", "", () => {
-					SetColumnArrange(hidden: [], frozen: []);
-				});
+				items.Add(Item("Menu_UnfreezeColumns", () => SetColumnArrange(hidden: [], frozen: [])));
 			}
 
 			if (_visibleColumnMap.Count > 1) {
-				yield return new ContextMenuModelItem("Hide this column", "", () => {
+				items.Add(Item("Menu_HideColumn", () => {
 					_visibleColumnMap.RemoveAt(colIdx);
 					SetColumnArrange(hidden: [], frozen: []);
+					Layout.ColumnWidths.Clear();
 					RefreshDimensions();
 					InvalidateAll();
-				});
+				}));
 			}
 		}
 
-		yield return new ContextMenuModelItem("Copy selection values (TSV)", "", () => grid.CopyCurrentCells(false)) {
-			IsEnabled = selectionRect != null,
-		};
+		items.Add(null);
+		items.Add(Item("Menu_CopySelectionTsv", () => grid.CopyCurrentCells(false), enabled: selectionRect != null));
+		items.Add(BuildCopyAsMenu(selectionRect != null));
+		return items;
 	}
 
-	private IEnumerable<ContextMenuModelItem> BuildRowAxisContextMenuItems(IFastGridView grid, int? clickedRowIndex) {
-		yield return new ContextMenuModelItem("Copy selected row(s) (TSV)", "", () => grid.CopyCurrentCells(false));
-		yield return new ContextMenuModelItem("Copy selected row(s) with headers", "", () => grid.CopyCurrentCells(true));
+	private List<ContextMenuModelItem?> BuildRowAxisContextMenuItems(IFastGridView grid, int? clickedRowIndex) {
+		List<ContextMenuModelItem?> items = [
+			Item("Menu_CopyRowsTsv", () => grid.CopyCurrentCells(false), IconNameEnum.Copy_Regular),
+			Item("Menu_CopyRowsWithHeaders", () => grid.CopyCurrentCells(true)),
+			BuildCopyAsMenu(true),
+		];
 
 		if (!isTransposed && clickedRowIndex is int rowIdx && rowIdx >= 0 && rowIdx < RowCount) {
-			yield return new ContextMenuModelItem("Freeze up to this row", "", () => {
+			items.Add(null);
+			items.Add(Item("Menu_FreezeRows", () => {
 				HashSet<int> frozen = [];
-				for (int r = 0; r <= Math.Min(rowIdx, 32); r++) {
+				for (int r = 0; r <= Math.Min(rowIdx, 63); r++) {
 					frozen.Add(r);
 				}
 				SetRowArrange(hidden: [], frozen: frozen);
-			});
+			}, IconNameEnum.TableFreezeRow_Regular));
 
 			if (FrozenRows.Count > 0) {
-				yield return new ContextMenuModelItem("Unfreeze rows", "", () => {
-					SetRowArrange(hidden: [], frozen: []);
-				});
+				items.Add(Item("Menu_UnfreezeRows", () => SetRowArrange(hidden: [], frozen: [])));
 			}
 		}
+		return items;
 	}
 
-	private IEnumerable<ContextMenuModelItem> BuildGridHeaderContextMenuItems(IFastGridView grid) {
-		yield return new ContextMenuModelItem("Select all", "", grid.SelectAll);
-		yield return new ContextMenuModelItem("Auto fit visible columns", "", AutoColumnWidth);
-		yield return new ContextMenuModelItem("Reset columns & unfreeze all", "", ResetColumns);
+	private List<ContextMenuModelItem?> BuildGridHeaderContextMenuItems(IFastGridView grid) {
+		List<ContextMenuModelItem?> items = [
+			Item("Menu_SelectAll", grid.SelectAll, gesture: "Ctrl+A"),
+			Item("Menu_AutoFitColumns", AutoColumnWidth, IconNameEnum.ArrowAutofitWidth_Regular),
+			Item("Menu_ResetColumns", ResetColumns),
+		];
+		if (Host?.HasActiveFilter == true || SortDataColumn is not null) {
+			items.Add(null);
+			items.Add(Item("Menu_ClearSortAndFilter", () => Host?.RequestClearFilter(), IconNameEnum.FilterDismiss_Regular));
+		}
+		return items;
 	}
 
-	private IEnumerable<ContextMenuModelItem> BuildCellContextMenuItems(IFastGridView grid, SelectionRect? selectionRect) {
-		yield return new ContextMenuModelItem("Copy (Ctrl+C)", "", () => grid.CopyCurrentCells(false)) {
-			IsEnabled = selectionRect != null,
-		};
-		yield return new ContextMenuModelItem("Copy with Headers (Ctrl+Shift+C)", "", () => grid.CopyCurrentCells(true)) {
-			IsEnabled = selectionRect != null,
-		};
-	}
+	private List<ContextMenuModelItem?> BuildCellContextMenuItems(IFastGridView grid, SelectionRect? selectionRect, FastGridCellAddress cell) {
+		bool hasSelection = selectionRect != null;
+		List<ContextMenuModelItem?> items = [
+			Item("Menu_Copy", () => grid.CopyCurrentCells(false), IconNameEnum.Copy_Regular, "Ctrl+C", hasSelection),
+			Item("Menu_CopyWithHeaders", () => grid.CopyCurrentCells(true), gesture: "Ctrl+Shift+C", enabled: hasSelection),
+			BuildCopyAsMenu(hasSelection),
+			null,
+			Item("Menu_ShowCellDetail", () => Host?.RequestShowCellDetail(), IconNameEnum.PanelRight_Regular, "F2"),
+		];
 
-	public override FastGridCell GetCell(IFastGridView view, int row, int column) {
-		int realDataRow;
-		int realDataCol;
-		if (IsTransposed) {
-			if ((uint)row >= (uint)_visibleColumnMap.Count) {
-				return FastGridCell.Empty;
+		if (cell.Row is int r && cell.Column is int c) {
+			(int dataRow, int dataCol) = MapModelToDataAddress(r, c);
+			string value = Data.GetCellText(dataRow, dataCol);
+			bool canFilter = Host?.CanSortOrFilter == true;
+			items.Add(null);
+			items.Add(Item("Menu_FilterByValue", () => Host?.RequestFilterByValue(dataCol, value), IconNameEnum.TableSettings_Regular, enabled: canFilter));
+			if (Host?.HasActiveFilter == true) {
+				items.Add(Item("Menu_ClearFilter", () => Host?.RequestClearFilter(), IconNameEnum.FilterDismiss_Regular));
 			}
-			realDataCol = _visibleColumnMap[row];
-			realDataRow = column;
-		} else {
-			if ((uint)column >= (uint)_visibleColumnMap.Count) {
-				return FastGridCell.Empty;
-			}
-			realDataCol = _visibleColumnMap[column];
-			realDataRow = row;
+			items.AddRange(BuildSortItems(dataCol));
 		}
-
-		string cellText = Data.GetCellText(realDataRow, realDataCol);
-
-		// 1. 当前搜索焦点单元格高亮（最高优先级）
-		if (_matchDataRow == realDataRow && _matchDataCol == realDataCol) {
-			return FastGridCell.CreateText(
-				cellText,
-				RenderTextAlignment.Right,
-				backgroundColor: SearchActiveBg,
-				fontColor: SearchActiveFg,
-				borderColor: SearchActiveBorder,
-				isBold: true
-			);
-		}
-
-		Color? bgColor = null;
-		Color? fgColor = null;
-
-		// 2. 搜索词全局视口高亮
-		if (_searchQuery != null && cellText.Length >= _searchQuery.Length) {
-			StringComparison cmp = _searchMatchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-			if (cellText.Contains(_searchQuery, cmp)) {
-				bgColor = SearchPassiveBg;
-			}
-		}
-
-		// 3. 正则表达式条件染色
-		if (_compiledRegexes.Count > 0 && cellText.Length > 0) {
-			for (int i = 0; i < _compiledRegexes.Count; i++) {
-				CompiledRegexItem cachedItem = _compiledRegexes[i];
-				if (cachedItem.Pattern.IsMatch(cellText)) {
-					if (cachedItem.BackgroundColor != null) {
-						bgColor ??= cachedItem.BackgroundColor;
-					}
-					if (cachedItem.ForegroundColor != null) {
-						fgColor = cachedItem.ForegroundColor;
-					}
-					break;
-				}
-			}
-		}
-
-		return FastGridCell.CreateText(cellText, RenderTextAlignment.Right, bgColor, fgColor);
+		return items;
 	}
 
 	public void UpdateRegexConfig(RegexConfigModel? regexConfig) {
 		_compiledRegexes.Clear();
-
 		if (regexConfig?.Items != null) {
 			foreach (RegexConfigModelItem item in regexConfig.Items) {
 				if (item.Regex.IsBlank()) {
 					continue;
 				}
-
-				try {
-					Regex compiledRegex = new(item.Regex, RegexOptions.Compiled);
-					CompiledRegexItem cachedItem = new(
-						pattern: compiledRegex,
-						backgroundColor: item.EnableBackColor ? item.BackColor.ToMediaColor() : null,
-						foregroundColor: item.EnableTextColor ? item.TextColor.ToMediaColor() : null
-					);
-					_compiledRegexes.Add(cachedItem);
-				} catch (ArgumentException) {
+				Regex? compiled = RegexFactory.Create(item.Regex);
+				if (compiled is null) {
+					continue;
 				}
+				_compiledRegexes.Add(new CompiledRegexItem(
+					compiled,
+					item.EnableBackColor ? item.BackColor.ToMediaColor() : null,
+					item.EnableTextColor ? item.TextColor.ToMediaColor() : null
+				));
 			}
 		}
-
 		InvalidateAll();
 	}
 

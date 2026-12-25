@@ -1,4 +1,4 @@
-﻿using FastWpfGrid;
+using FastWpfGrid;
 using RW.Common.WPF.Models;
 
 namespace SimpleExcelViewer.Models;

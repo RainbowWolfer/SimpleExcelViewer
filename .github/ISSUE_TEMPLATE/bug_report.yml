@@ -1,0 +1,90 @@
+name: Bug Report
+description: Report a crash, parsing error, encoding mismatch, or UI bug in Simple Excel Viewer
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Filling in the details below helps us reproduce and fix it quickly.
+        *(If attaching a sample file, please redact any private or sensitive data first.)*
+
+  - type: input
+    id: app-version
+    attributes:
+      label: Simple Excel Viewer Version
+      description: Which version are you running? (e.g. v0.1.0, or commit hash if built from source)
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: os-version
+    attributes:
+      label: Windows Version & Architecture
+      description: Your OS version and CPU architecture
+      placeholder: "Windows 11 24H2 (x64) / Surface Pro (ARM64)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-type
+    attributes:
+      label: Package Type
+      options:
+        - Installer (.exe, framework-dependent)
+        - Portable single-file (.exe, self-contained)
+        - Built from source
+    validations:
+      required: true
+
+  - type: dropdown
+    id: file-format
+    attributes:
+      label: Table Format Involved
+      options:
+        - CSV / TSV / TXT (Delimited text)
+        - Excel (.xlsx / .xls / .xlsb)
+        - JSON Lines (.jsonl / .ndjson)
+        - Not file-specific (UI / Window / Installer)
+    validations:
+      required: true
+
+  - type: input
+    id: file-details
+    attributes:
+      label: Approximate File Size & Encoding (if applicable)
+      placeholder: "e.g. 450 MB, ~2.1M rows, GB18030 without BOM, semicolon-delimited"
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Step-by-step instructions to reproduce the issue.
+      placeholder: |
+        1. Open Simple Excel Viewer
+        2. Load '...'
+        3. Press '...'
+        4. Observe error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen instead?
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots / Minimal Sample / Error Text
+      description: Paste any error messages, screenshots, or a small anonymized 5-10 line snippet that reproduces a parsing issue.

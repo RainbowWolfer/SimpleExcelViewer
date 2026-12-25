@@ -1,108 +1,174 @@
-# SimpleExcelViewer
+<div align="center">
 
-[English](#english) | [简体中文](#简体中文)
+<img src="SimpleExcelViewer/Icon.png" alt="Simple Excel Viewer Logo" width="104" height="104" />
 
----
+# Simple Excel Viewer
 
-<a id="english"></a>
+**A read-only CSV, Excel and JSONL viewer for Windows built to put the first screen of data in front of you immediately.**
 
-## English
+*Built from scratch with .NET 10, WPF, multi-core SIMD indexing and a zero-allocation bitmap grid.*
 
-**SimpleExcelViewer** is an ultra-fast, lightweight, read-only table viewer for Windows built with **`.NET 10` (`WPF`)**. It is engineered with one uncompromising goal: **render the first screen of any table file as fast as humanly possible**, even for multi-hundred-MB or GB-scale datasets.
+English | [简体中文](README_zh.md)
 
-### Why It's Fast
+[![CI](https://github.com/RainbowWolfer/SimpleExcelViewer/actions/workflows/ci.yml/badge.svg)](https://github.com/RainbowWolfer/SimpleExcelViewer/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/RainbowWolfer/SimpleExcelViewer?include_prereleases&style=flat-square)](https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/RainbowWolfer/SimpleExcelViewer/total?style=flat-square)](https://github.com/RainbowWolfer/SimpleExcelViewer/releases)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20(x64%20%7C%20ARM64)-0078D6?style=flat-square&logo=windows)](https://github.com/RainbowWolfer/SimpleExcelViewer/releases)
+[![.NET](https://img.shields.io/badge/.NET-10.0%20WPF-512BD4?style=flat-square&logo=dotnet)](https://dotnet.microsoft.com/)
+[![License](https://img.shields.io/github/license/RainbowWolfer/SimpleExcelViewer?style=flat-square)](LICENSE)
 
-- **Prefetched Instant First-Paint + Multi-Core SIMD Indexing**:
-  - Starts reading CLI file headers in parallel with WPF/DI container startup, sniffs encoding & delimiter from a `512 KB` header sample via `RandomAccess.Read`, and renders the first screen in **milliseconds** (`~1 ms` warm, `~16 ms` cold on 500k-row CSVs).
-  - Indexes the remaining file seamlessly in the background across all CPU cores (`Parallel.For` + hardware-accelerated `SearchValues<byte>`, reaching **`1.4+ GB/s`**) without blocking scrolling, selection, or search—with one-click **`Stop` (Interrupt & Show)** at any moment.
-  - Single-instance named-pipe handoff opens subsequent files from File Explorer in milliseconds without cold-starting a new process.
-- **Zero-Fragmentation 64-Bit Paged Memory Layout**:
-  - Raw file bytes stay in 32 MB chunks and are indexed via flat 16,384-row pages (`ulong[PageSize * Stride]` + sparse overflow for ragged wide rows), decoding strings on demand only for visible viewport cells.
-- **Zero-Allocation Bitmap Grid (`FastWpfGrid`)**:
-  - Custom `WriteableBitmap` rasterizer with ClearType / grayscale glyph caching (`LockBits` + lock-free ASCII fast path), `Span<int>.Fill` SIMD scanline fills, single-lock `BitmapContext` pass-through, native Windows multi-touch pan/inertia/pinch-zoom, and value-type `readonly struct FastGridCell`.
+[Website](https://rainbowwolfer.github.io/SimpleExcelViewer/) · [Download](https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest) · [Discussions](https://github.com/RainbowWolfer/SimpleExcelViewer/discussions) · [Report a Bug](https://github.com/RainbowWolfer/SimpleExcelViewer/issues/new?template=bug_report.yml) · [Request a Feature](https://github.com/RainbowWolfer/SimpleExcelViewer/issues/new?template=feature_request.yml) · [Changelog](CHANGELOG.md)
 
-### Key Features
-
-- **Broad Format & Smart Encoding Support**:
-  - **`.csv` / `.tsv` / `.txt`**: Full RFC 4180 compliance, multi-candidate encoding detection (**UTF-8 with/without BOM**, **GB18030 / GBK**, **Big5**, **Shift-JIS**, **EUC-KR**, **Windows-1252**, **UTF-16 LE/BE**, **UTF-32 LE/BE**), delimiter sniffing (`,`, `\t`, `;`, `|`), plus one-click **"Open As"** in the toolbar or status bar to override encoding, delimiter, or header mode on the fly.
-  - **`.xlsx` / `.xls` / `.xlsb`**: Single-open streaming workbook reader (`ExcelDataReader` + `ExcelNumberFormat`) with instant 300-row first-paint, formatted numbers/percentages/dates, multi-core background loading of remaining sheets, and instant priority preemption when clicking any sheet tab.
-  - **`.jsonl` / `.ndjson`**: Streaming `Utf8JsonReader` JSON Lines loader with automatic schema discovery across rows.
-- **Zero-Copy View Operations & Productivity Tools**:
-  - Multi-core **Sort** (numeric & case-insensitive text stable sort), **Filter** (`Ctrl+Shift+F`: Contains / Equals / linear-time `NonBacktracking` Regex), and $O(1)$ **Transpose**.
-  - Multi-core background **Find** (`Ctrl+F`) with hit ordinal/total count (`3 / 120`) and CJK/ASCII row byte pre-filtering.
-  - **Go To** (`Ctrl+G` anchored popover: `1200`, `C1200`, `1200:3`, `R1200C3`), **Cell Detail Panel** (`F2` with automatic JSON pretty-printing), live **Selection Statistics** (`Count / Sum / Avg / Min / Max`), **Follow Tail** mode for growing log CSVs, and **Copy As / Export** (`TSV`, `CSV`, `Markdown`, `JSON`, `SQL INSERT`).
-  - **Hot-Switchable Light / Dark / System Theme** (with Windows 11 immersive dark titlebar) and **Hot-Switchable English / Simplified Chinese UI**, plus session & window placement persistence.
-
-### Keyboard & Mouse Shortcuts
-
-| Shortcut / Action | Description |
-| :--- | :--- |
-| `Ctrl + O` / `+` / Drag & Drop | Open one or more table files |
-| `Ctrl + V` (outside text inputs) | Open file(s) directly from copied file or file path in clipboard |
-| `Ctrl + F` / `F3` / `Shift + F3` | Open find bar / jump to next or previous match |
-| `Ctrl + Shift + F` | Open row filter bar |
-| `Ctrl + G` / `F2` | Open Go-To popover / Toggle Cell Detail panel |
-| `Ctrl + C` / `Ctrl + Shift + C` | Copy selected cells as TSV / Copy with column headers |
-| `Ctrl + Shift + S` | Export current view (visible columns, sort & filter) to UTF-8 CSV |
-| `Ctrl + Tab` / `Ctrl + W` / Middle-Click | Switch tabs / Close active or clicked tab |
-| `F5` / `Ctrl + R` / `F11` | Reload active file / Toggle Win32 full-screen mode |
-| `Ctrl + Mouse Wheel` / Pinch Gesture | Zoom grid font size along even pixel steps (`10` – `28`) |
-| `Shift + Mouse Wheel` / Touch Swipe | Scroll horizontally / Touch pan with inertia |
-
-### Build, Test & Packaging
-
-- **Requirements**: `.NET 10.0 SDK` on Windows; `Inno Setup 7` for building installers.
-- **Build & Test**:
-  ```powershell
-  dotnet build SimpleExcelViewer.slnx -c Debug -warnaserror
-  dotnet test SimpleExcelViewer.Tests/SimpleExcelViewer.Tests.csproj -c Debug
-  dotnet run -c Release --project SimpleExcelViewer.Benchmarks
-  ```
-- **Batch Publish (`x64` & `ARM64`)**:
-  Run `PublishAll.bat` to produce ReadyToRun `x64` and `ARM64` portable single-file executables and `bin\Release\` output, then compile `Installer\SimpleExcelViewer.iss` or `Installer\SimpleExcelViewer_SingleFile.iss` with Inno Setup 7 (`ISCC.exe`).
+</div>
 
 ---
 
-<a id="简体中文"></a>
+## Preview
 
-## 简体中文
+<p align="center">
+  <img src="docs/images/overview-dark.png" alt="Dark theme with multiple open tabs, instant search count and regex highlights" width="900" />
+  <br />
+  <sub><b>Tabs, instant search and highlights</b>: keep CSV, JSONL and Excel files open together, search with live match counts and color rows or cells with regex rules.</sub>
+</p>
 
-**SimpleExcelViewer** 是一款基于 **`.NET 10` (`WPF`)** 构建的极速、轻量级 Windows 只读表格查看器。项目的首要设计准则是：**不惜一切代价以最快速度把文件内容呈现在屏幕上**，即便是百兆乃至 GB 级大表也能瞬时首屏响应。
+<p align="center">
+  <img src="docs/images/json-detail.png" alt="Streaming JSON Lines view with pretty-printed JSON in the Cell Detail side panel" width="900" />
+  <br />
+  <sub><b>JSON Lines and Cell Detail (<code>F2</code>)</b>: stream <code>.jsonl</code> logs into columns automatically and inspect nested JSON payloads in the side panel.</sub>
+</p>
 
-### 核心性能架构
+<p align="center">
+  <img src="docs/images/excel-light.png" alt="Light theme showing a multi-sheet Excel workbook with formatted numbers and bottom worksheet tabs" width="900" />
+  <br />
+  <sub><b>Light theme and multi-sheet Excel</b>: numbers, percentages and dates keep their display format, and clicking any unloaded worksheet tab jumps it to the front of the queue.</sub>
+</p>
 
-1. **启动并发预读 + 首屏秒开抢跑 + 后台 SIMD 多核满血追平**
-   - 命令行双击打开文件时，文件头部预读与 WPF/Autofac 容器初始化同步并行；首屏仅采样头部 `512 KB` 完成编码与分隔符嗅探并直接上屏（50 万行 CSV 首屏热态 **`~1 ms`**、冷态 **`~16 ms`**）。
-   - 剩余全量数据在后台采用 32 MB 连续块 + `Parallel.For` 多核并行 + `.NET 10` 硬件向量化 `SearchValues<byte>` 高速追平（实测吞吐 **`1.4+ GB/s`**），支持随时点击 **`停止`（截断并直接浏览已载入数据）**。
-   - 默认启用单实例命名管道秒切，从资源管理器打开第二个文件毫秒级直达现有窗口，免除进程冷启动开销。
-2. **64 位扁平页式零碎片内存模型**
-   - 每 `16,384` 行打包为连续的 `ulong[]` 页式偏移切片（配合页内稀疏溢出表无损兼容超宽不规则行），GC 堆几乎零小对象碎片，仅在可视区渲染单元格时按需解码文本。
-3. **零堆分配自绘虚拟化网格（`FastWpfGrid`）**
-   - 基于 `WriteableBitmap` 指针直写与 ClearType / 灰度字形缓存（`LockBits` + ASCII 一级无锁快取），单元格采用值类型 `readonly struct FastGridCell`，单帧单次 `BitmapContext` 直通，原生支持 Surface 多点触控惯性平移、双指捏合与 `Ctrl+滚轮` 偶数字号缩放。
+---
 
-### 主要特性
+## Supported Formats
 
-- **全格式与智能编码识别**：
-  - **`.csv` / `.tsv` / `.txt`**：完整支持 RFC 4180 标准；多候选错误率打分精准区分 **UTF-8（含无 BOM）**、**GB18030 / GBK**、**Big5**、**Shift-JIS**、**EUC-KR**、**Windows-1252**、**UTF-16 LE/BE**、**UTF-32 LE/BE**，自动嗅探 `,`、`\t`、`;`、`|` 分隔符；支持随时通过工具栏或状态栏点击编码一键切换编码、分隔符或“首行作为表头”。
-  - **`.xlsx` / `.xls` / `.xlsb`**：单次打开流式首屏 300 行秒开 + 其余工作表后台多核并行加载，点击未加载 Sheet 立即单开读取器抢占；内置 `ExcelNumberFormat` 还原百分比、千分位与日期格式并自动剔除末尾空样式行。
-  - **`.jsonl` / `.ndjson`**：基于 `Utf8JsonReader` 流式解析 JSON Lines，跨行自动发现并扩展列。
-- **零拷贝分析与桌面生产力体验**：
-  - 多核后台 **稳定排序**（自动识别数值列与文本列，数值右对齐、文本左对齐）、**行筛选**（`Ctrl+Shift+F`：包含 / 等于 / `NonBacktracking` 线性时间安全正则）与 $O(1)$ **行列转置**。
-  - 多核后台 **查找**（`Ctrl+F`）：支持中英文整行字节预筛与实时 `第 1 / 共 60 个` 计数。
-  - **浮层跳转**（`Ctrl+G`：支持 `1200`、`C1200`、`1200:3`、`R1200C3`）、**单元格详情面板**（`F2`，自动美化格式化 JSON）、实时 **选区统计**（计数 / 求和 / 均值 / 最小 / 最大）、实时日志 **追踪追加（Tail）**、**复制为 `TSV / CSV / Markdown / JSON / SQL INSERT`** 及导出当前筛选排序视图。
-  - **浅色 / 深色 / 跟随系统主题热切换**（同步 Windows 11 原生暗色标题栏与位图网格配色）、**中英双语即时热切换**，以及窗口位置与标签页会话自动恢复。
+Every file is opened strictly read-only with shared read/write access (`FileShare.ReadWrite`). It never locks a log or export file that another script or server is still writing, and it never mutates leading zeros (`00123`), long IDs or dates.
 
-### 构建、测试与安装器打包
+| Format | Extensions | Notes |
+| --- | --- | --- |
+| **Delimited Text** | `.csv` `.tsv` `.txt` | Full RFC 4180 support (quoted newlines, escaped quotes, ragged wide rows). Automatic multi-candidate encoding detection across UTF-8 (with or without BOM), GB18030/GBK, Big5, Shift-JIS, EUC-KR, Windows-1252, UTF-16 and UTF-32, plus delimiter sniffing (`,` `Tab` `;` `\|`) and one-click override |
+| **Excel Workbooks** | `.xlsx` `.xls` `.xlsb` | Single-open streaming first-paint (first 300 rows appear immediately), parallel background loading of remaining rows and sheets, instant priority preemption when switching worksheet tabs, and `ExcelNumberFormat` formatting |
+| **JSON Lines** | `.jsonl` `.ndjson` | Streaming `Utf8JsonReader` parser that discovers new columns across rows without deserializing the entire file into a DOM tree |
 
-- **开发环境**：Windows + `.NET 10.0 SDK`，打包需 `Inno Setup 7`。
-- **编译、测试与基准**：
-  ```powershell
-  dotnet build SimpleExcelViewer.slnx -c Debug -warnaserror
-  dotnet test SimpleExcelViewer.Tests/SimpleExcelViewer.Tests.csproj -c Debug
-  dotnet run -c Release --project SimpleExcelViewer.Benchmarks
-  ```
-- **一键发布（`x64` + `ARM64`）**：运行根目录 `PublishAll.bat` 生成开启 ReadyToRun 的 `x64` 与原生 `ARM64` 单文件便携版及框架依赖版至 `bin\`，随后使用 Inno Setup 7 编译 `Installer\SimpleExcelViewer.iss` 或 `Installer\SimpleExcelViewer_SingleFile.iss` 即可生成多语言安装包。
+---
+
+## Features
+
+- **Instant first-paint and background indexing**
+  - When launched with a file path, the header sample (`512 KB`) is prefetched in parallel with WPF and container startup (`~1 ms` warm / `~16 ms` cold first-paint on a 500k-row CSV).
+  - Remaining bytes are indexed in the background across all CPU cores using `Parallel.For` and `.NET 10` SIMD `SearchValues<byte>` (`1.4+ GB/s`). You can scroll, select and search immediately, or click **Stop** at any point to browse what is already loaded.
+  - Double-clicking another file in File Explorer hands the path over a named pipe to the existing window in milliseconds instead of starting a second process.
+- **64-bit paged memory and zero-allocation bitmap grid**
+  - Raw CSV bytes stay in 32 MB chunks and are indexed by flat 16,384-row `ulong[]` pages (with a sparse overflow table for extra-wide rows), decoding strings only for the cells currently on screen.
+  - `FastWpfGrid` draws directly to a `WriteableBitmap` with ClearType / grayscale glyph caching and value-type `readonly struct FastGridCell`, producing zero per-frame heap allocations while scrolling.
+- **Find, filter, sort and transpose**
+  - Multi-core background **Find** (`Ctrl+F`) with CJK/ASCII byte pre-filtering and live `3 / 1,000` match counters.
+  - **Row Filter** (`Ctrl+Shift+F`) supporting substring match, exact match and linear-time `NonBacktracking` regular expressions.
+  - Numeric-aware stable **Column Sort**, column hide/reorder dialog, regex highlight rules, and zero-copy $O(1)$ **Transpose**.
+- **Inspection, tailing and export**
+  - **Go To** popover (`Ctrl+G`) accepts row numbers (`1200`), Excel addresses (`C1200`) and row/column pairs (`1200:3` or `R1200C3`).
+  - **Cell Detail** panel (`F2`) shows full multi-line cell text and automatically pretty-prints JSON objects and arrays.
+  - Drag across numeric cells to see live **Count, Sum, Avg, Min and Max** in the status bar.
+  - **Follow Tail** mode watches growing log CSVs and appends new rows without reloading from scratch.
+  - **Copy As** (`TSV`, `CSV`, `Markdown`, `JSON`, `SQL INSERT`, with or without headers) and **Export Current View** (`Ctrl+Shift+S`) to save the active filtered, sorted and reordered view as UTF-8 CSV.
+- **Desktop details and touch**
+  - Hot-switchable **Dark, Light and System** themes (including Windows 11 dark titlebar) and instant **English / 简体中文** UI switching.
+  - Remembers window placement, open tabs and recent files across sessions; `Ctrl+V` outside text boxes opens copied files or file paths directly from the clipboard.
+  - Native Windows multi-touch pan with inertia, pinch-to-zoom along even pixel font sizes (`10`–`28`) and touch-safe tab drag thresholds for tablets like Surface Pro.
+
+---
+
+## Keyboard & Touch Reference
+
+| Action | Shortcut / Gesture |
+| --- | --- |
+| Open file(s) · Open from clipboard path | `Ctrl+O` (or drag & drop) · `Ctrl+V` (outside text inputs) |
+| Find · Next / Previous match | `Ctrl+F` · `F3` / `Shift+F3` |
+| Row filter bar · Go To row or cell | `Ctrl+Shift+F` · `Ctrl+G` |
+| Toggle Cell Detail panel | `F2` |
+| Copy selection (TSV) · Copy with headers | `Ctrl+C` · `Ctrl+Shift+C` |
+| Export current filtered & sorted view to CSV | `Ctrl+Shift+S` |
+| Switch tabs · Close tab | `Ctrl+Tab` · `Ctrl+W` (or middle-click tab) |
+| Reload active file · Fullscreen | `F5` (`Ctrl+R`) · `F11` |
+| Zoom grid font size (`10`–`28`) | `Ctrl + Mouse Wheel` / Two-finger pinch |
+| Horizontal scroll · Pan grid | `Shift + Mouse Wheel` / Touch swipe with inertia |
+
+---
+
+## Download
+
+### Requirements
+- Windows 10 (version 19041 or later) or Windows 11, on **x64** or **ARM64**.
+
+### Which file?
+Every [release](https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest) includes 4 executables:
+
+1. **x64 or ARM64?** Most PCs are x64 (`Win64`). Pick `ARM64` for Snapdragon laptops and tablets such as Surface Pro 11.
+2. **Installer or Portable?**
+   - **Installer** is a small framework-dependent setup. If the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) is missing, the installer downloads and installs it automatically, puts the app in `C:\Program Files\RainbowWolfer\Simple Excel Viewer\`, adds Start menu shortcuts, and registers **"Open With SimpleExcelViewer"** in the File Explorer right-click menu.
+   - **Portable** is a self-contained single-file `.exe` with the .NET 10 runtime bundled inside. It needs no installation and no admin rights—drop it in any folder or on a USB drive and run it.
+
+| File | Package |
+| --- | --- |
+| `SimpleExcelViewer_V*_Win64_Installer.exe` | x64 installer, framework-dependent (**recommended for most PCs**) |
+| `SimpleExcelViewer_V*_Win64_Portable.exe` | x64 single-file portable `.exe`, self-contained |
+| `SimpleExcelViewer_V*_ARM64_Installer.exe` | ARM64 installer, framework-dependent (**recommended for Snapdragon / Surface Pro**) |
+| `SimpleExcelViewer_V*_ARM64_Portable.exe` | ARM64 single-file portable `.exe`, self-contained |
+
+> [!NOTE]
+> **Windows SmartScreen**: Simple Excel Viewer is not signed with a paid commercial code-signing certificate, so Windows may show *"Windows protected your PC"* the first time you launch it. Click **More info → Run anyway**. Every release binary is built directly by GitHub Actions from the public source code, and `SHA256SUMS.txt` lets you verify the file hash.
+
+---
+
+## About This Project
+
+- **Why build it**: I often need to inspect multi-hundred-MB CSV exports, `.jsonl` event logs and multi-sheet `.xlsx` dumps without waiting for Excel to start, hitting the 1,048,576-row cap, locking files on disk or having leading zeros silently stripped.
+- **A personal project**: It is built around my own daily workflow on Windows desktops and a Surface Pro, and shared openly for anyone who needs the same kind of fast read-only viewer.
+- **How it is developed**: The project originally started by hand and was modernized on `.NET 10` with the help of AI coding assistants, while I direct the architecture, performance budgets and UI details under strict style rules, a zero-warning compiler gate and automated unit tests. *(The app itself is a 100% offline local table viewer with zero telemetry and zero network requests.)*
+
+---
+
+## Building from Source
+
+### Prerequisites
+- Windows 10 (19041+) or Windows 11
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- Optional: Visual Studio 2026 or JetBrains Rider
+- Optional, for installers: [Inno Setup 7](https://jrsoftware.org/isinfo.php)
+
+### Build, Test & Benchmark
+
+```powershell
+git clone https://github.com/RainbowWolfer/SimpleExcelViewer.git
+cd SimpleExcelViewer
+
+# Local NuGet packages in ./Nugets are picked up automatically via nuget.config
+dotnet restore SimpleExcelViewer.slnx
+dotnet build SimpleExcelViewer.slnx -c Release -warnaserror
+
+dotnet test SimpleExcelViewer.slnx -c Release
+dotnet run -c Release --project SimpleExcelViewer.Benchmarks
+```
+
+### Packaging Scripts
+
+- `Scripts\Build Release Matrix.bat`: builds all 4 release packages (`Win64` / `ARM64` × `Installer` / `Portable`), verifies PE headers and zero Debug probe residue, and generates `SHA256SUMS.txt` plus `bin\Publish\RELEASE_NOTES.md` (the exact script GitHub Actions runs).
+- `PublishAll.bat`: convenience wrapper around the release matrix build (falls back to portable single-file builds if Inno Setup 7 is not installed locally).
+- `Installer\Build Installer.bat`: compiles the Inno Setup 7 installer from a published directory. Options: `--arch x64|arm64`, `--version`, `--input-dir`, `--no-pause`.
+
+---
+
+## Contributing & Security
+
+Bug reports, encoding edge cases, performance improvements and translations are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md) first.
+
+---
 
 ## License
 
-[MIT License](LICENSE) © RainbowWolfer
+[MIT License](LICENSE)

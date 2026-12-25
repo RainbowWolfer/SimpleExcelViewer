@@ -1,0 +1,46 @@
+name: Feature Request
+description: Suggest a new table format, inspection tool, or UX improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea that fits Simple Excel Viewer's fast read-only workflow? Share the details below!
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - New File Format (e.g. Parquet, SQLite, Arrow, etc.)
+        - Encoding / Delimiter / Parser Handling
+        - Search / Filter / Sort / Highlight Rules
+        - Copy / Export / Cell Detail Inspection
+        - UI / Theme / Keyboard & Touch Navigation
+        - Performance & Memory
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: What real-world file inspection pain point would this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this feature working.
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional Context
+      description: Add any sample formats, references, or screenshots here.

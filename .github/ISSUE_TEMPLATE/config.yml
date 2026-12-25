@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/RainbowWolfer/SimpleExcelViewer/discussions
+    about: Ask questions, share workflow tips, or propose new format support with the community.
+  - name: Latest Releases
+    url: https://github.com/RainbowWolfer/SimpleExcelViewer/releases
+    about: Check if a newer release already includes the fix or feature before opening an issue.

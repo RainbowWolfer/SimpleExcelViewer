@@ -13,8 +13,8 @@ body:
     id: app-version
     attributes:
       label: Simple Excel Viewer Version
-      description: Which version are you running? (e.g. v0.1.0, or commit hash if built from source)
-      placeholder: "v0.1.0"
+      description: Which version are you running? (e.g. v0.2.0, or commit hash if built from source)
+      placeholder: "v0.2.0"
     validations:
       required: true
 

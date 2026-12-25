@@ -4,7 +4,7 @@
 
 # Simple Excel Viewer
 
-**专为“首屏秒开”打造的 Windows 轻量只读表格查看器，支持 CSV、Excel 与 JSONL。**
+**专为极致文件打开速度打造的 Windows 轻量只读表格查看器，支持 CSV、Excel 与 JSONL。**
 
 *基于 .NET 10 与 WPF 构建，结合多核 SIMD 并行索引与零分配位图光栅化渲染。*
 

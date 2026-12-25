@@ -10,7 +10,7 @@
 		zh: "Simple Excel Viewer – 极速轻量的 Windows CSV / Excel / JSONL 表格查看器",
 	};
 
-	let currentTag = "v0.1.0";
+	let currentTag = "v0.2.0";
 	let currentArchLabel = "x64";
 
 	function getLang() {

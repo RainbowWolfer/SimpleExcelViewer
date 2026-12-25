@@ -4,7 +4,7 @@
 
 # Simple Excel Viewer
 
-**A read-only CSV, Excel and JSONL viewer for Windows built to put the first screen of data in front of you immediately.**
+**A read-only CSV, Excel and JSONL viewer for Windows, built for maximum file-opening speed.**
 
 *Built from scratch with .NET 10, WPF, multi-core SIMD indexing and a zero-allocation bitmap grid.*
 

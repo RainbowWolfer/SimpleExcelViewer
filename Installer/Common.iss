@@ -41,7 +41,7 @@
 #if FileExists(MainExePath)
   #define ExeFileVersion GetVersionNumbersString(MainExePath)
 #else
-  #define ExeFileVersion "0.1.0.0"
+  #define ExeFileVersion "0.2.0.0"
 #endif
 
 #ifndef MyAppVersion

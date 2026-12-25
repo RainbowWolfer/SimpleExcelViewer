@@ -3,6 +3,7 @@
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:c="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:conv="clr-namespace:SimpleExcelViewer.Converters"
+	xmlns:icons="clr-namespace:RW.Icons"
 	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:vm="clr-namespace:SimpleExcelViewer.ViewModels"
 	xmlns:wpf="RW.Common.WPF">
@@ -10,6 +11,14 @@
 	<ResourceDictionary.MergedDictionaries>
 		<ResourceDictionary Source="pack://application:,,,/RW.Common.WPF;component/Resources/Generic.xaml"/>
 	</ResourceDictionary.MergedDictionaries>
+
+	<Style TargetType="{x:Type icons:IconView}">
+		<Setter Property="FontSize" Value="24"/>
+		<Setter Property="HorizontalAlignment" Value="Center"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="UseLayoutRounding" Value="True"/>
+		<Setter Property="SnapsToDevicePixels" Value="True"/>
+	</Style>
 
 	<conv:FileSizeConverter x:Key="FileSizeConverter"/>
 	<conv:FileExtensionToIconConverter x:Key="FileExtensionToIconConverter"/>

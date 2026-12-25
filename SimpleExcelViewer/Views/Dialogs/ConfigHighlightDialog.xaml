@@ -5,7 +5,7 @@
 	xmlns:controls="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:dd="urn:gong-wpf-dragdrop"
-	xmlns:icons="http://schemas.rainbowwolfer.com/icons"
+	xmlns:icons="clr-namespace:RW.Icons"
 	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"

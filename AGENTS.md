@@ -10,12 +10,12 @@
 ## 1. 核心定位与目录结构
 
 - **核心哲学**：**以最快速度将表格文件首屏展示到屏幕上为第一优先级**（Instant First-Paint + 后台多核 SIMD 满血追平 + 零堆分配位图光栅化渲染）。一切架构演进与新功能严禁在渲染帧或百万行解析热路径引入逐格/逐行堆对象分配或跨线程 UI 通知风暴。
-- **技术栈**：`.NET 10.0-windows`（C# 14）WPF、**零框架反射极速启动架构**（自定义 `Program.Main` 零毫秒文件预读 + 内置零表达式树 `SimpleExcelViewer.Mvvm` + 静态单例服务 `XxxService.Instance` + `System.Text.Json` `AppJsonContext` 编译期源生成序列化，零 Autofac / Mapster / Newtonsoft.Json / DevExpressMvvm）、`RW.Common`、`RW.Common.WPF`、`RW.Icons`（`v2.0.0`）、`ExcelDataReader`（`v3.9.0`）、`gong-wpf-dragdrop`（`v4.0.0`）。
+- **技术栈**：`.NET 10.0-windows`（C# 14）WPF、**零框架反射极速启动架构**（自定义 `Program.Main` 零毫秒文件预读 + 内置零表达式树 `SimpleExcelViewer.Mvvm` + 静态单例服务 `XxxService.Instance` + `System.Text.Json` `AppJsonContext` 编译期源生成序列化 + 内嵌按需子集 `RW.Icons`，零 Autofac / Mapster / Newtonsoft.Json / DevExpressMvvm）、`RW.Common`、`RW.Common.WPF`、`ExcelDataReader`（`v3.9.0`）、`gong-wpf-dragdrop`（`v4.0.0`）。
 - **双工程 + 测试与基准结构**：
   - `SimpleExcelViewer/`：主客户端工程。
     - `Interfaces/ITableData.cs`：`ITableBook`（工作簿）、`ITableData`（单表数据）与 `TableOpenOptions` / `TableLoadStatus` 只读流式契约。
     - `Models/`：`TableBookLoader` / `TableBookPrefetcher`（启动并发预读、首屏抢跑、后台多核调度与尾随追加）、`MemoryMappedByteSource`（大文件非独占只读虚拟内存映射 + 64 路缓存行对齐引用计数防并发解绑）、`TextEncodingDetector`（BOM / SIMD UTF-8 / UTF-16 / UTF-32 / GB18030 / Shift-JIS / Windows-1252 多候选打分与分隔符嗅探）、`FastDelimitedTableData`（64 位 `ulong` 扁平页式切片 + 只读 `MemoryMappedFile` 零拷贝多窗口寻址突破 2 GiB 边界 + 稀疏超宽行溢出表 + `SearchValues<byte>` 多核 RFC 4180 解析）、`ExcelBookLoader` / `StringPageTableData`（单次打开流式首屏 + 多 Sheet 并行抢占 + `ExcelNumberFormat` 格式还原）、`JsonLinesBookLoader`（`Utf8JsonReader` 零拷贝映射滑动窗口 + UTF-8 键名零分配匹配 + 短 ASCII 字符串去重池）、`TableSearch`（多核搜索计数、稳定排序、过滤与 `NonBacktracking` 安全正则）、`TableTextExporter`（多格式复制与 CSV 视图导出）、`TableModel`（逻辑列映射、行映射、转置、列对齐推断与高亮染色）。
-    - `Localization/`（`LocalizationManager` + `Strings` 中英即时热切换）、`Mvvm/`（零依赖 `[CallerMemberName]` `BindableBase` 与 `DelegateCommand` / `AsyncCommand`）、`Services/`（含 `AppJsonContext` 编译期源生成 JSON、`ThemeManager` 浅色/深色/跟随系统热切换、`SessionService` 会话记忆与静态单例业务服务）、`Views/`、`ViewModels/`、`ViewModelServices/`（静态 `DialogService` 与 `AppMessageBox`）、`Controls/`、`Resources/`（`Themes/Light.xaml`、`Themes/Dark.xaml`、`Generic.xaml`）。
+    - `Icons/`（内嵌 `RW.Icons v2.0` 按需子集运行时 + `Icons/Svg/` 原始 SVG 子集 + `Icons/Generated/` 预编译 `IconNameEnum.g.cs` 与紧凑 `Icons.bin`）、`Localization/`（`LocalizationManager` + `Strings` 中英即时热切换）、`Mvvm/`（零依赖 `[CallerMemberName]` `BindableBase` 与 `DelegateCommand` / `AsyncCommand`）、`Services/`（含 `AppJsonContext` 编译期源生成 JSON、`ThemeManager` 浅色/深色/跟随系统热切换、`SessionService` 会话记忆与静态单例业务服务）、`Views/`、`ViewModels/`、`ViewModelServices/`（静态 `DialogService` 与 `AppMessageBox`）、`Controls/`、`Resources/`（`Themes/Light.xaml`、`Themes/Dark.xaml`、`Generic.xaml`）。
   - `FastWpfGrid/`：自绘虚拟化只读表格引擎（基于 `max-fast-wpf-grid 1.3.3` 裁剪并做零分配光栅化加速与多点触控支持，**0 外部 NuGet 包依赖**）。
   - `SimpleExcelViewer.Tests/`（xUnit 回归测试）与 `SimpleExcelViewer.Benchmarks/`（50 万行首屏与吞吐基准）。
   - `Installer/` 与 `Scripts/`：Inno Setup 7 多语言原生 `x64` / `ARM64` 安装与高 DPI 自定义卸载脚本（`Common.iss`、`SimpleExcelViewer.iss`、`CodeDependencies.iss`、`Build Installer.bat`）及四包发布矩阵构建脚本（`Scripts/Build Release Matrix.ps1`）。
@@ -53,11 +53,12 @@
 
 ---
 
-## 3. 图标系统（`RW.Icons` v2.0+）
+## 3. 图标系统（内嵌 `RW.Icons` 按需子集）
 
-- **XAML 命名空间**：`xmlns:icons="http://schemas.rainbowwolfer.com/icons"`（无需在 `App.xaml` 合并资源字典）。
+- **唯一上游源与同步机制**：本项目不引用全量 7 MB 的 `RW.Icons.dll`，而是将用到的图标源文件与紧凑二进制内嵌在 `SimpleExcelViewer/Icons/` 中。**凡需查找、新增、更换或升级图标，仍一律前往本机 `C:\Users\RainbowWolfer\source\repos\RW.Icons\Icons\Svg\` 检索，并在修改代码后执行 `Scripts/Sync Icons.ps1` 自动提取 SVG 与重编译 `Icons.bin`**（详见 `sync-icons` skill）。
+- **XAML 命名空间**：`xmlns:icons="clr-namespace:RW.Icons"`（同程序集内嵌，默认 `IconView` 样式已内置于 `Resources/Generic.xaml`）。
 - **使用规范**：
-  - 常规界面使用 `<icons:IconView Icon="Search_Regular" FontSize="14"/>`（未设尺寸时默认 `24px` 像素网格居中）或多色图标 `Table_Color` / `Warning_Color`。
-  - 菜单项统一使用 `Icon="{icons:Icon Folder_Regular}"`（默认命中 `16px` 锐利网格，不撑大菜单项）。
+  - 常规界面使用 `<icons:IconView Icon="Search_Regular" FontSize="14"/>`（未设尺寸时默认 `24px` 像素网格居中）或多色图标 `ErrorCircle_Color`。
+  - 菜单项统一使用 `Icon="{icons:Icon FolderOpen_Regular}"`（默认命中 `16px` 锐利网格，不撑大菜单项）。
   - 软件品牌 Logo（`AppLogoControl` / `Icon.ico`）仅用于窗口标题栏、主页空状态徽标与“关于”弹窗；最近文件列表、文件标签页统一按文件扩展名使用 `RW.Icons` 类型图标。
-  - **严禁**引入 `.ttf` 字体图标文件或手写 `&#xExxx;` Unicode 字符。
+  - **严禁**引入 `.ttf` 字体图标文件、手写 `&#xExxx;` Unicode 字符或绕过 `RW.Icons` 手拼野生路径。

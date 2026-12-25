@@ -589,4 +589,16 @@ public sealed class TableEngineTests : IDisposable {
 			TableBookLoader.MemoryMapThresholdBytes = oldMmfThreshold;
 		}
 	}
+
+	[Fact]
+	public void EmbeddedIconSubset_LoadsAllReferencedIconsWithOpticalGridAndGradientSupport() {
+		Assert.True(RW.Icons.IconLibrary.IconCount >= 46);
+		Assert.Equal(16, RW.Icons.IconLibrary.ResolveNativeSize(RW.Icons.IconNameEnum.Search_Regular, 16));
+		Assert.Equal(24, RW.Icons.IconLibrary.ResolveNativeSize(RW.Icons.IconNameEnum.Search_Regular, 24));
+		Assert.False(RW.Icons.IconLibrary.GetGeometry(RW.Icons.IconNameEnum.FolderOpen_Regular).IsEmpty());
+
+		Assert.True(RW.Icons.IconLibrary.IsColored(RW.Icons.IconNameEnum.ErrorCircle_Color));
+		IReadOnlyList<RW.Icons.ColoredPathLayer> layers = RW.Icons.IconLibrary.GetColoredLayers(RW.Icons.IconNameEnum.ErrorCircle_Color);
+		Assert.NotEmpty(layers);
+	}
 }

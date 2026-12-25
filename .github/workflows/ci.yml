@@ -25,6 +25,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Verify embedded icon subset consistency
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File "./Scripts/Sync Icons.ps1" -CheckOnly
+
       - name: Restore dependencies
         run: dotnet restore SimpleExcelViewer.slnx
 

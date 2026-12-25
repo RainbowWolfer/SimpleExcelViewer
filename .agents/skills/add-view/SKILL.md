@@ -55,7 +55,7 @@ internal class XxxViewModel : BindableBase {
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-	xmlns:icons="http://schemas.rainbowwolfer.com/icons"
+	xmlns:icons="clr-namespace:RW.Icons"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:wpf="RW.Common.WPF"
@@ -76,5 +76,5 @@ internal class XxxViewModel : BindableBase {
 - [ ] ViewModel 继承 `SimpleExcelViewer.Mvvm.BindableBase`，属性采用 `[CallerMemberName]` `GetValue<T>()` / `SetValue(value)`
 - [ ] code-behind 构造函数在 `InitializeComponent();` 后显式设置 `DataContext = new XxxViewModel();`（XAML 仅保留 `d:DataContext`）
 - [ ] 窗口/控件生命周期事件（如 `Loaded`、`PreviewDrop`）直接走原生 WPF 事件处理函数转发给 ViewModel，不引入任何反射 Behavior 库
-- [ ] 图标统一使用 `<icons:IconView .../>` 或 `{icons:Icon ...}`，字号遵守正偶数阶梯
+- [ ] 图标统一使用 `<icons:IconView .../>` 或 `{icons:Icon ...}`（若引用了尚未入库的新图标，执行 `Scripts/Sync Icons.ps1` 从 `RW.Icons` 同步），字号遵守正偶数阶梯
 - [ ] 构建后通过 `wpf_get_binding_errors` 确认 **0 绑定错误**

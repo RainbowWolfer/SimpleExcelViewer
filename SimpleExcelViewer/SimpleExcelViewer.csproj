@@ -24,7 +24,10 @@
 		<PackageReference Include="gong-wpf-dragdrop" Version="4.0.0" />
 		<PackageReference Include="RW.Common" Version="$(RW_Common_Version)" />
 		<PackageReference Include="RW.Common.WPF" Version="$(RW_Common_Version)" />
-		<PackageReference Include="RW.Icons" Version="$(RW_Icons_Version)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="Icons\Generated\Icons.bin" LogicalName="RW.Icons.Icons.bin" />
 	</ItemGroup>
 
 	<!-- 仅在 Debug 下引入双 WPF MCP 进程内自托管探针，Release 零残留 -->

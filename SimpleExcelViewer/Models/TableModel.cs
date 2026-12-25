@@ -40,10 +40,6 @@ public interface ITableModelHost {
 /// 渲染热路径（GetCell）只做数组下标映射与单次 GetCellText，不分配任何集合。
 /// </summary>
 public class TableModel : FastGridModelBase, IDisposable {
-	private static readonly Color SearchActiveBg = Color.FromRgb(254, 240, 138);
-	private static readonly Color SearchActiveFg = Color.FromRgb(113, 63, 18);
-	private static readonly Color SearchActiveBorder = Color.FromRgb(234, 88, 12);
-	private static readonly Color SearchPassiveBg = Color.FromRgb(254, 249, 195);
 	private const int AlignmentSampleRows = 200;
 
 	public ITableData Data { get; }
@@ -364,10 +360,11 @@ public class TableModel : FastGridModelBase, IDisposable {
 
 		string cellText = Data.GetCellText(realDataRow, realDataCol);
 		RenderTextAlignment alignment = GetColumnAlignment(realDataCol);
+		GridPalette palette = ThemeManager.Instance.GridPalette;
 
 		// 1. 当前搜索焦点单元格高亮（最高优先级）
 		if (_matchDataRow == realDataRow && _matchDataCol == realDataCol) {
-			return FastGridCell.CreateText(cellText, alignment, SearchActiveBg, SearchActiveFg, SearchActiveBorder, isBold: true);
+			return FastGridCell.CreateText(cellText, alignment, palette.SearchActiveBg, palette.SearchActiveFg, palette.SearchActiveBorder, isBold: true);
 		}
 
 		Color? bgColor = null;
@@ -376,7 +373,7 @@ public class TableModel : FastGridModelBase, IDisposable {
 		// 2. 搜索词全局视口高亮
 		if (_searchQuery != null && cellText.Length >= _searchQuery.Length
 			&& cellText.Contains(_searchQuery, _searchMatchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase)) {
-			bgColor = SearchPassiveBg;
+			bgColor = palette.SearchPassiveBg;
 		}
 
 		// 3. 正则表达式条件染色（NonBacktracking / 超时保护，绝不卡死渲染线程）

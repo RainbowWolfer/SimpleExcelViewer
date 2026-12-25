@@ -48,6 +48,12 @@ public partial class MainView : UserControl {
 		DropOverlay.Visibility = Visibility.Collapsed;
 	}
 
+	private void StatusFormatButton_Click(object sender, RoutedEventArgs e) {
+		if (DataContext is MainViewModel vm) {
+			vm.SelectedItem?.RaiseOpenAsRequested(sender as UIElement);
+		}
+	}
+
 	public static void RevealFileInExplorer(string path) => MainViewModel.RevealFileInExplorer(path);
 }
 
@@ -86,6 +92,10 @@ internal class MainViewModel(
 	public bool IsLanguageSystem => appSettingsService.Model.AppLanguage == AppLanguage.System;
 	public bool IsLanguageEnglish => appSettingsService.Model.AppLanguage == AppLanguage.English;
 	public bool IsLanguageChinese => appSettingsService.Model.AppLanguage == AppLanguage.ChineseSimplified;
+
+	public bool IsThemeSystem => appSettingsService.Model.AppTheme == AppTheme.System;
+	public bool IsThemeLight => appSettingsService.Model.AppTheme == AppTheme.Light;
+	public bool IsThemeDark => appSettingsService.Model.AppTheme == AppTheme.Dark;
 
 	private bool _sessionSaved;
 
@@ -463,6 +473,20 @@ internal class MainViewModel(
 	private DelegateCommand? toggleFullScreenCommand;
 	public IDelegateCommand ToggleFullScreenCommand => toggleFullScreenCommand ??= new(() => appStatusService.FullScreen = !appStatusService.FullScreen);
 
+	private DelegateCommand<AppTheme>? setThemeCommand;
+	public IDelegateCommand SetThemeCommand => setThemeCommand ??= new(SetTheme);
+	private void SetTheme(AppTheme theme) {
+		appSettingsService.Model.AppTheme = theme;
+		appSettingsService.SaveSettings();
+		ThemeManager.Instance.SetTheme(theme);
+		RaisePropertiesChanged(nameof(IsThemeSystem), nameof(IsThemeLight), nameof(IsThemeDark));
+	}
+
+	private DelegateCommand? quickToggleThemeCommand;
+	public IDelegateCommand QuickToggleThemeCommand => quickToggleThemeCommand ??= new(() => {
+		SetTheme(ThemeManager.Instance.IsDark ? AppTheme.Light : AppTheme.Dark);
+	});
+
 	private DelegateCommand<AppLanguage>? setLanguageCommand;
 	public IDelegateCommand SetLanguageCommand => setLanguageCommand ??= new(SetLanguage);
 	private void SetLanguage(AppLanguage language) {
@@ -491,7 +515,14 @@ internal class MainViewModel(
 	private DelegateCommand? openAppSettingsCommand;
 	public IDelegateCommand OpenAppSettingsCommand => openAppSettingsCommand ??= new(() => {
 		AppSettingsDialogService.ShowOKCancel(this, new AppSettingsDialogParameter());
-		RaisePropertiesChanged(nameof(IsLanguageSystem), nameof(IsLanguageEnglish), nameof(IsLanguageChinese));
+		RaisePropertiesChanged(
+			nameof(IsLanguageSystem),
+			nameof(IsLanguageEnglish),
+			nameof(IsLanguageChinese),
+			nameof(IsThemeSystem),
+			nameof(IsThemeLight),
+			nameof(IsThemeDark)
+		);
 	});
 
 	private DelegateCommand? exitCommand;

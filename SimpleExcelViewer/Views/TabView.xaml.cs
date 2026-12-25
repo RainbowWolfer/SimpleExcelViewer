@@ -24,6 +24,12 @@ public partial class TabView : UserControl {
 
 	public TabView() {
 		InitializeComponent();
+		ThemeManager.ApplyGridTheme(MainFastGridControl);
+		ThemeManager.Instance.ThemeChanged += OnThemeChanged;
+	}
+
+	private void OnThemeChanged() {
+		ThemeManager.ApplyGridTheme(MainFastGridControl);
 	}
 
 	internal void BindTabItemEvents(TabItemViewModel? item) {
@@ -63,6 +69,7 @@ public partial class TabView : UserControl {
 	}
 
 	public void DisposeGrid() {
+		ThemeManager.Instance.ThemeChanged -= OnThemeChanged;
 		BindTabItemEvents(null);
 		MainFastGridControl.Dispose();
 	}
@@ -105,7 +112,15 @@ public partial class TabView : UserControl {
 		}
 	}
 
+	private void GoToPopup_Opened(object sender, EventArgs e) {
+		FocusGoToBox();
+	}
+
 	private void OpenAsButton_Click(object sender, RoutedEventArgs e) {
+		ShowOpenAsMenu(sender as UIElement ?? OpenAsButton);
+	}
+
+	internal void ShowOpenAsMenu(UIElement? target = null) {
 		if (DataContext is TabViewModel vm) {
 			vm.RefreshOpenAsOptions();
 		}
@@ -113,8 +128,8 @@ public partial class TabView : UserControl {
 		if (menu is null) {
 			return;
 		}
-		menu.PlacementTarget = OpenAsButton;
-		menu.Placement = PlacementMode.Bottom;
+		menu.PlacementTarget = target ?? OpenAsButton;
+		menu.Placement = ReferenceEquals(target, OpenAsButton) || target is null ? PlacementMode.Bottom : PlacementMode.Top;
 		menu.DataContext = DataContext;
 		menu.IsOpen = true;
 	}
@@ -191,6 +206,7 @@ internal class TabViewModel(IAppSettingsService appSettingsService) : ViewModelB
 
 		UserControlService.Object.BindTabItemEvents(Parameter);
 		Parameter.ExportRequested += OnExportRequested;
+		Parameter.OpenAsRequested += OnOpenAsRequested;
 		Parameter.Disposed += OnParameterDisposed;
 		await Parameter.LoadAsync();
 		UserControlService.Object.FocusGrid();
@@ -198,9 +214,12 @@ internal class TabViewModel(IAppSettingsService appSettingsService) : ViewModelB
 
 	private void OnExportRequested() => _ = ExportAsync();
 
+	private void OnOpenAsRequested(UIElement? target) => UserControlService.Object.ShowOpenAsMenu(target);
+
 	private void OnParameterDisposed() {
 		if (Parameter is not null) {
 			Parameter.ExportRequested -= OnExportRequested;
+			Parameter.OpenAsRequested -= OnOpenAsRequested;
 			Parameter.Disposed -= OnParameterDisposed;
 		}
 	}

@@ -8,7 +8,6 @@
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:wpf="RW.Common.WPF"
-	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:AppSettingsDialogViewModel}"
 	DataContext="{base:DISource Type=local:AppSettingsDialogViewModel}"
 	Style="{StaticResource DialogStyle}"
@@ -26,14 +25,29 @@
 
 			<GroupBox Padding="8" Header="{l:Loc Settings_General}">
 				<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="8">
-					<wpf:TitleContent Title="{l:Loc Settings_Language}">
-						<ComboBox
-							Height="28"
-							VerticalContentAlignment="Center"
-							ItemTemplate="{StaticResource LocEnumItemTemplate}"
-							ItemsSource="{x:Static local:AppSettingsDialogViewModel.Languages}"
-							SelectedItem="{Binding SelectedLanguage}"/>
-					</wpf:TitleContent>
+					<Grid>
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="*"/>
+							<ColumnDefinition Width="12"/>
+							<ColumnDefinition Width="*"/>
+						</Grid.ColumnDefinitions>
+						<wpf:TitleContent Grid.Column="0" Title="{l:Loc Settings_Language}">
+							<ComboBox
+								Height="28"
+								VerticalContentAlignment="Center"
+								ItemTemplate="{StaticResource LocEnumItemTemplate}"
+								ItemsSource="{x:Static local:AppSettingsDialogViewModel.Languages}"
+								SelectedItem="{Binding SelectedLanguage}"/>
+						</wpf:TitleContent>
+						<wpf:TitleContent Grid.Column="2" Title="{l:Loc Settings_Theme}">
+							<ComboBox
+								Height="28"
+								VerticalContentAlignment="Center"
+								ItemTemplate="{StaticResource LocEnumItemTemplate}"
+								ItemsSource="{x:Static local:AppSettingsDialogViewModel.Themes}"
+								SelectedItem="{Binding SelectedTheme}"/>
+						</wpf:TitleContent>
+					</Grid>
 					<CheckBox Content="{l:Loc Settings_RestoreSession}" IsChecked="{Binding Model.RestoreLastSession}"/>
 					<CheckBox Content="{l:Loc Settings_AllowMultiInstance}" IsChecked="{Binding Model.AllowMultipleInstances}"/>
 				</wpf:SpacingStackPanel>

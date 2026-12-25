@@ -58,6 +58,7 @@ public partial class App : ApplicationBase {
 
 	protected override void BeforeLoadingModules() {
 		base.BeforeLoadingModules();
+		ThemeManager.Instance.SetTheme(AppSettingsService.Model.AppTheme);
 		// 只有当前进程真正要创建主窗口时才启动预读，与容器初始化并行进行
 		TableBookPrefetcher.Start(Environment.GetCommandLineArgs().Skip(1), AppConfig.ValidExtensionsSet);
 #if DEBUG

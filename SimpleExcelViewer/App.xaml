@@ -8,9 +8,8 @@
 	<Application.Resources>
 		<ResourceDictionary>
 			<ResourceDictionary.MergedDictionaries>
-
+				<ResourceDictionary Source="/Resources/Themes/Light.xaml"/>
 				<ResourceDictionary Source="/Resources/Generic.xaml"/>
-
 			</ResourceDictionary.MergedDictionaries>
 		</ResourceDictionary>
 	</Application.Resources>

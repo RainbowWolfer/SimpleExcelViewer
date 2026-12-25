@@ -79,9 +79,11 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	public event Action? RequestFocusFilterBox;
 	public event Action? RequestFocusGrid;
 	public event Action? ExportRequested;
+	public event Action<UIElement?>? OpenAsRequested;
 	public event Action? Disposed;
 
 	public void RaiseExportRequested() => ExportRequested?.Invoke();
+	public void RaiseOpenAsRequested(UIElement? target = null) => OpenAsRequested?.Invoke(target);
 
 	public ObservableCollection<SheetTabViewModel> Sheets { get; } = [];
 	public ObservableCollection<FilterColumnOption> FilterColumnOptions { get; } = [];

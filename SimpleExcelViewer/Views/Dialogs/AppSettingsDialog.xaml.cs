@@ -21,8 +21,10 @@ internal class AppSettingsDialogViewModel(
 	IMapper mapper
 ) : DialogViewModelOkCancel<AppSettingsDialogParameter> {
 	public static IReadOnlyList<AppLanguage> Languages { get; } = [AppLanguage.System, AppLanguage.English, AppLanguage.ChineseSimplified];
+	public static IReadOnlyList<AppTheme> Themes { get; } = [AppTheme.System, AppTheme.Light, AppTheme.Dark];
 
 	private AppLanguage _originalLanguage;
+	private AppTheme _originalTheme;
 	private bool _saved;
 
 	public AppSettingsModel Model {
@@ -43,12 +45,25 @@ internal class AppSettingsDialogViewModel(
 		}
 	}
 
+	/// <summary>主题下拉框即时预览热切换，点取消时恢复原主题。</summary>
+	public AppTheme SelectedTheme {
+		get => GetProperty(() => SelectedTheme);
+		set {
+			if (SetProperty(() => SelectedTheme, value)) {
+				Model.AppTheme = value;
+				ThemeManager.Instance.SetTheme(value);
+			}
+		}
+	}
+
 	protected override void OnInitialized() {
 		base.OnInitialized();
 		DialogTitle = L.Get("Dialog_Settings");
 		Model = mapper.Map<AppSettingsModel>(appSettingsService.Model);
 		_originalLanguage = Enum.IsDefined(Model.AppLanguage) ? Model.AppLanguage : AppLanguage.System;
+		_originalTheme = Enum.IsDefined(Model.AppTheme) ? Model.AppTheme : AppTheme.System;
 		SetProperty(() => SelectedLanguage, _originalLanguage);
+		SetProperty(() => SelectedTheme, _originalTheme);
 	}
 
 	protected override bool OnConfirmed() {
@@ -56,6 +71,7 @@ internal class AppSettingsDialogViewModel(
 			mapper.Map(Model, appSettingsService.Model);
 			appSettingsService.SaveSettings();
 			LocalizationManager.Instance.SetLanguage(Model.AppLanguage);
+			ThemeManager.Instance.SetTheme(Model.AppTheme);
 			_saved = true;
 			return true;
 		} catch (Exception ex) {
@@ -67,8 +83,13 @@ internal class AppSettingsDialogViewModel(
 
 	public override void OnWindowClosed() {
 		base.OnWindowClosed();
-		if (!_saved && LocalizationManager.Instance.Language != _originalLanguage) {
-			LocalizationManager.Instance.SetLanguage(_originalLanguage);
+		if (!_saved) {
+			if (LocalizationManager.Instance.Language != _originalLanguage) {
+				LocalizationManager.Instance.SetLanguage(_originalLanguage);
+			}
+			if (ThemeManager.Instance.Theme != _originalTheme) {
+				ThemeManager.Instance.SetTheme(_originalTheme);
+			}
 		}
 	}
 }

@@ -49,7 +49,7 @@ internal class XxxDialogViewModel : DialogViewModelOkCancel<XxxDialogParameter> 
 
 	protected override void OnInitialized() {
 		base.OnInitialized();
-		DialogTitle = "Configure Xxx";
+		DialogTitle = Localization.L.Get("Dialog_Xxx");
 		EditText = Parameter.InitialValue;
 	}
 

@@ -18,7 +18,8 @@
     - `Localization/`（`LocalizationManager` + `Strings` 中英即时热切换）、`Services/`（含 `ThemeManager` 浅色/深色/跟随系统热切换与 `SessionService` 会话记忆）、`Views/`、`ViewModels/`、`Controls/`、`Resources/`（`Themes/Light.xaml`、`Themes/Dark.xaml`、`Generic.xaml`）。
   - `FastWpfGrid/`：自绘虚拟化只读表格引擎（基于 `max-fast-wpf-grid 1.3.3` 裁剪并做零分配光栅化加速与多点触控支持，**0 外部 NuGet 包依赖**）。
   - `SimpleExcelViewer.Tests/`（xUnit 回归测试）与 `SimpleExcelViewer.Benchmarks/`（50 万行首屏与吞吐基准）。
-  - `Installer/`：Inno Setup 7 多语言 `x64` / `ARM64` 安装与高 DPI 自定义卸载脚本（`Common.iss`、`SimpleExcelViewer.iss`、`SimpleExcelViewer_SingleFile.iss`）。
+  - `Installer/` 与 `Scripts/`：Inno Setup 7 多语言原生 `x64` / `ARM64` 安装与高 DPI 自定义卸载脚本（`Common.iss`、`SimpleExcelViewer.iss`、`CodeDependencies.iss`、`Build Installer.bat`）及四包发布矩阵构建脚本（`Scripts/Build Release Matrix.ps1`）。
+  - `docs/` 与 `.github/workflows/`：中英双语 GitHub Pages 静态官网及 CI、自动四包发版与 Pages 部署流水线。
 - **内部库本地源码路径**（查 API 先看源码，勿凭空编造签名）：
   - `LIBS_ROOT      = C:\Users\RainbowWolfer\source\repos\`
   - `RW_COMMON_ROOT = {LIBS_ROOT}RW.Common\`（含 `RW.Common` / `RW.Common.WPF` / `RW.Base.WPF`）
@@ -46,6 +47,7 @@
 - **View / ViewModel 命名**：功能名 `Xxx` 不含 `View` 后缀 → `XxxView.xaml` + `XxxViewModel`（写在同文件末尾，逻辑庞大时再拆入 `ViewModels/`）；对话框 `XxxDialog.xaml` + `XxxDialogViewModel`（继承 `DialogViewModelOk<T>` / `DialogViewModelOkCancel<T>`，配 `Style="{StaticResource DialogStyle}"`，详见 `add-dialog` skill）。
 - **主窗口关闭**：走 `IApplication.TotalShutdown()`；从 `OriginalSource` / `FocusedElement` 向上找父控件必须使用 `RW.Common.WPF.Helpers.ViewHelper.GetParent`（如排除输入框后响应全局快捷键）。
 - **触屏与拖拽兼容**：启用 `gong-wpf-dragdrop` 的列表必须显式设置 `dd:DragDrop.MinimumHorizontalDragDistance="10"`、`dd:DragDrop.MinimumVerticalDragDistance="10"` 及 `ScrollViewer.PanningMode="VerticalOnly"`。
+- **动态文本防吞下划线**：文件名、列名等可能含 `_` 的动态文本绑定到 `MenuItem`、`CheckBox`、`Label`、`Button` 时，必须用 `<TextBlock Text="{Binding ...}"/>` 承载，防止首个 `_` 被识别为 `AccessKey` 助记符吞掉。
 
 ---
 
@@ -53,6 +55,7 @@
 
 - **XAML 命名空间**：`xmlns:icons="http://schemas.rainbowwolfer.com/icons"`（无需在 `App.xaml` 合并资源字典）。
 - **使用规范**：
-  - 常规界面使用 `<icons:IconView Icon="Search_Regular" FontSize="14"/>` 或多色图标 `Table_Color` / `Warning_Color`。
-  - 菜单项统一使用 `Icon="{icons:Icon Folder_Regular}"`。
+  - 常规界面使用 `<icons:IconView Icon="Search_Regular" FontSize="14"/>`（未设尺寸时默认 `24px` 像素网格居中）或多色图标 `Table_Color` / `Warning_Color`。
+  - 菜单项统一使用 `Icon="{icons:Icon Folder_Regular}"`（默认命中 `16px` 锐利网格，不撑大菜单项）。
+  - 软件品牌 Logo（`AppLogoControl` / `Icon.ico`）仅用于窗口标题栏、主页空状态徽标与“关于”弹窗；最近文件列表、文件标签页统一按文件扩展名使用 `RW.Icons` 类型图标。
   - **严禁**引入 `.ttf` 字体图标文件或手写 `&#xExxx;` Unicode 字符。

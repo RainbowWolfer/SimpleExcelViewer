@@ -365,6 +365,63 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		AdjustScrollbars();
 	}
 
+	private int ComputeDefaultRowHeaderLogicalWidth() {
+		int widthLogical = _hostRowHeaderWidthLogical;
+		if (_model != null && _modelRowCount > 0) {
+			int content = Wider(0, _model.GetRowHeader(this, _modelRowCount - 1));
+			int requiredLogical = ClampSize(
+				LogicalPixels(content) + (RowHeaderAutoPadding * 2),
+				OrDefault(RowHeaderAutoMinWidth, FastGridConfig.DefaultMinWidth),
+				OrDefault(RowHeaderAutoMaxWidth, FastGridConfig.DefaultMaxWidth)
+			);
+			if (requiredLogical > widthLogical) {
+				widthLogical = requiredLogical;
+			}
+		}
+		return widthLogical;
+	}
+
+	private void EnsureRowHeaderFitsDigits() {
+		if (_model == null || _modelRowCount <= 0 || _model.Layout?.RowHeaderWidth != null) {
+			return;
+		}
+
+		int requiredLogical = ComputeDefaultRowHeaderLogicalWidth();
+		int requiredDevice = DevicePixels(requiredLogical);
+		if (requiredDevice > RowHeaderWidth) {
+			_applyingLayout = true;
+			try {
+				RowHeaderWidth = requiredLogical;
+			} finally {
+				_applyingLayout = false;
+			}
+		}
+	}
+
+	private void GrowAutoColumnsForTailRow() {
+		if (_drawBuffer == null || _model == null || _modelRowCount <= 0 || _modelColumnCount <= 0) {
+			return;
+		}
+
+		int lastRow = _modelRowCount - 1;
+		Dictionary<int, int>? manualWidths = _model.Layout?.ColumnWidths;
+		bool grew = false;
+		for (int col = 0; col < _modelColumnCount; col++) {
+			if (manualWidths != null && manualWidths.ContainsKey(col)) {
+				continue;
+			}
+			int prev = _columnSizes.GetSizeByModelIndex(col);
+			int next = ColumnWidthFromContent(col, GetCellContentWidth(_model.GetCell(this, lastRow, col), _columnSizes.MaxSize));
+			if (next > prev) {
+				_columnSizes.PutSizeOverride(col, next);
+				grew = true;
+			}
+		}
+		if (grew) {
+			_columnSizes.BuildIndex();
+		}
+	}
+
 	public void NotifyRefresh(NotifyRefreshParameter? parameter = null) {
 		if (hasDisposed) {
 			return;
@@ -396,6 +453,8 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 
 		if (parameter.RecountColumnWidths) {
 			RecountColumnWidths();
+		} else if (isProgressiveRowAppend) {
+			GrowAutoColumnsForTailRow();
 		}
 		RecountRowHeights();
 
@@ -404,6 +463,7 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 			FixScrollPosition();
 			ApplyLayout();
 		} else {
+			EnsureRowHeaderFitsDigits();
 			AdjustScrollBarPositions();
 		}
 		InvalidateAll();
@@ -912,6 +972,7 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 
 	public void AutoColumnWidth() {
 		UpdateSeriesCounts();
+		EnsureRowHeaderFitsDigits();
 		RecountColumnWidths();
 		RememberAllColumnWidths();
 		RecountRowHeights();
@@ -964,7 +1025,7 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		_applyingLayout = true;
 		try {
 			FastGridLayout layout = _model.Layout;
-			RowHeaderWidth = layout.RowHeaderWidth ?? _hostRowHeaderWidthLogical;
+			RowHeaderWidth = layout.RowHeaderWidth ?? ComputeDefaultRowHeaderLogicalWidth();
 
 			Dictionary<int, int>? widths = layout.ColumnWidths;
 			if (widths != null) {

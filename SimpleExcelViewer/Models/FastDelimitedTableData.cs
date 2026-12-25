@@ -8,18 +8,39 @@ using System.Text;
 namespace SimpleExcelViewer.Models;
 
 /// <summary>
-/// 零小对象碎片、基于 64 位扁平页式切片 + SIMD SearchValues + 多核并行分块的极速 CSV/TSV 数据表。
+/// 零小对象碎片、基于 64 位扁平页式切片 + SIMD SearchValues + 多核并行分块 + 只读 MemoryMappedFile 零拷贝支撑的极速 CSV/TSV 数据表。
 /// 每个单元格仅占用连续数组中的 8 字节 ulong：
 /// - Bits 0..31  (32 bits): Chunk 内字节起始偏移 Start
 /// - Bits 32..62 (31 bits): 字节长度 Length
 /// - Bit 63      (1 bit)  : 是否包含需要反转义的 "" 双引号 (HasEscapedQuote)
-/// 超出页步长（表头列数）的字段写入页内溢出表，列数随数据自动增长，绝不静默丢弃。
+/// 大文件通过多个 64 位文件偏移窗口映射到同一 MemoryMappedByteSource，既消除数 GB 托管 byte[] 分配，又天然突破 2 GB 单数组 32 位下标上限。
 /// </summary>
 public sealed class FastDelimitedTableData : ITableData {
 	private const ulong EscapedQuoteFlag = 1UL << 63;
 	internal const int PageShift = 14; // 每页 16384 行
 	internal const int PageSize = 1 << PageShift;
 	private const int PageMask = PageSize - 1;
+
+	internal readonly struct ByteChunk {
+		public readonly byte[]? Managed;
+		public readonly MemoryMappedByteSource? Mapped;
+		public readonly long MappedOffset;
+		public readonly int Length;
+
+		public ByteChunk(byte[] managed) {
+			Managed = managed;
+			Mapped = null;
+			MappedOffset = 0;
+			Length = managed.Length;
+		}
+
+		public ByteChunk(MemoryMappedByteSource mapped, long mappedOffset, int length) {
+			Managed = null;
+			Mapped = mapped;
+			MappedOffset = mappedOffset;
+			Length = length;
+		}
+	}
 
 	public sealed class RowPage(int stride, int capacity) {
 		public readonly int Stride = stride;
@@ -44,16 +65,19 @@ public sealed class FastDelimitedTableData : ITableData {
 	private readonly byte _delimiterByte;
 	private readonly SearchValues<byte> _unquotedScanValues;
 	private readonly Lock _publishLock = new();
+	private readonly List<MemoryMappedByteSource> _ownedMappings = [];
 
 	private string[] _columnNames = [];
 	private int _stride;
-	private byte[][] _chunks;
+	private ByteChunk[] _chunks;
 	private int _chunkCount;
 	private RowPage[] _pages;
 	private int _pageCount;
 	private volatile int _rowCount;
 	private volatile bool _isLoading;
 	private volatile bool _isCompleted;
+	private volatile bool _hasMemoryMapping;
+	private bool _isDisposed;
 
 	public string SheetName { get; }
 	public int RowCount => _rowCount;
@@ -62,6 +86,7 @@ public sealed class FastDelimitedTableData : ITableData {
 	public bool IsCompleted => _isCompleted;
 	public Encoding Encoding => _encoding;
 	internal int Stride => _stride;
+	internal bool IsMemoryMapped => _hasMemoryMapping;
 
 	public event Action? RowsChanged;
 
@@ -71,7 +96,7 @@ public sealed class FastDelimitedTableData : ITableData {
 		_isAsciiCompatible = encoding.IsSingleByte || encoding.CodePage is 65001 or 54936 or 936 or 932 or 949 or 950 or 20127;
 		_delimiterByte = (byte)delimiter;
 		_unquotedScanValues = SearchValues.Create([_delimiterByte, (byte)'\r', (byte)'\n']);
-		_chunks = new byte[16][];
+		_chunks = new ByteChunk[16];
 		_pages = new RowPage[32];
 		_isLoading = true;
 	}
@@ -94,10 +119,37 @@ public sealed class FastDelimitedTableData : ITableData {
 
 	public static string DefaultColumnName(int index) => $"Column {index + 1}";
 
-	public int RegisterChunk(byte[] chunk) {
+	internal bool TryAttachMemoryMapping(MemoryMappedByteSource source) {
+		bool disposed;
 		lock (_publishLock) {
+			disposed = _isDisposed;
+			if (!disposed) {
+				_ownedMappings.Add(source);
+				_hasMemoryMapping = true;
+			}
+		}
+		if (disposed) {
+			source.Dispose();
+			return false;
+		}
+		return true;
+	}
+
+	public int RegisterChunk(byte[] chunk) {
+		return RegisterChunkCore(new ByteChunk(chunk));
+	}
+
+	internal int RegisterMappedChunk(MemoryMappedByteSource source, long fileOffset, int length) {
+		return RegisterChunkCore(new ByteChunk(source, fileOffset, length));
+	}
+
+	private int RegisterChunkCore(ByteChunk chunk) {
+		lock (_publishLock) {
+			if (_isDisposed) {
+				return -1;
+			}
 			if (_chunkCount == _chunks.Length) {
-				byte[][] next = new byte[_chunks.Length * 2][];
+				ByteChunk[] next = new ByteChunk[_chunks.Length * 2];
 				Array.Copy(_chunks, next, _chunkCount);
 				_chunks = next;
 			}
@@ -114,7 +166,7 @@ public sealed class FastDelimitedTableData : ITableData {
 	public void UnregisterChunk(int chunkId) {
 		lock (_publishLock) {
 			if (chunkId == _chunkCount - 1) {
-				_chunks[chunkId] = [];
+				_chunks[chunkId] = default;
 				_chunkCount--;
 			}
 		}
@@ -261,9 +313,9 @@ public sealed class FastDelimitedTableData : ITableData {
 	}
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
-	private bool TryGetPacked(int row, int column, out ulong packed, out byte[] chunk) {
+	private bool TryGetPacked(int row, int column, out ulong packed, out ByteChunk chunk) {
 		packed = 0;
-		chunk = [];
+		chunk = default;
 		if ((uint)row >= (uint)_rowCount || column < 0) {
 			return false;
 		}
@@ -298,22 +350,41 @@ public sealed class FastDelimitedTableData : ITableData {
 		if (((packed >> 32) & 0x7FFFFFFFUL) == 0) {
 			return false;
 		}
-		byte[][] chunks = _chunks;
+		ByteChunk[] chunks = _chunks;
 		int chunkId = page.RowChunkIds[rowInPage];
 		if ((uint)chunkId >= (uint)chunks.Length) {
 			return false;
 		}
 		chunk = chunks[chunkId];
-		return true;
+		return chunk.Length > 0;
 	}
 
 	public string GetCellText(int row, int column) {
-		if (!TryGetPacked(row, column, out ulong packed, out byte[] chunk)) {
+		if (!TryGetPacked(row, column, out ulong packed, out ByteChunk chunk)) {
 			return string.Empty;
 		}
 		int length = (int)((packed >> 32) & 0x7FFFFFFFUL);
 		int start = (int)(packed & 0xFFFFFFFFUL);
-		string decoded = _encoding.GetString(chunk, start, length);
+		if (start < 0 || (long)start + length > chunk.Length) {
+			return string.Empty;
+		}
+
+		string decoded;
+		if (chunk.Managed is byte[] managed) {
+			decoded = _encoding.GetString(managed, start, length);
+		} else if (chunk.Mapped is MemoryMappedByteSource mapped) {
+			if (!mapped.TryAcquireSlice(chunk.MappedOffset + start, length, out ReadOnlySpan<byte> span, out int stripe)) {
+				return string.Empty;
+			}
+			try {
+				decoded = _encoding.GetString(span);
+			} finally {
+				mapped.ReleaseSlice(stripe);
+			}
+		} else {
+			return string.Empty;
+		}
+
 		if ((packed & EscapedQuoteFlag) != 0) {
 			return decoded.Replace("\"\"", "\"");
 		}
@@ -321,35 +392,68 @@ public sealed class FastDelimitedTableData : ITableData {
 	}
 
 	/// <summary>
-	/// 零分配数值解析：ASCII 兼容编码下直接在原始字节上用 Utf8Parser 解析，避免为排序 / 统计创建千万个临时字符串。
+	/// 零分配数值解析：ASCII 兼容编码下直接在原始字节（含只读内存映射页）上用 Utf8Parser 解析，避免为排序 / 统计创建千万个临时字符串。
 	/// </summary>
 	public bool TryGetCellNumber(int row, int column, out double value) {
 		value = 0;
-		if (!TryGetPacked(row, column, out ulong packed, out byte[] chunk)) {
+		if (!TryGetPacked(row, column, out ulong packed, out ByteChunk chunk)) {
 			return false;
 		}
 		int length = (int)((packed >> 32) & 0x7FFFFFFFUL);
 		int start = (int)(packed & 0xFFFFFFFFUL);
+		if (start < 0 || (long)start + length > chunk.Length) {
+			return false;
+		}
+
 		if (_isAsciiCompatible && (packed & EscapedQuoteFlag) == 0) {
-			ReadOnlySpan<byte> span = chunk.AsSpan(start, length).Trim((byte)' ');
-			if (span.IsEmpty) {
-				return false;
-			}
-			if (Utf8Parser.TryParse(span, out value, out int consumed) && consumed == span.Length) {
-				return double.IsFinite(value);
-			}
-			if (span.IndexOfAnyExceptInRange((byte)0x20, (byte)0x7E) >= 0) {
-				return false;
+			if (chunk.Managed is byte[] managed) {
+				if (TryParseAsciiNumberSpan(managed.AsSpan(start, length), out value, out bool definitiveResult)) {
+					return definitiveResult;
+				}
+			} else if (chunk.Mapped is MemoryMappedByteSource mapped) {
+				if (!mapped.TryAcquireSlice(chunk.MappedOffset + start, length, out ReadOnlySpan<byte> mappedSpan, out int stripe)) {
+					return false;
+				}
+				bool handled;
+				bool definitive;
+				try {
+					handled = TryParseAsciiNumberSpan(mappedSpan, out value, out definitive);
+				} finally {
+					mapped.ReleaseSlice(stripe);
+				}
+				if (handled) {
+					return definitive;
+				}
 			}
 		}
 		return CellValueParser.TryParseNumber(GetCellText(row, column), out value);
+	}
+
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	private static bool TryParseAsciiNumberSpan(ReadOnlySpan<byte> rawSpan, out double value, out bool result) {
+		value = 0;
+		ReadOnlySpan<byte> span = rawSpan.Trim((byte)' ');
+		if (span.IsEmpty) {
+			result = false;
+			return true;
+		}
+		if (Utf8Parser.TryParse(span, out value, out int consumed) && consumed == span.Length) {
+			result = double.IsFinite(value);
+			return true;
+		}
+		if (span.IndexOfAnyExceptInRange((byte)0x20, (byte)0x7E) >= 0) {
+			result = false;
+			return true;
+		}
+		result = false;
+		return false;
 	}
 
 	/// <summary>
 	/// 构建整行字节级搜索预筛器：保证零漏检（返回 false 的行一定不含关键词），命中行再逐格解码精确比较。
 	/// </summary>
 	public Func<int, bool>? CreateRowPrefilter(string query, bool matchCase) {
-		if (string.IsNullOrEmpty(query) || query.Contains('"') || !_isAsciiCompatible && _encoding.CodePage != 65001) {
+		if (string.IsNullOrEmpty(query) || query.Contains('"') || (!_isAsciiCompatible && _encoding.CodePage != 65001)) {
 			return null;
 		}
 
@@ -365,10 +469,7 @@ public sealed class FastDelimitedTableData : ITableData {
 
 		if (required is { Length: > 0 }) {
 			byte[] pattern = required;
-			return row => {
-				ReadOnlySpan<byte> span = GetRowSpan(row);
-				return span.IsEmpty || span.IndexOf(pattern) >= 0;
-			};
+			return row => RowMatchesExactBytes(row, pattern);
 		}
 
 		if (!IsPureAscii(query)) {
@@ -382,38 +483,76 @@ public sealed class FastDelimitedTableData : ITableData {
 			upper[i] = (byte)char.ToUpperInvariant(query[i]);
 		}
 		SearchValues<byte> first = lower[0] == upper[0] ? SearchValues.Create([lower[0]]) : SearchValues.Create([lower[0], upper[0]]);
-		return row => {
-			ReadOnlySpan<byte> span = GetRowSpan(row);
-			return span.IsEmpty || RowContainsAsciiIgnoreCase(span, first, lower, upper);
-		};
+		return row => RowMatchesAsciiIgnoreCase(row, first, lower, upper);
 	}
 
-	private ReadOnlySpan<byte> GetRowSpan(int row) {
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	private bool TryGetRowLocation(int row, out ByteChunk chunk, out int start, out int len) {
+		chunk = default;
+		start = 0;
+		len = 0;
 		if ((uint)row >= (uint)_rowCount) {
-			return default;
+			return false;
 		}
 		RowPage[] pages = _pages;
 		int pageIndex = row >> PageShift;
 		if ((uint)pageIndex >= (uint)pages.Length) {
-			return default;
+			return false;
 		}
 		RowPage? page = pages[pageIndex];
 		int rowInPage = row & PageMask;
 		if (page is null || rowInPage >= page.Count) {
-			return default;
+			return false;
 		}
-		byte[][] chunks = _chunks;
+		ByteChunk[] chunks = _chunks;
 		int chunkId = page.RowChunkIds[rowInPage];
 		if ((uint)chunkId >= (uint)chunks.Length) {
-			return default;
+			return false;
 		}
-		byte[] chunk = chunks[chunkId];
-		int start = page.RowStartOffsets[rowInPage];
-		int len = page.RowByteLengths[rowInPage];
-		if (start + len > chunk.Length) {
-			return default;
+		chunk = chunks[chunkId];
+		start = page.RowStartOffsets[rowInPage];
+		len = page.RowByteLengths[rowInPage];
+		return start >= 0 && len > 0 && (long)start + len <= chunk.Length;
+	}
+
+	private bool RowMatchesExactBytes(int row, byte[] pattern) {
+		if (!TryGetRowLocation(row, out ByteChunk chunk, out int start, out int len)) {
+			return true;
 		}
-		return chunk.AsSpan(start, len);
+		if (chunk.Managed is byte[] managed) {
+			return managed.AsSpan(start, len).IndexOf(pattern) >= 0;
+		}
+		if (chunk.Mapped is MemoryMappedByteSource mapped) {
+			if (!mapped.TryAcquireSlice(chunk.MappedOffset + start, len, out ReadOnlySpan<byte> span, out int stripe)) {
+				return false;
+			}
+			try {
+				return span.IndexOf(pattern) >= 0;
+			} finally {
+				mapped.ReleaseSlice(stripe);
+			}
+		}
+		return true;
+	}
+
+	private bool RowMatchesAsciiIgnoreCase(int row, SearchValues<byte> first, byte[] lower, byte[] upper) {
+		if (!TryGetRowLocation(row, out ByteChunk chunk, out int start, out int len)) {
+			return true;
+		}
+		if (chunk.Managed is byte[] managed) {
+			return RowContainsAsciiIgnoreCase(managed.AsSpan(start, len), first, lower, upper);
+		}
+		if (chunk.Mapped is MemoryMappedByteSource mapped) {
+			if (!mapped.TryAcquireSlice(chunk.MappedOffset + start, len, out ReadOnlySpan<byte> span, out int stripe)) {
+				return false;
+			}
+			try {
+				return RowContainsAsciiIgnoreCase(span, first, lower, upper);
+			} finally {
+				mapped.ReleaseSlice(stripe);
+			}
+		}
+		return true;
 	}
 
 	private static string LongestCaselessRun(string s) {
@@ -557,21 +696,33 @@ public sealed class FastDelimitedTableData : ITableData {
 		return (result, pos);
 	}
 
+	public ParseResult ParseChunkSlice(int chunkId, byte[] chunk, int sliceStart, int sliceEnd, bool allowIncompleteTail, int firstPageCapacity = PageSize) {
+		return ParseChunkSlice(chunkId, chunk.AsSpan(0, sliceEnd), sliceStart, sliceEnd, allowIncompleteTail, firstPageCapacity);
+	}
+
 	/// <summary>
-	/// SIMD 加速 RFC 4180 数据区块解析器（可安全在任意线程 / 多核 Parallel.For 中无锁独立运行）。
+	/// SIMD 加速 RFC 4180 数据区块解析器（可直接在托管数组或只读内存映射 Span 上无锁多核并行运行）。
 	/// allowIncompleteTail 为 true 时，末尾未以换行结束的行（包括以 \r 结尾、可能紧跟 \n 的行）不提交，
 	/// 由 ConsumedEnd 告知调用方从哪里续接，彻底摆脱依赖引号奇偶性猜测块边界。
 	/// </summary>
-	public ParseResult ParseChunkSlice(int chunkId, byte[] chunk, int sliceStart, int sliceEnd, bool allowIncompleteTail, int firstPageCapacity = PageSize) {
+	public ParseResult ParseChunkSlice(
+		int chunkId,
+		ReadOnlySpan<byte> chunkSpan,
+		int sliceStart,
+		int sliceEnd,
+		bool allowIncompleteTail,
+		int firstPageCapacity = PageSize,
+		CancellationToken token = default
+	) {
 		List<RowPage> pages = [];
 		int stride = _stride;
-		if (stride <= 0 || sliceStart >= sliceEnd) {
+		if (stride <= 0 || sliceStart >= sliceEnd || sliceEnd > chunkSpan.Length) {
 			return new ParseResult(pages, sliceStart, false, 0, 0);
 		}
 
 		byte delimiter = _delimiterByte;
 		SearchValues<byte> unquotedStops = _unquotedScanValues;
-		ReadOnlySpan<byte> buffer = chunk.AsSpan(0, sliceEnd);
+		ReadOnlySpan<byte> buffer = chunkSpan[..sliceEnd];
 
 		RowPage currentPage = new(stride, Math.Clamp(firstPageCapacity, 64, PageSize));
 		pages.Add(currentPage);
@@ -584,6 +735,10 @@ public sealed class FastDelimitedTableData : ITableData {
 		List<ulong>? overflowScratch = null;
 
 		while (pos < sliceEnd) {
+			if ((totalRows & 1023) == 0 && token.IsCancellationRequested) {
+				break;
+			}
+
 			// 跳过文件末尾纯空行
 			if (pos == sliceEnd - 1 && (buffer[pos] == (byte)'\r' || buffer[pos] == (byte)'\n')) {
 				if (!allowIncompleteTail || buffer[pos] == (byte)'\n') {
@@ -772,12 +927,21 @@ public sealed class FastDelimitedTableData : ITableData {
 	}
 
 	public void Dispose() {
+		MemoryMappedByteSource[] mappings;
 		lock (_publishLock) {
+			_isDisposed = true;
 			_chunks = [];
 			_pages = [];
 			_chunkCount = 0;
 			_pageCount = 0;
 			_rowCount = 0;
+			_hasMemoryMapping = false;
+			mappings = _ownedMappings.Count > 0 ? [.. _ownedMappings] : [];
+			_ownedMappings.Clear();
+		}
+
+		for (int i = 0; i < mappings.Length; i++) {
+			mappings[i].Dispose();
 		}
 	}
 }

@@ -254,11 +254,21 @@ public class SeriesSizes : IDisposable
 	{
 		if (sourceScrollIndex < targetScrollIndex)
 		{
-			return -Enumerable.Range(sourceScrollIndex, targetScrollIndex - sourceScrollIndex).Select(GetSizeByScrollIndex).Sum();
+			int sum = 0;
+			for (int i = sourceScrollIndex; i < targetScrollIndex; i++)
+			{
+				sum += GetSizeByScrollIndex(i);
+			}
+			return -sum;
 		}
 		else
 		{
-			return Enumerable.Range(targetScrollIndex, sourceScrollIndex - targetScrollIndex).Select(GetSizeByScrollIndex).Sum();
+			int sum = 0;
+			for (int i = targetScrollIndex; i < sourceScrollIndex; i++)
+			{
+				sum += GetSizeByScrollIndex(i);
+			}
+			return sum;
 		}
 	}
 

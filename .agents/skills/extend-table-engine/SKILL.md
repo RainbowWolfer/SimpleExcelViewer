@@ -30,9 +30,9 @@ description: >-
 
 ### 2. 内存布局规范（拒绝百万小对象碎片）
 - **禁止**为每一行分配独立的 `string[]`、`object[]` 或 `CellSlice[]` 存入百万行 `List`（100 万行会产生数百万个 GC 引用对象头）。
-- **推荐页式扁平数组（Paged Flat Arrays）**：
-  - 文本字节流格式（如 CSV / TSV / JSONL）：参考 `FastDelimitedTableData`，按 `32 MB` 行对齐 `byte[]` 块存储原始字节，每 `16,384` 行组成一个 `RowPage`，用单个连续 `ulong[PageSize * ColumnCount]` 打包 `(Start, Length, Flags)`，仅在 `GetCellText(row, col)` 被可视区调用时按需解码。
-  - 结构化反序列化格式（如 Excel / Parquet / SQLite）：参考 `StringPageTableData`，按 `4,096` 行一页存入一维扁平 `string[PageSize * ColumnCount]`，并对长度 `<= 32` 的高频重复字符串做局部哈希池去重。
+- **推荐页式扁平数组（Paged Flat Arrays）与只读虚拟内存映射（Zero-Copy MMF）**：
+  - 文本字节流格式（如 CSV / TSV）：参考 `FastDelimitedTableData` + `MemoryMappedByteSource`，大文件（默认 `>= 16 MB` 且非 UTF-16/UTF-32 转码）直接以 `FileShare.ReadWrite | FileShare.Delete` 建立 64 位只读 `MemoryMappedFile`，按 64 MB 零拷贝窗口登记 `ByteChunk`（天然突破单数组 2 GiB 下标限制且零托管 LOH `byte[]` 拷贝），小文件与 `FollowTail` 增量尾部走托管 `byte[]` 块；每 `16,384` 行组成一个 `RowPage`，用单个连续 `ulong[PageSize * ColumnCount]` 打包 `(Start, Length, Flags)`，仅在 `GetCellText(row, col)` 被可视区调用时按需解码。访问非托管映射切片必须走 `MemoryMappedByteSource.TryAcquireSlice` / `ReleaseSlice` 分片引用计数作用域，严禁将映射 `ReadOnlySpan<byte>` 泄露到作用域之外。
+  - 结构化反序列化格式（如 Excel / JSONL / Parquet / SQLite）：参考 `StringPageTableData` 与 `JsonLinesBookLoader`，按 `4,096` 行一页存入页式行表，并对高频短 ASCII 字符串与小整数做池化去重。
 - **接入步骤清单**：
   1. 实现 `ITableData`（包含 `GetCellText` 与极速 `TryFindNext` 搜索预筛）。
   2. 在 `TableBookLoader.OpenInstantAsync` 按扩展名分发。

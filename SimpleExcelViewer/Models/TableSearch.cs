@@ -61,7 +61,7 @@ public static class TableSearch {
 		if (totalSteps > 0) {
 			int blockRows = BlockRows;
 			int blocks = (totalSteps + blockRows - 1) / blockRows;
-			int window = Math.Max(1, Environment.ProcessorCount);
+			int window = Math.Max(1, Environment.ProcessorCount * 4);
 			for (int b0 = 0; b0 < blocks; b0 += window) {
 				token.ThrowIfCancellationRequested();
 				int bEnd = Math.Min(blocks, b0 + window);

@@ -262,6 +262,7 @@ foreach ($a in $architectures) {
 		-p:SelfContained=true `
 		-p:PublishSingleFile=true `
 		-p:PublishReadyToRun=true `
+		-p:PublishReadyToRunComposite=true `
 		-p:IncludeNativeLibrariesForSelfExtract=true `
 		-p:EnableCompressionInSingleFile=true `
 		-warnaserror `

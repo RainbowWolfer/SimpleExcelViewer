@@ -405,8 +405,188 @@ public sealed class TableEngineTests : IDisposable {
 			}
 		}
 
-		public void SetSilentCounter(int value) {
+		internal void SetSilentCounter(int value) {
 			_ = SetValue(value, nameof(Counter));
+		}
+	}
+
+	[Fact]
+	public async Task MemoryMappedDelimitedEngine_HandlesMultiWindowRfc4180SearchSortTailAppendAndImmediateRelease() {
+		int oldPreview = TableBookLoader.FirstScreenPreviewBytes;
+		long oldMmfThreshold = TableBookLoader.MemoryMapThresholdBytes;
+		int oldMappedWindow = TableBookLoader.MappedWindowTargetBytes;
+		int oldChunk = TableBookLoader.ChunkTargetBytes;
+		int oldParallel = TableBookLoader.ParallelThresholdBytes;
+
+		TableBookLoader.FirstScreenPreviewBytes = 4 * 1024;
+		TableBookLoader.MemoryMapThresholdBytes = 8 * 1024;
+		TableBookLoader.MappedWindowTargetBytes = 32 * 1024;
+		TableBookLoader.ChunkTargetBytes = 32 * 1024;
+		TableBookLoader.ParallelThresholdBytes = 8 * 1024;
+		try {
+			const int rowCount = 35000;
+			StringBuilder sb = new(rowCount * 64);
+			sb.Append("id,region,comment,amount\r\n");
+			for (int i = 0; i < rowCount - 1; i++) {
+				if (i % 7 == 0) {
+					sb.Append(i).Append(",华东-").Append(i % 8).Append(",\"跨行备注\n第").Append(i).Append("单 \"\"加急\"\"\",")
+						.Append((i * 1.25).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
+				} else {
+					sb.Append(i).Append(",APAC-").Append(i % 16).Append(",normal shipment record,")
+						.Append((i * 0.5).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)).Append("\r\n");
+				}
+			}
+			// 最后一行故意不带换行符，测试内存映射文件尾随未完成行的续接修正
+			sb.Append(rowCount - 1).Append(",TAIL-0,partial_tail");
+
+			string path = WriteFile("mmf_full.csv", sb.ToString(), new UTF8Encoding(false));
+			using (ITableBook book = await LoadFullyAsync(path)) {
+				FastDelimitedTableData sheet = Assert.IsType<FastDelimitedTableData>(Assert.Single(book.Sheets));
+				Assert.True(sheet.IsMemoryMapped);
+				Assert.Equal(rowCount, sheet.RowCount);
+				Assert.Equal("跨行备注\n第0单 \"加急\"", sheet.GetCellText(0, 2));
+				Assert.Equal("跨行备注\n第24500单 \"加急\"", sheet.GetCellText(24500, 2));
+				Assert.Equal("partial_tail", sheet.GetCellText(rowCount - 1, 2));
+				Assert.Equal(string.Empty, sheet.GetCellText(rowCount - 1, 3));
+
+				// 整行字节预筛（精确字节 + ASCII 忽略大小写）+ 零分配数值解析排序
+				SearchHit? cjkHit = TableSearch.FindNext(sheet, "第34993单", true, [0, 1, 2, 3], null, 0, -1, true, false, CancellationToken.None);
+				Assert.Equal(new SearchHit(34993, 2), cjkHit);
+
+				SearchHit? asciiHit = TableSearch.FindNext(sheet, "partial_TAIL", false, [0, 1, 2, 3], null, 0, -1, true, false, CancellationToken.None);
+				Assert.Equal(new SearchHit(rowCount - 1, 2), asciiHit);
+
+				Assert.True(sheet.TryGetCellNumber(200, 3, out double numVal));
+				Assert.Equal(100.0, numVal, 3);
+
+				int[] sortedDesc = TableSearch.Sort(sheet, 3, ascending: false, null, CancellationToken.None);
+				Assert.Equal(34993, sortedDesc[0]); // 34993 * 1.25 = 43741.25 为最大数值，未填金额的末行排在最后
+				Assert.Equal(rowCount - 1, sortedDesc[^1]);
+
+				// 在映射保持打开期间向文件末尾追加完成上一行并新增一行
+				File.AppendAllText(path, "_completed,88888.50\r\n35000,DELTA-1,appended_while_mapped,99999.75\r\n", new UTF8Encoding(false));
+				TailAppendResult tailRes = await book.TryAppendNewDataAsync(CancellationToken.None);
+				Assert.Equal(TailAppendResult.Appended, tailRes);
+				Assert.Equal(rowCount + 1, sheet.RowCount);
+				Assert.Equal("partial_tail_completed", sheet.GetCellText(rowCount - 1, 2));
+				Assert.Equal("88888.50", sheet.GetCellText(rowCount - 1, 3));
+				Assert.Equal("appended_while_mapped", sheet.GetCellText(rowCount, 2));
+				Assert.True(sheet.TryGetCellNumber(rowCount, 3, out double deltaNum));
+				Assert.Equal(99999.75, deltaNum, 3);
+			}
+
+			// Dispose 返回后内核映射句柄必须已同步彻底释放，允许立即截断与删除
+			using (FileStream truncateCheck = new(path, FileMode.Truncate, FileAccess.Write, FileShare.None)) {
+				Assert.Equal(0, truncateCheck.Length);
+			}
+			File.Delete(path);
+			Assert.False(File.Exists(path));
+		} finally {
+			TableBookLoader.FirstScreenPreviewBytes = oldPreview;
+			TableBookLoader.MemoryMapThresholdBytes = oldMmfThreshold;
+			TableBookLoader.MappedWindowTargetBytes = oldMappedWindow;
+			TableBookLoader.ChunkTargetBytes = oldChunk;
+			TableBookLoader.ParallelThresholdBytes = oldParallel;
+		}
+	}
+
+	[Fact]
+	public async Task MemoryMappedDisposeMidIndexingAndConcurrentReads_NeverFaultsOrLeaksHandle() {
+		int oldPreview = TableBookLoader.FirstScreenPreviewBytes;
+		long oldMmfThreshold = TableBookLoader.MemoryMapThresholdBytes;
+		int oldMappedWindow = TableBookLoader.MappedWindowTargetBytes;
+		int oldParallel = TableBookLoader.ParallelThresholdBytes;
+
+		TableBookLoader.FirstScreenPreviewBytes = 4 * 1024;
+		TableBookLoader.MemoryMapThresholdBytes = 4 * 1024;
+		TableBookLoader.MappedWindowTargetBytes = 64 * 1024;
+		TableBookLoader.ParallelThresholdBytes = 8 * 1024;
+		try {
+			const int rowCount = 90000;
+			StringBuilder sb = new(rowCount * 56);
+			sb.Append("id,tag,payload,score\r\n");
+			for (int i = 0; i < rowCount; i++) {
+				sb.Append(i).Append(",TAG_").Append(i % 32).Append(",\"payload text #").Append(i).Append("\",").Append(i * 3).Append("\r\n");
+			}
+			string path = WriteFile("mmf_race.csv", sb.ToString(), new UTF8Encoding(false));
+
+			for (int round = 0; round < 12; round++) {
+				ITableBook book = await TableBookLoader.OpenAsync(path);
+				ITableData sheet = book.Sheets[0];
+				using CancellationTokenSource readerCts = new();
+				CancellationToken readerToken = readerCts.Token;
+
+				Task readerTask = Task.Run(() => {
+					int iter = 0;
+					while (!readerToken.IsCancellationRequested) {
+						int currentRows = sheet.RowCount;
+						if (currentRows > 0) {
+							int r = (iter * 997) % currentRows;
+							_ = sheet.GetCellText(r, 2);
+							_ = sheet.TryGetCellNumber(r, 3, out _);
+							Func<int, bool>? pre = sheet.CreateRowPrefilter("TAG_7", false);
+							_ = pre?.Invoke(r);
+						}
+						iter++;
+					}
+				});
+
+				await Task.Delay(round % 5);
+				book.Dispose();
+				readerCts.Cancel();
+				await readerTask;
+			}
+
+			using (FileStream truncateCheck = new(path, FileMode.Truncate, FileAccess.Write, FileShare.None)) {
+				Assert.Equal(0, truncateCheck.Length);
+			}
+			File.Delete(path);
+			Assert.False(File.Exists(path));
+		} finally {
+			TableBookLoader.FirstScreenPreviewBytes = oldPreview;
+			TableBookLoader.MemoryMapThresholdBytes = oldMmfThreshold;
+			TableBookLoader.MappedWindowTargetBytes = oldMappedWindow;
+			TableBookLoader.ParallelThresholdBytes = oldParallel;
+		}
+	}
+
+	[Fact]
+	public async Task JsonLinesMemoryMappedLoader_PoolsShortAsciiDiscoversLateColumnsAndReleasesFileAfterLoad() {
+		int oldPreview = TableBookLoader.FirstScreenPreviewBytes;
+		long oldMmfThreshold = TableBookLoader.MemoryMapThresholdBytes;
+		TableBookLoader.FirstScreenPreviewBytes = 4 * 1024;
+		TableBookLoader.MemoryMapThresholdBytes = 8 * 1024;
+		try {
+			const int rowCount = 15000;
+			StringBuilder sb = new(rowCount * 96);
+			for (int i = 0; i < rowCount; i++) {
+				if (i == 12345) {
+					sb.Append("{\"id\":").Append(i).Append(",\"level\":\"INFO\",\"msg\":\"中文日志_").Append(i)
+						.Append("\",\"late_col\":\"LATE_VAL\"}\n");
+				} else {
+					sb.Append("{\"id\":").Append(i).Append(",\"level\":\"INFO\",\"msg\":\"escaped \\\"quote\\\" #").Append(i).Append("\"}\n");
+				}
+			}
+			string path = WriteFile("mmf_events.jsonl", sb.ToString(), new UTF8Encoding(false));
+
+			using ITableBook book = await LoadFullyAsync(path);
+			ITableData sheet = Assert.Single(book.Sheets);
+			Assert.Equal(rowCount, sheet.RowCount);
+			Assert.Equal(4, sheet.ColumnCount);
+			Assert.Equal("late_col", sheet.GetColumnName(3));
+			Assert.Equal("LATE_VAL", sheet.GetCellText(12345, 3));
+			Assert.Equal("中文日志_12345", sheet.GetCellText(12345, 2));
+			Assert.Equal("escaped \"quote\" #10", sheet.GetCellText(10, 2));
+
+			// 短 ASCII 字符串（如高频日志级别 "INFO"）命中去重池，共享同一引用以大幅压缩托管堆
+			Assert.Same(sheet.GetCellText(0, 1), sheet.GetCellText(9000, 1));
+
+			// JSONL 后台加载完成后即刻解除内存映射，即使标签页尚未关闭也不阻塞原文件截断改写
+			using FileStream overwriteCheck = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+			Assert.True(overwriteCheck.Length > 0);
+		} finally {
+			TableBookLoader.FirstScreenPreviewBytes = oldPreview;
+			TableBookLoader.MemoryMapThresholdBytes = oldMmfThreshold;
 		}
 	}
 }

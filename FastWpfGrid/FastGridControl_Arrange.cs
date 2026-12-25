@@ -130,9 +130,25 @@ public partial class FastGridControl {
 			return series.GetFrozenIndexOnPosition((int)Math.Round(position - headerSize));
 		}
 
-		return series.GetScrollIndexOnPosition(
-			(int)Math.Round(position - headerSize - frozenSize) + series.GetPositionByScrollIndex(firstVisible)
-		) + series.FrozenCount;
+		int relative = (int)Math.Round(position - headerSize - frozenSize);
+		if (relative < 0) {
+			return null;
+		}
+
+		int scrollCount = series.ScrollCount;
+		if (scrollCount <= 0) {
+			return null;
+		}
+
+		int accumulated = 0;
+		for (int scrollIdx = Math.Max(0, firstVisible); scrollIdx < scrollCount; scrollIdx++) {
+			accumulated += series.GetSizeByScrollIndex(scrollIdx);
+			if (relative <= accumulated) {
+				return scrollIdx + series.FrozenCount;
+			}
+		}
+
+		return scrollCount - 1 + series.FrozenCount;
 	}
 
 	public FastGridCellAddress GetCellAddress(Point pt) {

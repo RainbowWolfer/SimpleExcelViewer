@@ -31,6 +31,7 @@ internal class LibrariesDialogViewModel : DialogViewModelOk<object> {
 		yield return new LibraryRecord("RW.Icons", "v2.0.0", "https://github.com/RainbowWolfer");
 		yield return new LibraryRecord("Autofac", "v9.1.0", "https://www.nuget.org/packages/Autofac");
 		yield return new LibraryRecord("DevExpressMvvm", "v24.1.6", "https://www.nuget.org/packages/DevExpressMvvm");
+		yield return new LibraryRecord("Newtonsoft.Json", "v13.0.7", "https://www.nuget.org/packages/Newtonsoft.Json");
 	}
 }
 

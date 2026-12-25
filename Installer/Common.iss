@@ -1,10 +1,12 @@
 ; ================================================
-; Common.iss - Simple Excel Viewer 公共安装与卸载配置
+; Common.iss - Simple Excel Viewer 公共安装与卸载配置 (Inno Setup 7+)
 ; ================================================
+#if Ver < EncodeVer(7,0,0)
+  #error Inno Setup 7.0 or newer is required to compile this installer.
+#endif
 
 #define MyAppName "Simple Excel Viewer"
 #define MyAppName2 "SimpleExcelViewer"
-#define MyAppVersion "0.1.0"
 #define MyAppPublisher "RainbowWolfer"
 #define MyAppCompanyName "RainbowWolfer"
 #define MyAppURL "https://github.com/RainbowWolfer/SimpleExcelViewer"
@@ -12,22 +14,76 @@
 #define MyAppAssocName "CSV File"
 #define MyAppAssocExt ".csv"
 #define MyAppAssocKey StringChange(MyAppAssocName, " ", "") + MyAppAssocExt
-#define MyPublishDir ".\..\bin"
 #define MyAppDataDir "{localappdata}\" + MyAppCompanyName + "\" + MyAppName2
+
+#ifndef TargetArch
+  #define TargetArch "x64"
+#endif
+
+#if TargetArch == "arm64"
+  #define TargetRid "win-arm64"
+  #define ArchTag "ARM64"
+  #define ArchAllowed "arm64"
+  #define ArchInstall64 "arm64"
+#else
+  #define TargetRid "win-x64"
+  #define ArchTag "Win64"
+  #define ArchAllowed "x64compatible"
+  #define ArchInstall64 "x64compatible"
+#endif
+
+#ifndef BuildOutputDir
+  #define BuildOutputDir "..\bin\Publish\" + TargetRid
+#endif
+
+#define MainExePath BuildOutputDir + "\" + MyAppExeName
+#define CopyrightYear GetDateTimeString('yyyy', '', '')
+#if FileExists(MainExePath)
+  #define ExeFileVersion GetVersionNumbersString(MainExePath)
+#else
+  #define ExeFileVersion "0.1.0.0"
+#endif
+
+#ifndef MyAppVersion
+  #if Copy(ExeFileVersion, Len(ExeFileVersion) - 1, 2) == ".0"
+    #define MyAppVersion Copy(ExeFileVersion, 1, Len(ExeFileVersion) - 2)
+  #else
+    #define MyAppVersion ExeFileVersion
+  #endif
+#endif
+
+#ifndef SetupOutputDir
+  #define SetupOutputDir ".\Output"
+#endif
+
+#ifndef SetupOutputBaseFilename
+  #define SetupOutputBaseFilename MyAppName2 + "_V" + MyAppVersion + "_" + ArchTag + "_Installer"
+#endif
 
 [Setup]
 AppId={{0FFB139D-E4D4-4AE9-BAA3-51F982817A5F}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
+
+VersionInfoVersion={#ExeFileVersion}
+VersionInfoTextVersion={#MyAppVersion}
+VersionInfoProductName={#MyAppName}
+VersionInfoProductVersion={#ExeFileVersion}
+VersionInfoProductTextVersion={#MyAppVersion}
+VersionInfoCompany={#MyAppCompanyName}
+VersionInfoDescription={#MyAppName} Installer
+VersionInfoCopyright=Copyright (C) {#CopyrightYear} {#MyAppPublisher}
+
 DefaultDirName={autopf}\{#MyAppCompanyName}\{#MyAppName}
+SetupIconFile=..\SimpleExcelViewer\Icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 
 WizardStyle=modern dynamic
-WizardResizable=yes
 CloseApplications=yes
 RestartApplications=no
 ChangesAssociations=yes
@@ -37,12 +93,12 @@ ShowLanguageDialog=auto
 
 Compression=lzma2/ultra
 SolidCompression=yes
-OutputDir=.\SetupFiles
+OutputDir={#SetupOutputDir}
+OutputBaseFilename={#SetupOutputBaseFilename}
 
-LicenseFile=License.txt
-InfoAfterFile=.\..\README.md
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+LicenseFile=..\LICENSE
+ArchitecturesAllowed={#ArchAllowed}
+ArchitecturesInstallIn64BitMode={#ArchInstall64}
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -200,9 +256,9 @@ Type: filesandordirs; Name: "{app}"
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
+[Code]
 #include "CodeDependencies.iss"
 
-[Code]
 function InitializeSetup: Boolean;
 begin
   Dependency_AddDotNet100Desktop;

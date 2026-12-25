@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish 4-Package Matrix (Win64 & ARM64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+          } else {
+            [xml]$props = Get-Content Directory.Build.props
+            $ver = $props.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+            $tag = "v$ver"
+          }
+          $cleanVersion = $tag.TrimStart('v', 'V')
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "version=$cleanVersion" >> $env:GITHUB_OUTPUT
+
+      - name: Run unit tests
+        run: dotnet test SimpleExcelViewer.Tests/SimpleExcelViewer.Tests.csproj -c Release -warnaserror --verbosity normal
+
+      - name: Install Inno Setup 7
+        shell: pwsh
+        run: |
+          $iscc7 = "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
+          if (-not (Test-Path $iscc7)) {
+            $version = "7.1.1"
+            $tag = "is-7_1_1"
+            $expectedHash = "8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0"
+            $url = "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$version-x64.exe"
+            $installer = Join-Path $env:RUNNER_TEMP "innosetup-$version-x64.exe"
+
+            Write-Host "Downloading Inno Setup $version from $url..."
+            curl.exe -fL --retry 3 --retry-delay 2 -o $installer $url
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to download Inno Setup $version (exit code $LASTEXITCODE)."
+            }
+
+            $actualHash = (Get-FileHash -Path $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualHash -ne $expectedHash) {
+              Remove-Item $installer -Force -ErrorAction SilentlyContinue
+              throw "Inno Setup SHA-256 mismatch! Expected: $expectedHash, Actual: $actualHash"
+            }
+
+            Write-Host "Installing Inno Setup $version silently..."
+            $proc = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ALLUSERS" -Wait -PassThru
+            if ($proc.ExitCode -ne 0) {
+              throw "Inno Setup installation failed with exit code $($proc.ExitCode)."
+            }
+          }
+
+          if (-not (Test-Path $iscc7)) {
+            throw "ISCC.exe not found at expected path: $iscc7"
+          }
+          $verOut = & $iscc7 --version
+          Write-Host "Inno Setup 7 ready: $iscc7 (version $verOut)"
+
+      - name: Build 4-package release matrix (Win64 & ARM64)
+        shell: pwsh
+        run: |
+          & "Scripts/Build Release Matrix.ps1" `
+            -Version "${{ steps.version.outputs.version }}" `
+            -Tag "${{ steps.version.outputs.tag }}" `
+            -Repository "${{ github.repository }}" `
+            -OutputDir "release-artifacts" `
+            -NotesPath "bin/Publish/RELEASE_NOTES.md"
+
+      - name: Upload workflow artifacts (manual run preview)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v6
+        with:
+          name: SimpleExcelViewer-Release-Matrix-${{ steps.version.outputs.version }}
+          path: |
+            release-artifacts/*
+            bin/Publish/RELEASE_NOTES.md
+
+      - name: Create GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v3
+        with:
+          files: release-artifacts/*
+          body_path: bin/Publish/RELEASE_NOTES.md
+          generate_release_notes: false
+          prerelease: ${{ contains(github.ref_name, '-') }}

@@ -3,6 +3,7 @@ using RW.Common.Helpers;
 using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Configs;
 using SimpleExcelViewer.ViewModels;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Windows.Controls;
 using System.Windows.Navigation;
@@ -40,6 +41,8 @@ internal class AboutDialogViewModel(AppManagerEx appManager) : DialogViewModelOk
 	/// <summary>
 	/// 判断程序的部署模式 (独立部署还是框架依赖)
 	/// </summary>
+	[UnconditionalSuppressMessage("SingleFile", "IL3000:Avoid accessing Assembly file path when publishing as a single file",
+		Justification = "Empty Assembly.Location is intentionally checked to detect single-file deployment.")]
 	private static string CheckDeploymentMode() {
 		// 获取最底层系统库的加载路径
 		string assemblyLocation = typeof(object).Assembly.Location;

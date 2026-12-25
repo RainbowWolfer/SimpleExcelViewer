@@ -407,3 +407,5 @@ FodyWeavers.xsd
 
 Installer/Prerequisites
 Installer/SetupFiles
+Installer/Output
+release-artifacts/

@@ -93,7 +93,9 @@ internal class DialogService : ServiceBase, IDialogServiceEx {
 		}
 
 		window.SetBinding(Window.TitleProperty, new Binding(nameof(dialogViewModel.DialogTitle)) { Source = dialogViewModel });
-		window.SetBinding(Window.IconProperty, new Binding(nameof(dialogViewModel.DialogIcon)) { Source = dialogViewModel });
+		if (dialogViewModel.DialogIcon is not null) {
+			window.SetBinding(Window.IconProperty, new Binding(nameof(dialogViewModel.DialogIcon)) { Source = dialogViewModel });
+		}
 
 		dialogViewModel.DialogWindowParameter.Do(it => {
 			window.ResizeMode = it.ResizeMode;

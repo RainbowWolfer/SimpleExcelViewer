@@ -2,7 +2,6 @@
 	x:Class="SimpleExcelViewer.Views.Dialogs.FileInfoDialog"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-	xmlns:base="RW.Base.WPF"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
@@ -10,7 +9,6 @@
 	xmlns:wpf="RW.Common.WPF"
 	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:FileInfoDialogViewModel}"
-	DataContext="{base:DISource Type=local:FileInfoDialogViewModel}"
 	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 

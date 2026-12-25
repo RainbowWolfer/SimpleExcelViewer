@@ -1,4 +1,3 @@
-using RW.Base.WPF.Interfaces;
 using RW.Common.Helpers;
 using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Configs;
@@ -13,6 +12,7 @@ namespace SimpleExcelViewer.Views.Dialogs;
 public partial class AboutDialog : UserControl {
 	public AboutDialog() {
 		InitializeComponent();
+		DataContext = new AboutDialogViewModel();
 	}
 
 	private void Hyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e) {
@@ -22,8 +22,8 @@ public partial class AboutDialog : UserControl {
 
 public record class AboutDialogParameter;
 
-internal class AboutDialogViewModel(AppManagerEx appManager) : DialogViewModelOk<AboutDialogParameter> {
-	public AppManagerEx AppManager { get; } = appManager;
+internal class AboutDialogViewModel : DialogViewModelOk<AboutDialogParameter> {
+	public AppManagerEx AppManager { get; } = AppManagerEx.Instance;
 
 	// 绑定属性
 	public string AdministratorStatus { get; } = SystemHelper.IsAdministratorSafe ? "True" : "False";

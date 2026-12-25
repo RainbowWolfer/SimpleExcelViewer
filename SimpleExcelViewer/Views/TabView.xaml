@@ -2,7 +2,6 @@
 	x:Class="SimpleExcelViewer.Views.TabView"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-	xmlns:base="RW.Base.WPF"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:dialogs="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:dxmvvm="http://schemas.devexpress.com/winfx/2008/xaml/mvvm"
@@ -18,13 +17,12 @@
 	d:Height="450"
 	d:Width="960"
 	Background="{DynamicResource Brush.Surface}"
-	DataContext="{base:DISource Type=local:TabViewModel}"
 	Foreground="{DynamicResource Brush.Text.Primary}"
 	mc:Ignorable="d">
 
 	<dxmvvm:Interaction.Behaviors>
-		<base:DispatcherServiceEx/>
-		<base:TypedUIObjectService Name="UserControlService"/>
+		<vms:DispatcherServiceEx/>
+		<vms:TypedUIObjectService x:Name="UserControlService"/>
 		<vms:MessageBoxServiceEx/>
 		<dxmvvm:SaveFileDialogService/>
 		<vms:DialogService x:Name="ManageColumnsDialogService" ContentType="{x:Type dialogs:ManageColumnsDialog}"/>

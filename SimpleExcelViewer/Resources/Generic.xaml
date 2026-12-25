@@ -1,7 +1,6 @@
 <ResourceDictionary
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-	xmlns:base="RW.Base.WPF"
 	xmlns:c="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:conv="clr-namespace:SimpleExcelViewer.Converters"
 	xmlns:dxmvvm="http://schemas.devexpress.com/winfx/2008/xaml/mvvm"
@@ -1195,9 +1194,9 @@
 				<DataTemplate DataType="{x:Type vm:IDialogViewModel}">
 					<ItemsControl>
 						<dxmvvm:EventToCommand Command="{Binding LoadedCommand}" EventName="Loaded" PassEventArgsToCommand="True"/>
-						<base:DispatcherServiceEx/>
+						<vms:DispatcherServiceEx/>
 						<vms:MessageBoxServiceEx/>
-						<base:TypedUIObjectService Name="DialogUserControlService"/>
+						<vms:TypedUIObjectService x:Name="DialogUserControlService"/>
 					</ItemsControl>
 				</DataTemplate>
 			</Setter.Value>

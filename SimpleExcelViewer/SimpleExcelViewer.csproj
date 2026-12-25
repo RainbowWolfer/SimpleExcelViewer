@@ -8,6 +8,7 @@
 		<PlatformTarget>AnyCPU</PlatformTarget>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
 		<ApplicationIcon>Icon.ico</ApplicationIcon>
+		<StartupObject>SimpleExcelViewer.Program</StartupObject>
 		<DebugType>embedded</DebugType>
 		<NoWarn>$(NoWarn);CA1416</NoWarn>
 	</PropertyGroup>
@@ -18,10 +19,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<PackageReference Include="DevExpressMvvm" Version="$(DevExpressMvvm_Version)" />
 		<PackageReference Include="ExcelDataReader" Version="3.9.0" />
 		<PackageReference Include="ExcelNumberFormat" Version="1.2.0" />
 		<PackageReference Include="gong-wpf-dragdrop" Version="4.0.0" />
-		<PackageReference Include="RW.Base.WPF" Version="$(RW_Common_Version)" />
 		<PackageReference Include="RW.Common" Version="$(RW_Common_Version)" />
 		<PackageReference Include="RW.Common.WPF" Version="$(RW_Common_Version)" />
 		<PackageReference Include="RW.Icons" Version="$(RW_Icons_Version)" />

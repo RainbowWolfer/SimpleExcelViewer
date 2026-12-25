@@ -1,8 +1,16 @@
-using RW.Base.WPF.Events;
+using System.Windows.Input;
 
 namespace SimpleExcelViewer.Events;
 
-internal class MainWindowPreviewKeyDownEvent : PubSubEvent<System.Windows.Input.KeyEventArgs>;
+internal static class AppEvents {
+	public static event Action<KeyEventArgs>? MainWindowPreviewKeyDown;
+	public static event Action? AppClosing;
 
-/// <summary>主窗口确认即将关闭时广播（保存会话与窗口位置）。</summary>
-internal class AppClosingEvent : PubSubEvent<bool>;
+	public static void RaiseMainWindowPreviewKeyDown(KeyEventArgs args) {
+		MainWindowPreviewKeyDown?.Invoke(args);
+	}
+
+	public static void RaiseAppClosing() {
+		AppClosing?.Invoke();
+	}
+}

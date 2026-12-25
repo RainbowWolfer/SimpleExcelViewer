@@ -13,11 +13,12 @@ namespace SimpleExcelViewer.Views.Dialogs;
 public partial class ConfigHighlightDialog : UserControl {
 	public ConfigHighlightDialog() {
 		InitializeComponent();
+		DataContext = new ConfigHighlightDialogViewModel();
 	}
 }
 
-
-internal class ConfigHighlightDialogViewModel(IRegexConfigService regexConfigService) : DialogViewModelOkCancel<object> {
+internal class ConfigHighlightDialogViewModel : DialogViewModelOkCancel<object> {
+	private readonly IRegexConfigService regexConfigService = RegexConfigService.Instance;
 
 	public ObservableCollection<RegexConfigItem> RegexConfigItems { get; } = [];
 

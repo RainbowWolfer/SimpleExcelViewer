@@ -7,6 +7,7 @@ namespace SimpleExcelViewer.Views.Dialogs;
 public partial class FileInfoDialog : UserControl {
 	public FileInfoDialog() {
 		InitializeComponent();
+		DataContext = new FileInfoDialogViewModel();
 	}
 }
 

@@ -28,6 +28,7 @@ namespace SimpleExcelViewer.Views;
 public partial class XxxView : UserControl {
 	public XxxView() {
 		InitializeComponent();
+		DataContext = new XxxViewModel();
 	}
 }
 
@@ -53,7 +54,6 @@ internal class XxxViewModel : ViewModelBase {
 	x:Class="SimpleExcelViewer.Views.XxxView"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-	xmlns:base="RW.Base.WPF"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:dxmvvm="http://schemas.devexpress.com/winfx/2008/xaml/mvvm"
 	xmlns:icons="http://schemas.rainbowwolfer.com/icons"
@@ -65,11 +65,10 @@ internal class XxxViewModel : ViewModelBase {
 	d:DataContext="{d:DesignInstance Type=local:XxxViewModel}"
 	d:DesignHeight="450"
 	d:DesignWidth="800"
-	DataContext="{base:DISource Type=local:XxxViewModel}"
 	mc:Ignorable="d">
 
 	<dxmvvm:Interaction.Behaviors>
-		<base:DispatcherServiceEx/>
+		<vms:DispatcherServiceEx/>
 		<vms:MessageBoxServiceEx/>
 	</dxmvvm:Interaction.Behaviors>
 
@@ -82,7 +81,7 @@ internal class XxxViewModel : ViewModelBase {
 ## 检查清单
 
 - [ ] ViewModel 继承 `DevExpress.Mvvm.ViewModelBase`
-- [ ] XAML 设置 `DataContext="{base:DISource Type=local:XxxViewModel}"` 与 `d:DataContext`
+- [ ] code-behind 构造函数在 `InitializeComponent();` 后显式设置 `DataContext = new XxxViewModel();`（XAML 仅保留 `d:DataContext`）
 - [ ] 图标统一使用 `<icons:IconView .../>` 或 `{icons:Icon ...}`
 - [ ] 严禁在后台线程调用 `GetService<T>()`（后台回 UI 统一用 `Application.Current?.Dispatcher`）
 - [ ] 构建后通过 `wpf_get_binding_errors` 确认 **0 绑定错误**

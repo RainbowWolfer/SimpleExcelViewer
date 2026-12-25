@@ -95,8 +95,6 @@ public sealed class ThemeManager : INotifyPropertyChanged {
 	}
 
 	public void SetTheme(AppTheme theme, bool force = false) {
-		EnsureSystemHook();
-
 		bool dark = theme switch {
 			AppTheme.Dark => true,
 			AppTheme.Light => false,
@@ -113,17 +111,19 @@ public sealed class ThemeManager : INotifyPropertyChanged {
 		Application? app = Application.Current;
 		if (app is not null) {
 			Collection<ResourceDictionary> dicts = app.Resources.MergedDictionaries;
-			ResourceDictionary next = new() { Source = dark ? DarkUri : LightUri };
+			string expectedToken = dark ? "/Themes/Dark.xaml" : "/Themes/Light.xaml";
 
 			if (_activeThemeDict is not null) {
+				ResourceDictionary next = new() { Source = dark ? DarkUri : LightUri };
 				int idx = dicts.IndexOf(_activeThemeDict);
 				if (idx >= 0) {
 					dicts[idx] = next;
 				} else {
 					dicts.Insert(0, next);
 				}
+				_activeThemeDict = next;
 			} else {
-				// 替换 App.xaml 中预置的第一份主题字典，或插在最前面
+				// 若 App.xaml 中预置的主题字典恰好与目标一致（如浅色模式），直接复用免去二次解析 BAML
 				int existingIdx = -1;
 				for (int i = 0; i < dicts.Count; i++) {
 					string? src = dicts[i].Source?.OriginalString;
@@ -133,12 +133,20 @@ public sealed class ThemeManager : INotifyPropertyChanged {
 					}
 				}
 				if (existingIdx >= 0) {
-					dicts[existingIdx] = next;
+					string? existingSrc = dicts[existingIdx].Source?.OriginalString;
+					if (!force && existingSrc is not null && existingSrc.Contains(expectedToken, StringComparison.OrdinalIgnoreCase)) {
+						_activeThemeDict = dicts[existingIdx];
+					} else {
+						ResourceDictionary next = new() { Source = dark ? DarkUri : LightUri };
+						dicts[existingIdx] = next;
+						_activeThemeDict = next;
+					}
 				} else {
+					ResourceDictionary next = new() { Source = dark ? DarkUri : LightUri };
 					dicts.Insert(0, next);
+					_activeThemeDict = next;
 				}
 			}
-			_activeThemeDict = next;
 
 			foreach (Window window in app.Windows) {
 				ApplyWindowImmersiveDarkMode(window);
@@ -174,7 +182,7 @@ public sealed class ThemeManager : INotifyPropertyChanged {
 		_ = DwmSetWindowAttribute(hwnd, 20, ref useDark, sizeof(int));
 	}
 
-	private void EnsureSystemHook() {
+	internal void EnsureSystemHook() {
 		if (_hookedSystemEvents) {
 			return;
 		}

@@ -1,10 +1,14 @@
 using ClosedXML.Excel;
+using RW.Common.Models;
+using SimpleExcelViewer.Enums;
 using SimpleExcelViewer.Interfaces;
 using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Models;
+using SimpleExcelViewer.Services;
 using SimpleExcelViewer.ViewModels;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -263,5 +267,80 @@ public sealed class TableEngineTests : IDisposable {
 		Assert.True(TabItemViewModel.TryParseGoTo(input, out int row, out int? col));
 		Assert.Equal(expectedRow, row);
 		Assert.Equal(expectedCol, col);
+	}
+
+	[Fact]
+	public void AppJsonContext_SourceGeneratedRoundTrip_WorksForAllFourConfigs() {
+		// 1. AppSettingsModel + Clone / CopyTo (System.Text.Json 源生成零反射往返)
+		AppSettingsModel settings = new() {
+			AllowMultipleInstances = true,
+			AppLanguage = AppLanguage.ChineseSimplified,
+			AppTheme = AppTheme.Dark,
+			RestoreLastSession = false,
+			ConfirmOnClosingSingleTab = false,
+			WindowPlacement = new WindowPlacementModel { Left = 120, Top = 80, Width = 1440, Height = 900, IsMaximized = true },
+		};
+		AppSettingsModel cloned = settings.Clone();
+		Assert.True(cloned.AllowMultipleInstances);
+		Assert.Equal(AppTheme.Dark, cloned.AppTheme);
+		Assert.NotSame(settings.WindowPlacement, cloned.WindowPlacement);
+
+		byte[] settingsBytes = JsonSerializer.SerializeToUtf8Bytes(settings, AppJsonContext.Default.AppSettingsModel);
+		AppSettingsModel? parsedSettings = JsonSerializer.Deserialize(settingsBytes, AppJsonContext.Default.AppSettingsModel);
+		Assert.NotNull(parsedSettings);
+		Assert.Equal(AppLanguage.ChineseSimplified, parsedSettings!.AppLanguage);
+		Assert.Equal(1440, parsedSettings.WindowPlacement!.Width);
+
+		AppSettingsModel copyTarget = new() { WindowPlacement = new WindowPlacementModel { Left = 10, Top = 20, Width = 800, Height = 600 } };
+		cloned.ConfirmOnClosingAllTabs = false;
+		cloned.CopyTo(copyTarget);
+		Assert.False(copyTarget.ConfirmOnClosingAllTabs);
+		Assert.Equal(800, copyTarget.WindowPlacement!.Width);
+
+		// 2. SessionModel (含 Dictionary<int, int> ColumnWidths)
+		SessionModel session = new() {
+			SelectedIndex = 1,
+			Tabs = [
+				new TabSessionState {
+					FilePath = @"C:\Data\orders.csv",
+					SheetIndex = 2,
+					IsTransposed = true,
+					ColumnHeaderType = ColumnHeaderType.Name_Alphabet,
+					FollowTail = true,
+					FirstVisibleRow = 420,
+					ColumnWidths = new Dictionary<int, int> { [0] = 160, [3] = 280 },
+				},
+			],
+		};
+		byte[] sessionBytes = JsonSerializer.SerializeToUtf8Bytes(session, AppJsonContext.Default.SessionModel);
+		SessionModel? parsedSession = JsonSerializer.Deserialize(sessionBytes, AppJsonContext.Default.SessionModel);
+		Assert.NotNull(parsedSession);
+		Assert.Equal(1, parsedSession!.SelectedIndex);
+		Assert.Equal(280, parsedSession.Tabs[0].ColumnWidths![3]);
+
+		// 3. List<RecentFileItemModel>
+		DateTime ts = new(2026, 12, 25, 23, 0, 0, DateTimeKind.Local);
+		List<RecentFileItemModel> recents = [new RecentFileItemModel(@"C:\Logs\events.jsonl", ts)];
+		byte[] recentBytes = JsonSerializer.SerializeToUtf8Bytes(recents, AppJsonContext.Default.ListRecentFileItemModel);
+		List<RecentFileItemModel>? parsedRecents = JsonSerializer.Deserialize(recentBytes, AppJsonContext.Default.ListRecentFileItemModel);
+		Assert.NotNull(parsedRecents);
+		Assert.Equal("events.jsonl", Assert.Single(parsedRecents!).FileName);
+
+		// 4. RegexConfigModel (含 RW.Common.Models.SimpleColor)
+		RegexConfigModel regexCfg = new() {
+			Items = [
+				new RegexConfigModelItem {
+					Regex = "ERROR|WARN",
+					EnableBackColor = true,
+					EnableTextColor = false,
+					BackColor = new SimpleColor(255, 180, 40, 40),
+					TextColor = new SimpleColor(255, 255, 255, 255),
+				},
+			],
+		};
+		byte[] regexBytes = JsonSerializer.SerializeToUtf8Bytes(regexCfg, AppJsonContext.Default.RegexConfigModel);
+		RegexConfigModel? parsedRegex = JsonSerializer.Deserialize(regexBytes, AppJsonContext.Default.RegexConfigModel);
+		Assert.NotNull(parsedRegex);
+		Assert.Equal((byte)180, Assert.Single(parsedRegex!.Items).BackColor.R);
 	}
 }

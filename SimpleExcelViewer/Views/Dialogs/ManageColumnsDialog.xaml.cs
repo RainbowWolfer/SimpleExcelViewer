@@ -11,6 +11,7 @@ namespace SimpleExcelViewer.Views.Dialogs;
 public partial class ManageColumnsDialog : UserControl {
 	public ManageColumnsDialog() {
 		InitializeComponent();
+		DataContext = new ManageColumnsDialogViewModel();
 	}
 }
 

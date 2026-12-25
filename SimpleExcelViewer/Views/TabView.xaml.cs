@@ -1,12 +1,11 @@
 using DevExpress.Mvvm;
-using RW.Base.WPF.Extensions;
-using RW.Base.WPF.ViewModelServices;
 using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Enums;
 using SimpleExcelViewer.Interfaces;
 using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Models;
 using SimpleExcelViewer.Services;
+using SimpleExcelViewer.Utilities;
 using SimpleExcelViewer.ViewModels;
 using SimpleExcelViewer.ViewModelServices;
 using SimpleExcelViewer.Views.Dialogs;
@@ -24,6 +23,7 @@ public partial class TabView : UserControl {
 
 	public TabView() {
 		InitializeComponent();
+		DataContext = new TabViewModel();
 		ThemeManager.ApplyGridTheme(MainFastGridControl);
 		ThemeManager.Instance.ThemeChanged += OnThemeChanged;
 	}
@@ -160,7 +160,9 @@ public partial class TabView : UserControl {
 /// <summary>“打开为”菜单项：指定编码或分隔符重新打开（两者为 null 时无意义）。</summary>
 internal sealed record OpenAsOption(string Name, Encoding? Encoding, char? Delimiter, bool IsCurrent);
 
-internal class TabViewModel(IAppSettingsService appSettingsService) : ViewModelBase {
+internal class TabViewModel : ViewModelBase {
+	private readonly IAppSettingsService appSettingsService = AppSettingsService.Instance;
+
 	private IMessageBoxServiceEx MessageBoxService => GetService<IMessageBoxServiceEx>();
 	private ISaveFileDialogService SaveFileDialogService => GetService<ISaveFileDialogService>();
 	public IUIObjectService<TabView> UserControlService => GetService<ITypedUIObjectService>(nameof(UserControlService)).As<TabView>();

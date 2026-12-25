@@ -20,7 +20,9 @@ internal class AppMemoryCounter : BindableBase, IDisposable {
 
 	public AppMemoryCounter() {
 		dispatcherTimerController = new DispatcherTimerController(DispatcherPriority.Background, TimeSpan.FromSeconds(1), Tick);
-		dispatcherTimerController.Start();
+		_ = System.Windows.Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => {
+			dispatcherTimerController.Start();
+		});
 	}
 
 	public void Dispose() {

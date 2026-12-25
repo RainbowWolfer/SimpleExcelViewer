@@ -1,12 +1,12 @@
 using DevExpress.Mvvm;
 using FastWpfGrid;
-using RW.Base.WPF.Extensions;
 using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Enums;
 using SimpleExcelViewer.Interfaces;
 using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Models;
 using SimpleExcelViewer.Services;
+using SimpleExcelViewer.Utilities;
 using SimpleExcelViewer.Views;
 using System.Collections.ObjectModel;
 using System.ComponentModel;

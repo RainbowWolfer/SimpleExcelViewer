@@ -7,6 +7,7 @@ namespace SimpleExcelViewer.Views.Dialogs;
 public partial class SourceCodeDialog : UserControl {
 	public SourceCodeDialog() {
 		InitializeComponent();
+		DataContext = new SourceCodeDialogViewModel();
 	}
 }
 

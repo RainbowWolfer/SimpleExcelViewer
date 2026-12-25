@@ -1,11 +1,9 @@
 using DevExpress.Mvvm;
-using RW.Base.WPF.Events;
-using RW.Base.WPF.Interfaces;
-using RW.Base.WPF.ViewModelServices;
 using SimpleExcelViewer.Controls;
 using SimpleExcelViewer.Events;
 using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Services;
+using SimpleExcelViewer.ViewModelServices;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -29,6 +27,7 @@ public partial class MainWindow : WindowBase {
 
 	public MainWindow() {
 		InitializeComponent();
+		DataContext = new MainWindowViewModel();
 	}
 
 	protected override void OnSourceInitialized(EventArgs e) {
@@ -143,12 +142,10 @@ public partial class MainWindow : WindowBase {
 	private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 }
 
-internal class MainWindowViewModel(
-	IEventAggregator eventAggregator,
-	IApplication application,
-	IAppStatusService appStatusService,
-	IAppSettingsService appSettingsService
-) : ViewModelBase {
+internal class MainWindowViewModel : ViewModelBase {
+	private readonly IAppStatusService appStatusService = AppStatusService.Instance;
+	private readonly IAppSettingsService appSettingsService = AppSettingsService.Instance;
+
 	private ICurrentWindowServiceEx CurrentWindowService => GetService<ICurrentWindowServiceEx>();
 	private IMessageBoxServiceEx MessageBoxService => GetService<IMessageBoxServiceEx>();
 
@@ -211,11 +208,11 @@ internal class MainWindowViewModel(
 			appStatusService.FullScreen = !appStatusService.FullScreen;
 			return;
 		}
-		eventAggregator.GetEvent<MainWindowPreviewKeyDownEvent>().Publish(args);
+		AppEvents.RaiseMainWindowPreviewKeyDown(args);
 	}
 
 	private DelegateCommand<EventArgs>? closedCommand;
-	public IDelegateCommand ClosedCommand => closedCommand ??= new(_ => application.Shutdown());
+	public IDelegateCommand ClosedCommand => closedCommand ??= new(_ => App.Instance.TotalShutdown());
 
 	private DelegateCommand<CancelEventArgs>? closingCommand;
 	public IDelegateCommand ClosingCommand => closingCommand ??= new(Closing);
@@ -233,6 +230,6 @@ internal class MainWindowViewModel(
 			}
 			SavePlacement(window);
 		}
-		eventAggregator.GetEvent<AppClosingEvent>().Publish(true);
+		AppEvents.RaiseAppClosing();
 	}
 }

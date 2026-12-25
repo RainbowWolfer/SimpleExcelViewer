@@ -1,5 +1,5 @@
 using DevExpress.Mvvm;
-using RW.Base.WPF.ViewModelServices;
+using DevExpress.Mvvm.UI;
 using RW.Icons;
 using SimpleExcelViewer.Controls;
 using SimpleExcelViewer.Localization;
@@ -8,14 +8,59 @@ using System.Windows.Controls;
 
 namespace SimpleExcelViewer.ViewModelServices;
 
-public class MessageBoxServiceEx : MessageBoxService, IMessageBoxServiceEx {
-	public MessageBoxServiceEx() {
-		MessageTitle = AppConfig.DisplayAppName;
+public interface IMessageBoxServiceEx : IMessageBoxService {
+	void ShowInformation(string content);
+	void ShowWarning(string content);
+	void ShowError(string content);
+	void ShowError(string content, Exception exception);
+	bool ShowYesNoQuestion(string content);
+	bool ShowOkCancelQuestion(string content);
+}
+
+public class MessageBoxServiceEx : ServiceBase, IMessageBoxServiceEx {
+	public string MessageTitle { get; set; } = AppConfig.DisplayAppName;
+
+	public void ShowInformation(string content) {
+		_ = Show(content, MessageTitle, MessageButton.OK, MessageIcon.Information, MessageResult.OK);
 	}
 
-	public override MessageResult Show(string messageBoxText, string caption, MessageButton button, MessageIcon icon, MessageResult defaultResult) {
+	public void ShowWarning(string content) {
+		_ = Show(content, MessageTitle, MessageButton.OK, MessageIcon.Warning, MessageResult.OK);
+	}
+
+	public void ShowError(string content) {
+		_ = Show(content, MessageTitle, MessageButton.OK, MessageIcon.Error, MessageResult.OK);
+	}
+
+	public void ShowError(string content, Exception? exception) {
+		string fullText = exception is null ? content : $"{content}\n{exception.Message}";
+		_ = Show(fullText, MessageTitle, MessageButton.OK, MessageIcon.Error, MessageResult.OK);
+	}
+
+	public bool ShowYesNoQuestion(string content) {
+		return Show(content, MessageTitle, MessageButton.YesNo, MessageIcon.Question, MessageResult.No) == MessageResult.Yes;
+	}
+
+	public bool ShowOkCancelQuestion(string content) {
+		return Show(content, MessageTitle, MessageButton.OKCancel, MessageIcon.Question, MessageResult.OK) == MessageResult.OK;
+	}
+
+	public MessageResult Show(string messageBoxText, string caption, MessageButton button, MessageIcon icon, MessageResult defaultResult) {
+		string resolvedTitle = string.IsNullOrWhiteSpace(caption) ? AppConfig.DisplayAppName : caption;
 		if (Application.Current is null || !Application.Current.Dispatcher.CheckAccess()) {
-			return base.Show(messageBoxText, string.IsNullOrWhiteSpace(caption) ? AppConfig.DisplayAppName : caption, button, icon, defaultResult);
+			MessageBoxButton nativeBtn = button switch {
+				MessageButton.OKCancel => MessageBoxButton.OKCancel,
+				MessageButton.YesNo => MessageBoxButton.YesNo,
+				MessageButton.YesNoCancel => MessageBoxButton.YesNoCancel,
+				_ => MessageBoxButton.OK,
+			};
+			MessageBoxResult nativeRes = MessageBox.Show(messageBoxText, resolvedTitle, nativeBtn);
+			return nativeRes switch {
+				MessageBoxResult.OK => MessageResult.OK,
+				MessageBoxResult.Yes => MessageResult.Yes,
+				MessageBoxResult.No => MessageResult.No,
+				_ => MessageResult.Cancel,
+			};
 		}
 
 		Window? owner = AssociatedObject is not null ? Window.GetWindow(AssociatedObject) : Application.Current.MainWindow;
@@ -24,7 +69,7 @@ public class MessageBoxServiceEx : MessageBoxService, IMessageBoxServiceEx {
 		}
 
 		WindowBase dialog = new() {
-			Title = string.IsNullOrWhiteSpace(caption) ? AppConfig.DisplayAppName : caption,
+			Title = resolvedTitle,
 			Owner = owner,
 			WindowStartupLocation = owner is not null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
 			SizeToContent = SizeToContent.WidthAndHeight,

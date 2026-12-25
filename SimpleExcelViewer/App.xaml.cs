@@ -1,123 +1,226 @@
-using Autofac;
-using RW.Base.WPF;
-using RW.Base.WPF.Configs;
-using RW.Base.WPF.Extensions;
-using RW.Base.WPF.Interfaces;
-using RW.Base.WPF.ViewModels;
 using RW.Common.WPF.Helpers;
+using RW.Common.WPF.Utilities;
 using SimpleExcelViewer.Configs;
 using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Models;
 using SimpleExcelViewer.Services;
+using SimpleExcelViewer.Utilities;
 using SimpleExcelViewer.Views;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Reflection;
-using System.Text;
+using System.IO.Pipes;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace SimpleExcelViewer;
 
-public partial class App : ApplicationBase {
+public partial class App : Application {
+	private const string ArgSeparator = "|";
+	private const string SingleInstanceKey = "RainbowWolfer." + AppConfig.AppName;
+
+	private static Mutex? singleInstanceMutex;
 	private static App? instance;
 	public static App Instance => instance!;
 
-	private static readonly Stopwatch startupStopWatch = new();
+	private CancellationTokenSource? pipeServerCts;
+	private bool isShuttingDown;
 
 	/// <summary>单实例模式下，其他进程通过命名管道发来的待打开文件路径。</summary>
 	public static event Action<IReadOnlyList<string>>? FilesRequested;
 
-	static App() {
-		Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-		DebugConfig.Print = o => Debug.WriteLine(o);
-		AppArgsService.OnPipeArgsHandled += args => FilesRequested?.Invoke(args);
-		startupStopWatch.Start();
+	internal static bool TryAcquireSingleInstance(string[] args) {
+		singleInstanceMutex = new Mutex(true, SingleInstanceKey, out bool createdNew);
+		if (createdNew) {
+			return true;
+		}
+
+		try {
+			singleInstanceMutex.Dispose();
+			singleInstanceMutex = null;
+		} catch {
+		}
+
+		try {
+			WindowActivator.ActivateOtherInstanceWindow(Process.GetCurrentProcess().ProcessName);
+		} catch (Exception ex) {
+			Debug.WriteLine(ex);
+		}
+
+		if (args.Length > 0) {
+			try {
+				using NamedPipeClientStream client = new(serverName: ".", pipeName: SingleInstanceKey, direction: PipeDirection.Out);
+				client.Connect(2000);
+				using StreamWriter writer = new(client) { AutoFlush = true };
+				string payload = string.Join(ArgSeparator, args);
+				if (!string.IsNullOrWhiteSpace(payload)) {
+					writer.WriteLine(payload);
+				}
+			} catch (Exception ex) {
+				Debug.WriteLine(ex);
+			}
+		}
+
+		return false;
 	}
-
-	private AppSettingsService AppSettingsService { get; }
-
-	/// <summary>单实例模式下启用命名管道，接收新进程转发的文件路径（毫秒级切换，免去冷启动）。</summary>
-	protected override bool EnablePipeServerStream => !AppSettingsService.Model.AllowMultipleInstances;
-
-	protected override int PreMainWindowDelayMilliseconds => 0;
 
 	public App() {
 		instance = this;
 		RenderOptions.ProcessRenderMode = RenderMode.Default;
 
-		AppSettingsService = new AppSettingsService((AppFolderConfig)FolderConfig);
-		AppSettingsService.LoadSettings();
-		LocalizationManager.Instance.SetLanguage(AppSettingsService.Model.AppLanguage);
+		if (AppConfig.IsRelease) {
+			DispatcherUnhandledException += OnDispatcherUnhandledException;
+			AppDomain.CurrentDomain.UnhandledException += OnCurrentDomainUnhandledException;
+			TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+		}
 
-		string appDirectory = AppDomain.CurrentDomain.BaseDirectory;
-		Directory.SetCurrentDirectory(appDirectory);
+		LocalizationManager.Instance.SetLanguage(AppSettingsService.Instance.Model.AppLanguage);
+		CultureInfo culture = LocalizationManager.Instance.Culture;
+		CultureInfo.CurrentUICulture = culture;
+		CultureInfo.CurrentCulture = culture;
 	}
 
-	protected override void BeforeLoadingModules() {
-		base.BeforeLoadingModules();
-		ThemeManager.Instance.SetTheme(AppSettingsService.Model.AppTheme);
-		// 只有当前进程真正要创建主窗口时才启动预读，与容器初始化并行进行
-		TableBookPrefetcher.Start(Environment.GetCommandLineArgs().Skip(1), AppConfig.ValidExtensionsSet);
+	protected override void OnStartup(StartupEventArgs e) {
+		base.OnStartup(e);
+
+		ThemeManager.Instance.SetTheme(AppSettingsService.Instance.Model.AppTheme);
+
+		MainWindow mainWindow = new();
+		MainWindow = mainWindow;
+		mainWindow.Show();
+
+		Program.StartupStopwatch.Stop();
+		AppManagerEx.Instance.AppStartupTimeSpan = Program.StartupStopwatch.Elapsed;
+		Debug.WriteLine($"app started in {Program.StartupStopwatch.ElapsedMilliseconds} ms");
+
 #if DEBUG
 		StartMcpProbes();
 #endif
+
+		if (!AppSettingsService.Instance.Model.AllowMultipleInstances) {
+			StartPipeServer();
+		}
+
+		// 将非关键系统监听与最近文件后台初始化延后到首屏空闲帧，绝不阻塞首屏绘制与后台多核解析
+		_ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, static () => {
+			ThemeManager.Instance.EnsureSystemHook();
+			RecentFilesService.Instance.EnsureInitialized();
+		});
 	}
 
-	protected override void BeforeTotalShutdown() {
+	public void TotalShutdown() {
+		if (isShuttingDown) {
+			return;
+		}
+		isShuttingDown = true;
+
 #if DEBUG
 		StopMcpProbes();
 #endif
 		TableBookPrefetcher.DisposeUnclaimed();
-		base.BeforeTotalShutdown();
-	}
 
-	protected override void Loaded() {
-		base.Loaded();
-		startupStopWatch.Stop();
-		Debug.WriteLine($"app started in {startupStopWatch.ElapsedMilliseconds} ms");
-		((AppManagerEx)AppManager).AppStartupTimeSpan = TimeSpan.FromMilliseconds(startupStopWatch.ElapsedMilliseconds);
-	}
-
-	protected override string GetMutexName() {
-		if (AppSettingsService.Model.AllowMultipleInstances) {
-			return string.Empty;
+		try {
+			pipeServerCts?.Cancel();
+			pipeServerCts?.Dispose();
+			pipeServerCts = null;
+		} catch (Exception ex) {
+			Debug.WriteLine(ex);
 		}
-		return base.GetMutexName();
+
+		RecentFilesService.Instance.Shutdown();
+
+		try {
+			singleInstanceMutex?.ReleaseMutex();
+			singleInstanceMutex?.Dispose();
+			singleInstanceMutex = null;
+		} catch (Exception ex) {
+			Debug.WriteLine(ex);
+		}
+
+		foreach (Window window in Windows.OfType<Window>().ToArray()) {
+			try {
+				window.Close();
+			} catch (Exception ex) {
+				Debug.WriteLine(ex);
+			}
+		}
+
+		Shutdown();
 	}
 
-	protected override CultureInfo? GetCultureInfo() => LocalizationManager.Instance.Culture;
+	private void StartPipeServer() {
+		CancellationTokenSource cts = new();
+		pipeServerCts = cts;
+		_ = Task.Run(() => PipeServerLoopAsync(cts.Token));
+	}
 
-	protected override Window GetMainWindow() => new MainWindow();
+	private async Task PipeServerLoopAsync(CancellationToken cancellationToken) {
+		int consecutiveErrors = 0;
+		while (!isShuttingDown && !cancellationToken.IsCancellationRequested) {
+			NamedPipeServerStream? server = null;
+			try {
+				server = new NamedPipeServerStream(
+					pipeName: SingleInstanceKey,
+					direction: PipeDirection.In,
+					maxNumberOfServerInstances: NamedPipeServerStream.MaxAllowedServerInstances,
+					transmissionMode: PipeTransmissionMode.Byte,
+					options: PipeOptions.Asynchronous
+				);
+				consecutiveErrors = 0;
 
-	protected override AppManager GetAppManager() => new AppManagerEx();
-	protected override DllLoader GetDllLoader() => new _DllLoader();
-	protected override IoCInitializer GetIoCInitializer(IApplication application) => new _IoCInitializer(application);
-	protected override FolderConfig GetFolderConfig(IAppManager appManager) => new AppFolderConfig(appManager);
+				await server.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+				using StreamReader reader = new(server);
+				string? argsLine = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+				if (!string.IsNullOrWhiteSpace(argsLine)) {
+					string[] paths = argsLine.Split(ArgSeparator, StringSplitOptions.RemoveEmptyEntries);
+					if (paths.Length > 0) {
+						_ = Dispatcher.BeginInvoke(() => FilesRequested?.Invoke(paths));
+					}
+				}
+			} catch (OperationCanceledException) {
+				break;
+			} catch (Exception ex) {
+				Debug.WriteLine(ex);
+				consecutiveErrors++;
+				if (consecutiveErrors > 5) {
+					break;
+				}
+				try {
+					await Task.Delay(150, cancellationToken).ConfigureAwait(false);
+				} catch (OperationCanceledException) {
+					break;
+				}
+			} finally {
+				server?.Dispose();
+			}
+		}
+	}
 
-	protected override void ShowFatalDialog(Exception exception) {
-		exception.ToString().CopyToClipboard();
+	private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e) {
+		e.Handled = true;
+		HandleFatalException(e.Exception);
+	}
+
+	private void OnCurrentDomainUnhandledException(object sender, UnhandledExceptionEventArgs e) {
+		if (e.ExceptionObject is Exception exception) {
+			HandleFatalException(exception);
+		}
+	}
+
+	private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e) {
+		e.SetObserved();
+		DebugLog.LogHandledException(e.Exception, "UnobservedTaskException");
+	}
+
+	private void HandleFatalException(Exception exception) {
+		DebugLog.LogFatalException(exception);
+		try {
+			exception.ToString().CopyToClipboard();
+		} catch {
+		}
 		MessageBox.Show(exception.ToString(), "Fatal Error");
-	}
-
-	private class _DllLoader : DllLoader {
-		protected override IEnumerable<Assembly> LoadAssemblies() {
-			yield return typeof(App).Assembly;
-		}
-
-		protected override bool MatchAssembly(AssemblyFileInfo fileInfo) {
-			return fileInfo.FileName.StartsWith("SimpleExcelViewer", StringComparison.OrdinalIgnoreCase);
-		}
-	}
-
-	private class _IoCInitializer(IApplication application) : IoCInitializer(application) {
-		private readonly App application = (App)application;
-
-		protected override void InitializeDependencies() {
-			base.InitializeDependencies();
-			builder.RegisterInstance(application.AppSettingsService).As<IAppSettingsService>();
-		}
+		TotalShutdown();
 	}
 }

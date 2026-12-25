@@ -1,75 +1,93 @@
 ---
 name: add-service
 description: >-
-  在 SimpleExcelViewer 客户端中新建一个带接口的 Service，并通过 Autofac 自动注册。
+  在 SimpleExcelViewer 客户端中新建一个无容器静态单例 Service（零反射启动，按需结合 AppJsonContext 编译期 JSON 源生成）。
   当用户需要添加新的配置服务、缓存服务或全局状态管理服务时使用。
 ---
 
-# 新建客户端 Service（SimpleExcelViewer）
+# 新建客户端 Service（SimpleExcelViewer 无容器模式）
 
-所有全局业务服务统一放在 `SimpleExcelViewer/Services/` 目录下。
-
-## 根据生命周期选择实现接口
-
-| 需求 | 实现接口 |
-|---|---|
-| 单例，无需启动期初始化 | `ISingletonDependency` |
-| 单例，需要异步启动初始化 | `IAppInitializeAsync`（自带单例注册与 `IPriority`） |
-| 单例，需要同步启动初始化 | `IAppInitialize`（自带单例注册与 `IPriority`） |
-| 单例，需要在应用退出时清理/持久化 | 叠加 `IAppClosedHandler` |
-| JSON 配置文件持久化服务 | 继承 `JsonSettingsServiceBase<TModel>` + `ISingletonDependency` |
+本项目为追求极致首屏启动速度，采用**无 IoC 容器、零启动期反射**架构。所有全局业务服务统一放在 `SimpleExcelViewer/Services/` 目录下，使用静态单例 `XxxService.Instance` 暴露。
 
 ---
 
 ## 标准写法模板
 
-### 1. 常规单例 Service
+### 1. 常规轻量单例 Service
 
 ```csharp
-using RW.Base.WPF.DependencyInjections;
-
 namespace SimpleExcelViewer.Services;
 
 public interface IXxxService {
 	void Execute();
 }
 
-internal class XxxService : IXxxService, ISingletonDependency {
+internal sealed class XxxService : IXxxService {
+	public static XxxService Instance { get; } = new();
+
+	private XxxService() {
+	}
+
 	public void Execute() {
 	}
 }
 ```
 
-### 2. 带启动异步初始化与退出清理的 Service
+### 2. 带 JSON 持久化的配置 Service（`System.Text.Json` 源生成）
+
+1. 在 `SimpleExcelViewer/Services/AppJsonContext.cs` 上追加 `[JsonSerializable(typeof(XxxConfigModel))]`（**严禁**引入 `Newtonsoft.Json` 或反射式 `JsonSerializer.Deserialize<T>`）。
+2. 读盘采用按需懒加载（或首屏 `DispatcherPriority.ApplicationIdle` 延后初始化），写盘先写 `.tmp` 再原子 `File.Move(..., overwrite: true)`：
 
 ```csharp
-using RW.Base.WPF.Interfaces;
 using SimpleExcelViewer.Configs;
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
 
 namespace SimpleExcelViewer.Services;
 
-public interface IXxxService {
+public sealed class XxxConfigModel {
+	public bool Enabled { get; set; } = true;
 }
 
-internal class XxxService(AppFolderConfig folderConfig) : IXxxService, IAppInitializeAsync, IAppClosedHandler {
-	int IPriority.Priority => 0;
-	string IAppInitializeAsync.Description => "Initializing Xxx Service";
+internal sealed class XxxConfigService {
+	public static XxxConfigService Instance { get; } = new();
 
-	int IAppClosedHandler.Priority => 0;
-	string IAppClosedHandler.Description => "Closing Xxx Service";
+	private XxxConfigModel? model;
+	public XxxConfigModel Model => model ??= Load();
 
-	async Task IAppInitializeAsync.AppInitializeAsync(IStatusReport statusReport) {
-		await Task.CompletedTask;
+	private XxxConfigService() {
 	}
 
-	void IAppClosedHandler.AppClosed(AppCloseParameter parameter) {
-		// 退出时释放句柄或落盘数据
+	private static XxxConfigModel Load() {
+		try {
+			string path = Path.Combine(AppFolderConfig.Instance.DataFolder, "XxxConfig.json");
+			if (!File.Exists(path)) {
+				return new XxxConfigModel();
+			}
+			using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+			return JsonSerializer.Deserialize(stream, AppJsonContext.Default.XxxConfigModel) ?? new XxxConfigModel();
+		} catch (Exception ex) {
+			Debug.WriteLine(ex);
+			return new XxxConfigModel();
+		}
+	}
+
+	public void Save() {
+		try {
+			AppFolderConfig.Instance.EnsureDataFolder();
+			string path = Path.Combine(AppFolderConfig.Instance.DataFolder, "XxxConfig.json");
+			string temp = path + ".tmp";
+			File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(Model, AppJsonContext.Default.XxxConfigModel));
+			File.Move(temp, path, overwrite: true);
+		} catch (Exception ex) {
+			Debug.WriteLine(ex);
+		}
 	}
 }
 ```
 
 ## 注意事项
 
-- 实现 `ISingletonDependency` / `IAppInitialize*` / `IAppClosedHandler` 的类型在启动时由 `_DllLoader` 扫描 `SimpleExcelViewer` 程序集交由 Autofac **自动注册**，无需在 `_IoCInitializer` 手动重复注册（除非是 `App` 构造期在容器建立前提前实例化的 `AppSettingsService`）。
-- 接口声明为 `public`，实现类声明为 `internal` 并优先使用 Primary Constructor 注入依赖。
-- 若单例服务暴露 `event`，任何在单标签页（`TabItemViewModel`）内订阅该事件的对象**必须**在 `Dispose()` 中显式退订，防止关闭标签页后内存泄漏。
+- **不阻塞首屏铁律**：非首屏必需的文件监听（`FileSystemWatcher`）、历史记录或性能计数器必须按需懒加载，或在 `App.OnStartup` 的 `DispatcherPriority.ApplicationIdle` 回调中触发初始化；需要在退出时释放句柄/刷盘的服务，在 `App.TotalShutdown()` 中显式调用 `Shutdown()`。
+- **防事件泄漏**：若单例服务暴露 `event`，任何在单标签页（`TabItemViewModel` / `TabView`）内订阅该事件的对象**必须**在 `Dispose()` 中显式退订。

@@ -27,7 +27,7 @@ description: >-
 | **2. 零分配渲染与解析热路径** | `FastWpfGrid` 严禁将 `FastGridCell` 退化为引用类型或恢复 `List<Block>`；`RenderCellCore` / `DrawStringContext` 内严禁 `string.Split` 或字符串拼接分配（必须用 `ReadOnlySpan<char>`）；`RenderGrid()` 每帧仅获取 1 次 `BitmapContext` 向下透传；后台解析进度通知必须按 `>= 60ms` 时间节流并通过 `Application.Current?.Dispatcher?.BeginInvoke(DispatcherPriority.Background, ...)` 回 UI（严禁后台线程调 `GetService<T>()`）；`TabItemViewModel.Dispose()` 必须退订全局事件并释放 `WriteableBitmap`。 |
 | **3. WPF 布局、字号与触屏** | **偶数字号阶梯**：所有 `FontSize` 与图标尺寸必须为正偶整数（`10 / 12 / 14 / 16 / 18 / 20 / 24 / 28`），严禁奇数或 `.5` 小数字号；从 `OriginalSource` / `FocusedElement` 向上遍历必须用 `ViewHelper.GetParent`；动态文件名/列名放入 `MenuItem`、`CheckBox`、`Label`、`Button` 必须套 `<TextBlock Text="{Binding ...}"/>` 防 `_` 吞字；`gong-wpf-dragdrop` 列表须设 `MinimumHorizontalDragDistance="10"` / `MinimumVerticalDragDistance="10"`；禁止 `Loaded`/`Resize` 同步 `Dispatcher.Invoke` 与运行时改 `Window.ResizeMode`。 |
 | **4. 图标与主题资源** | 统一使用 `RW.Icons v2.0`（`xmlns:icons="http://schemas.rainbowwolfer.com/icons"`，常规 `<icons:IconView/>`、菜单 `{icons:Icon ...}`）；严禁 `.ttf` 字体图标或 `&#xExxx;`；颜色画刷走 `Themes/Light.xaml` & `Dark.xaml` `DynamicResource` 键，禁止散落硬编码深浅色失效色值；品牌 Logo 不得混用为文件项图标。 |
-| **5. 构建、探针隔离与脚本** | `MAX.MCP.*` 探针引用与 `App.Mcp.cs` 启动代码必须严格隔离在 `Debug` 条件内，`Release` 零残留；无 BOM 的 `.ps1` 构建脚本须保持 100% 纯 ASCII。 |
+| **5. 无容器启动、探针隔离与脚本** | 严禁重新引入 `Autofac`、`Mapster`、`Newtonsoft.Json`、`RW.Base.WPF` 或 `{DISource}`（全局服务一律走 `XxxService.Instance`，配置走 `AppJsonContext` 编译期源生成，View/Dialog 在 code-behind `DataContext = new ...`）；`MAX.MCP.*` 探针引用与 `App.Mcp.cs` 必须严格隔离在 `Debug` 条件内，`Release` 零残留；无 BOM 的 `.ps1` 构建脚本须保持 100% 纯 ASCII。 |
 
 ### Step 3 — 输出分级报告
 

@@ -2,7 +2,6 @@
 	x:Class="SimpleExcelViewer.Views.MainView"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-	xmlns:base="RW.Base.WPF"
 	xmlns:c="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:dialogs="clr-namespace:SimpleExcelViewer.Views.Dialogs"
@@ -20,7 +19,6 @@
 	d:DesignWidth="1120"
 	AllowDrop="True"
 	Background="{DynamicResource Brush.Surface}"
-	DataContext="{base:DISource Type=local:MainViewModel}"
 	DragEnter="MainView_DragEnter"
 	DragLeave="MainView_DragLeave"
 	Drop="MainView_DropVisualReset"
@@ -33,7 +31,7 @@
 
 		<dxmvvm:OpenFileDialogService/>
 		<vms:MessageBoxServiceEx/>
-		<base:DispatcherServiceEx/>
+		<vms:DispatcherServiceEx/>
 
 		<vms:DialogService x:Name="AppSettingsDialogService" ContentType="{x:Type dialogs:AppSettingsDialog}"/>
 		<vms:DialogService x:Name="FileInfoDialogService" ContentType="{x:Type dialogs:FileInfoDialog}"/>

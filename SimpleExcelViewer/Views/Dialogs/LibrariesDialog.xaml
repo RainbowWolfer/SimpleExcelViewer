@@ -2,7 +2,6 @@
 	x:Class="SimpleExcelViewer.Views.Dialogs.LibrariesDialog"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-	xmlns:base="RW.Base.WPF"
 	xmlns:controls="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
@@ -10,7 +9,6 @@
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:LibrariesDialogViewModel}"
-	DataContext="{base:DISource Type=local:LibrariesDialogViewModel}"
 	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 

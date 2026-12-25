@@ -2,7 +2,6 @@
 	x:Class="SimpleExcelViewer.Views.MainWindow"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-	xmlns:base="RW.Base.WPF"
 	xmlns:c="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:dxmvvm="http://schemas.devexpress.com/winfx/2008/xaml/mvvm"
@@ -16,7 +15,6 @@
 	MinWidth="400"
 	MinHeight="280"
 	d:DataContext="{d:DesignInstance Type=local:MainWindowViewModel}"
-	DataContext="{base:DISource Type=local:MainWindowViewModel}"
 	ResizeMode="CanResize"
 	WindowStartupLocation="CenterScreen"
 	mc:Ignorable="d">
@@ -25,7 +23,7 @@
 		<dxmvvm:EventToCommand Command="{Binding PreviewKeyDownCommand}" EventName="PreviewKeyDown" PassEventArgsToCommand="True"/>
 		<dxmvvm:EventToCommand Command="{Binding ClosedCommand}" EventName="Closed" PassEventArgsToCommand="True"/>
 		<dxmvvm:EventToCommand Command="{Binding ClosingCommand}" EventName="Closing" PassEventArgsToCommand="True"/>
-		<base:CurrentWindowServiceEx/>
+		<vms:CurrentWindowServiceEx/>
 		<vms:MessageBoxServiceEx/>
 	</dxmvvm:Interaction.Behaviors>
 

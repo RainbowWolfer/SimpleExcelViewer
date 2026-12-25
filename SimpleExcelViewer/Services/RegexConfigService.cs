@@ -1,57 +1,74 @@
-using DevExpress.Mvvm.Native;
-using Newtonsoft.Json;
-using RW.Base.WPF.Extensions;
-using RW.Base.WPF.Interfaces;
 using RW.Common;
 using RW.Common.Models;
 using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Configs;
+using SimpleExcelViewer.Utilities;
 using SimpleExcelViewer.ViewModels;
 using System.IO;
+using System.Text.Json;
 
 namespace SimpleExcelViewer.Services;
 
 public interface IRegexConfigService {
 	event TypedEventHandler<IRegexConfigService, EventArgs>? RegexConfigChanged;
-
-
 	RegexConfigModel? RegexConfigModel { get; }
-
 	IEnumerable<RegexConfigItem> GetRegexConfigItems();
 	void SaveRegexConfigItems(IEnumerable<RegexConfigItem> items);
 }
 
-internal class RegexConfigService(AppFolderConfig folderConfig) : IRegexConfigService, IAppInitializeAsync {
-	string IAppInitializeAsync.Description => "Initializing Regex Config Service";
-	int IPriority.Priority => 0;
+internal sealed class RegexConfigService : IRegexConfigService {
+	public static RegexConfigService Instance { get; } = new();
 
 	public event TypedEventHandler<IRegexConfigService, EventArgs>? RegexConfigChanged;
 
+	private readonly object syncLock = new();
+	private bool loaded;
 	private RegexConfigModel? model;
-	public RegexConfigModel? RegexConfigModel => model;
 
-	async Task IAppInitializeAsync.AppInitializeAsync(IStatusReport statusReport) {
-		Reload();
+	public RegexConfigModel? RegexConfigModel {
+		get {
+			EnsureLoaded();
+			return model;
+		}
 	}
 
-	private void Reload() {
-		try {
-			string filePath = folderConfig.RegexConfigFilePath;
-			if (File.Exists(filePath)) {
-				string json = File.ReadAllText(filePath);
-				model = JsonConvert.DeserializeObject<RegexConfigModel>(json);
+	private RegexConfigService() {
+	}
+
+	private void EnsureLoaded() {
+		if (loaded) {
+			return;
+		}
+		lock (syncLock) {
+			if (loaded) {
+				return;
 			}
+			ReloadCore();
+			loaded = true;
+		}
+	}
+
+	private void ReloadCore() {
+		try {
+			string filePath = AppFolderConfig.Instance.RegexConfigFilePath;
+			if (!File.Exists(filePath)) {
+				model = null;
+				return;
+			}
+			using FileStream stream = new(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+			model = JsonSerializer.Deserialize(stream, AppJsonContext.Default.RegexConfigModel);
 		} catch (Exception ex) {
 			DebugLog.LogHandledException(ex, nameof(RegexConfigService));
 		}
 	}
 
 	public IEnumerable<RegexConfigItem> GetRegexConfigItems() {
-		if (model is null) {
+		RegexConfigModel? current = RegexConfigModel;
+		if (current?.Items is null) {
 			yield break;
 		}
 
-		foreach (RegexConfigModelItem item in model.Items) {
+		foreach (RegexConfigModelItem item in current.Items) {
 			RegexConfigItem r = new() {
 				Regex = item.Regex,
 			};
@@ -68,10 +85,11 @@ internal class RegexConfigService(AppFolderConfig folderConfig) : IRegexConfigSe
 
 	public void SaveRegexConfigItems(IEnumerable<RegexConfigItem> items) {
 		try {
-			string filePath = folderConfig.RegexConfigFilePath;
+			AppFolderConfig.Instance.EnsureDataFolder();
+			string filePath = AppFolderConfig.Instance.RegexConfigFilePath;
 
-			RegexConfigModel model = new() {
-				Items = [.. items.Select(x => new RegexConfigModelItem() {
+			RegexConfigModel nextModel = new() {
+				Items = [.. items.Select(x => new RegexConfigModelItem {
 					Regex = x.Regex,
 					BackColor = x.BackColor.Color.ToSimpleColor(),
 					TextColor = x.TextColor.Color.ToSimpleColor(),
@@ -80,27 +98,31 @@ internal class RegexConfigService(AppFolderConfig folderConfig) : IRegexConfigSe
 				})],
 			};
 
-			this.model = model;
+			lock (syncLock) {
+				model = nextModel;
+				loaded = true;
+			}
 
 			RegexConfigChanged?.Invoke(this, EventArgs.Empty);
 
-			string json = JsonConvert.SerializeObject(model, Formatting.Indented);
-			File.WriteAllText(filePath, json);
+			string tempPath = filePath + ".tmp";
+			byte[] utf8Json = JsonSerializer.SerializeToUtf8Bytes(nextModel, AppJsonContext.Default.RegexConfigModel);
+			File.WriteAllBytes(tempPath, utf8Json);
+			File.Move(tempPath, filePath, overwrite: true);
 		} catch (Exception ex) {
 			DebugLog.LogHandledException(ex, nameof(RegexConfigService));
 		}
 	}
-
 }
 
-public class RegexConfigModel {
-	public required RegexConfigModelItem[] Items { get; init; }
+public sealed class RegexConfigModel {
+	public RegexConfigModelItem[] Items { get; init; } = [];
 }
 
-public class RegexConfigModelItem {
-	public required string Regex { get; init; }
-	public required bool EnableBackColor { get; init; }
-	public required bool EnableTextColor { get; init; }
-	public required SimpleColor BackColor { get; init; }
-	public required SimpleColor TextColor { get; init; }
+public sealed class RegexConfigModelItem {
+	public string Regex { get; init; } = string.Empty;
+	public bool EnableBackColor { get; init; }
+	public bool EnableTextColor { get; init; }
+	public SimpleColor BackColor { get; init; }
+	public SimpleColor TextColor { get; init; }
 }

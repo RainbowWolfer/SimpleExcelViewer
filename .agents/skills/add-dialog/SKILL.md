@@ -34,6 +34,7 @@ namespace SimpleExcelViewer.Views.Dialogs;
 public partial class XxxDialog : UserControl {
 	public XxxDialog() {
 		InitializeComponent();
+		DataContext = new XxxDialogViewModel();
 	}
 }
 
@@ -74,14 +75,13 @@ internal class XxxDialogViewModel : DialogViewModelOkCancel<XxxDialogParameter> 
 
 ## Step 2 — Dialog 视图文件（`.xaml`）
 
-使用 `Generic.xaml` 中定义的 `Style="{StaticResource DialogStyle}"` 与 `{base:DISource}`：
+使用 `Generic.xaml` 中定义的 `Style="{StaticResource DialogStyle}"`（已在 code-behind 构造函数赋值 `DataContext`，不依赖 DI 容器）：
 
 ```xml
 <UserControl
 	x:Class="SimpleExcelViewer.Views.Dialogs.XxxDialog"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-	xmlns:base="RW.Base.WPF"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:icons="http://schemas.rainbowwolfer.com/icons"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
@@ -90,7 +90,6 @@ internal class XxxDialogViewModel : DialogViewModelOkCancel<XxxDialogParameter> 
 	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:XxxDialogViewModel}"
 	Style="{StaticResource DialogStyle}"
-	DataContext="{base:DISource Type=local:XxxDialogViewModel}"
 	mc:Ignorable="d">
 
 	<Grid Width="420" Height="260">
@@ -142,6 +141,7 @@ private void OpenXxx() {
 - [ ] Parameter 使用 `record class`，构造参数传值，属性回传 `Result`
 - [ ] ViewModel 继承 `DialogViewModelOkCancel<T>` / `DialogViewModelOk<T>` / `DialogViewModel<T>`
 - [ ] 在 `OnInitialized()` 中设置 `DialogTitle`
-- [ ] Dialog XAML 根节点设置 `Style="{StaticResource DialogStyle}"` 与 `DataContext="{base:DISource ...}"`
+- [ ] Dialog code-behind 构造函数在 `InitializeComponent();` 后显式赋值 `DataContext = new XxxDialogViewModel();`
+- [ ] Dialog XAML 根节点设置 `Style="{StaticResource DialogStyle}"` 与 `d:DataContext`
 - [ ] 调用方 XAML 已声明 `<vms:DialogService x:Name="XxxDialogService" .../>`，名称与 `nameof(...)` 一致
 - [ ] 若含 `gong-wpf-dragdrop` 拖拽列表，已设置 `MinimumHorizontalDragDistance="10"` 与 `MinimumVerticalDragDistance="10"`

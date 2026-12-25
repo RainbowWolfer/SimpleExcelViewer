@@ -1,10 +1,7 @@
 using DevExpress.Mvvm;
-using RW.Base.WPF.Events;
-using RW.Base.WPF.Extensions;
-using RW.Base.WPF.Interfaces;
-using RW.Base.WPF.ViewModelServices;
 using RW.Common.Helpers;
 using RW.Common.WPF.Helpers;
+using SimpleExcelViewer.Configs;
 using SimpleExcelViewer.Enums;
 using SimpleExcelViewer.Events;
 using SimpleExcelViewer.Localization;
@@ -28,6 +25,7 @@ namespace SimpleExcelViewer.Views;
 public partial class MainView : UserControl {
 	public MainView() {
 		InitializeComponent();
+		DataContext = new MainViewModel();
 	}
 
 	private void MainView_DragEnter(object sender, DragEventArgs e) {
@@ -57,16 +55,12 @@ public partial class MainView : UserControl {
 	public static void RevealFileInExplorer(string path) => MainViewModel.RevealFileInExplorer(path);
 }
 
-internal class MainViewModel(
-	IAppManager appManager,
-	IRecentFilesService recentFilesService,
-	IRegexConfigService regexConfigService,
-	IEventAggregator eventAggregator,
-	IApplication application,
-	IAppSettingsService appSettingsService,
-	IAppStatusService appStatusService,
-	ISessionService sessionService
-) : ViewModelBase {
+internal class MainViewModel : ViewModelBase {
+	private readonly IRegexConfigService regexConfigService = RegexConfigService.Instance;
+	private readonly IAppSettingsService appSettingsService = AppSettingsService.Instance;
+	private readonly IAppStatusService appStatusService = AppStatusService.Instance;
+	private readonly ISessionService sessionService = SessionService.Instance;
+
 	private IOpenFileDialogService OpenFileDialogService => GetService<IOpenFileDialogService>();
 	private IMessageBoxServiceEx MessageBoxService => GetService<IMessageBoxServiceEx>();
 
@@ -77,8 +71,8 @@ internal class MainViewModel(
 	private IDialogServiceEx LibrariesDialogService => GetService<IDialogServiceEx>(nameof(LibrariesDialogService));
 	private IDialogServiceEx ConfigHighlightDialogService => GetService<IDialogServiceEx>(nameof(ConfigHighlightDialogService));
 
-	public IAppManager AppManager { get; } = appManager;
-	public IRecentFilesService RecentFilesService { get; } = recentFilesService;
+	public AppManagerEx AppManager { get; } = AppManagerEx.Instance;
+	public IRecentFilesService RecentFilesService { get; } = Services.RecentFilesService.Instance;
 
 	public ObservableCollection<TabItemViewModel> TabItems { get; } = [];
 
@@ -101,8 +95,8 @@ internal class MainViewModel(
 
 	protected override void OnInitializeInRuntime() {
 		base.OnInitializeInRuntime();
-		eventAggregator.GetEvent<MainWindowPreviewKeyDownEvent>().Subscribe(OnMainWindowPreviewKeyDown);
-		eventAggregator.GetEvent<AppClosingEvent>().Subscribe(_ => SaveSession());
+		AppEvents.MainWindowPreviewKeyDown += OnMainWindowPreviewKeyDown;
+		AppEvents.AppClosing += SaveSession;
 		App.FilesRequested += OnFilesRequestedFromOtherInstance;
 	}
 
@@ -528,7 +522,7 @@ internal class MainViewModel(
 	private DelegateCommand? exitCommand;
 	public IDelegateCommand ExitCommand => exitCommand ??= new(() => {
 		SaveSession();
-		application.TotalShutdown();
+		App.Instance.TotalShutdown();
 	});
 
 	private DelegateCommand? configHighlightCommand;

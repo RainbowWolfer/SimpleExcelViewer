@@ -1,8 +1,7 @@
-using MapsterMapper;
-using RW.Base.WPF.Extensions;
 using SimpleExcelViewer.Enums;
 using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Services;
+using SimpleExcelViewer.Utilities;
 using SimpleExcelViewer.ViewModels;
 using System.Windows.Controls;
 
@@ -11,15 +10,14 @@ namespace SimpleExcelViewer.Views.Dialogs;
 public partial class AppSettingsDialog : UserControl {
 	public AppSettingsDialog() {
 		InitializeComponent();
+		DataContext = new AppSettingsDialogViewModel();
 	}
 }
 
 public record class AppSettingsDialogParameter();
 
-internal class AppSettingsDialogViewModel(
-	IAppSettingsService appSettingsService,
-	IMapper mapper
-) : DialogViewModelOkCancel<AppSettingsDialogParameter> {
+internal class AppSettingsDialogViewModel : DialogViewModelOkCancel<AppSettingsDialogParameter> {
+	private readonly IAppSettingsService appSettingsService = AppSettingsService.Instance;
 	public static IReadOnlyList<AppLanguage> Languages { get; } = [AppLanguage.System, AppLanguage.English, AppLanguage.ChineseSimplified];
 	public static IReadOnlyList<AppTheme> Themes { get; } = [AppTheme.System, AppTheme.Light, AppTheme.Dark];
 
@@ -59,7 +57,7 @@ internal class AppSettingsDialogViewModel(
 	protected override void OnInitialized() {
 		base.OnInitialized();
 		DialogTitle = L.Get("Dialog_Settings");
-		Model = mapper.Map<AppSettingsModel>(appSettingsService.Model);
+		Model = appSettingsService.Model.Clone();
 		_originalLanguage = Enum.IsDefined(Model.AppLanguage) ? Model.AppLanguage : AppLanguage.System;
 		_originalTheme = Enum.IsDefined(Model.AppTheme) ? Model.AppTheme : AppTheme.System;
 		SetProperty(() => SelectedLanguage, _originalLanguage);
@@ -68,7 +66,7 @@ internal class AppSettingsDialogViewModel(
 
 	protected override bool OnConfirmed() {
 		try {
-			mapper.Map(Model, appSettingsService.Model);
+			Model.CopyTo(appSettingsService.Model);
 			appSettingsService.SaveSettings();
 			LocalizationManager.Instance.SetLanguage(Model.AppLanguage);
 			ThemeManager.Instance.SetTheme(Model.AppTheme);

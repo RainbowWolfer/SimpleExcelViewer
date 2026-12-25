@@ -300,7 +300,11 @@ public abstract class DialogViewModelOkCancel<T> : DialogViewModel<T> {
 	}
 
 	protected virtual void ShowErrorDialog(string message) {
-		MessageBox.Show(message, Localization.L.Get("Common_Error"));
+		try {
+			MessageBoxService.ShowError(message);
+		} catch {
+			MessageBox.Show(message, Localization.L.Get("Common_Error"));
+		}
 	}
 
 

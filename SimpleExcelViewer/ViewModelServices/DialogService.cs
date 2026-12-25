@@ -110,7 +110,21 @@ internal class DialogService : ServiceBase, IDialogServiceEx {
 
 		if (dialogViewModel.DialogWindowParameter.EscapeToClose) {
 			WindowHotKeyActionsHelper.PopupWindowEscape(window);
+			window.PreviewKeyDown += (_, e) => {
+				if (e.Key == System.Windows.Input.Key.Escape) {
+					e.Handled = true;
+					window.Close();
+					dialogViewModel.OnWindowClosed();
+				}
+			};
 		}
+
+		window.ContentRendered += (_, _) => {
+			if (!window.IsKeyboardFocusWithin) {
+				window.Focus();
+				_ = window.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.First));
+			}
+		};
 
 		ViewModelExtensions.SetParentViewModel(frameworkElement, parentViewModel ?? new object());// to avoid null
 		ViewModelExtensions.SetParameter(frameworkElement, parameter);

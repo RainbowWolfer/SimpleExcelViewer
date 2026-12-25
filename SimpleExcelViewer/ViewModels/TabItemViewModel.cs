@@ -193,6 +193,7 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 			if (SetProperty(() => IsTransposed, value) && TableModel != null) {
 				TableModel.IsTransposed = value;
 				_lastHit = null;
+				UpdateCellDetail();
 			}
 		}
 	}
@@ -882,6 +883,7 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 			}
 			FilterResultHint = string.Empty;
 			RaisePropertyChanged(nameof(HasActiveFilter));
+			UpdateCellDetail();
 			return;
 		}
 		if (!CanSortOrFilter) {
@@ -910,6 +912,7 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 			_lastHit = null;
 			FilterResultHint = filterActive ? L.Format("Filter_Result", model.ViewRowCount, data.RowCount) : string.Empty;
 			RaisePropertyChanged(nameof(HasActiveFilter));
+			UpdateCellDetail();
 		} catch (OperationCanceledException) {
 		} catch (Exception ex) {
 			DebugLog.LogHandledException(ex, nameof(TabItemViewModel));

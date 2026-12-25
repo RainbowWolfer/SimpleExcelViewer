@@ -66,7 +66,19 @@
 			</Border>
 
 			<Border Margin="0,6,0,0">
-				<ScrollViewer Padding="0,0,4,0" PanningMode="VerticalOnly" Stylus.IsFlicksEnabled="False">
+				<Grid>
+					<TextBlock
+						Margin="24"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						FontSize="14"
+						Foreground="{DynamicResource Brush.Text.Muted}"
+						IsHitTestVisible="False"
+						Text="{l:Loc Highlight_EmptyHint}"
+						TextAlignment="Center"
+						TextWrapping="Wrap"
+						Visibility="{Binding RegexConfigItems.Count, Converter={StaticResource IListToVisibilityReConverter}}"/>
+					<ScrollViewer Padding="0,0,4,0" PanningMode="VerticalOnly" Stylus.IsFlicksEnabled="False">
 					<ItemsControl
 						d:ItemsSource="{d:SampleData ItemCount=15}"
 						dd:DragDrop.DropTargetScrollViewer="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
@@ -123,6 +135,7 @@
 													IsEnabled="{Binding EnableBackColor}"
 													Style="{StaticResource ColorButtonStyle}"/>
 												<CheckBox
+													Margin="8,0,0,0"
 													VerticalAlignment="Center"
 													Content="{l:Loc Highlight_Text}"
 													IsChecked="{Binding EnableTextColor}"/>
@@ -176,6 +189,7 @@
 						</ItemsControl.ItemTemplate>
 					</ItemsControl>
 				</ScrollViewer>
+				</Grid>
 			</Border>
 
 		</DockPanel>

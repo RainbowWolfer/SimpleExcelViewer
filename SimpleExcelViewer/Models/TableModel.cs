@@ -76,11 +76,19 @@ public class TableModel : FastGridModelBase, IDisposable {
 		get => isTransposed;
 		set {
 			if (isTransposed != value) {
+				FastGridCellAddress prevCell = CurrentSelectedCell;
 				isTransposed = value;
 				SetColumnArrange(hidden: [], frozen: []);
 				SetRowArrange(hidden: [], frozen: []);
 				Layout.ColumnWidths.Clear();
 				RefreshDimensions();
+				if (prevCell.IsCell) {
+					int nextRow = prevCell.Column!.Value;
+					int nextCol = prevCell.Row!.Value;
+					if (nextRow >= 0 && nextRow < RowCount && nextCol >= 0 && nextCol < ColumnCount) {
+						SelectCell(nextRow, nextCol);
+					}
+				}
 				InvalidateAll();
 			}
 		}

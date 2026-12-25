@@ -236,8 +236,10 @@ public partial class FastGridControl {
 			IntRect rectContent = GetContentRect(rect);
 			if (rectContent.Width > 0 && rectContent.Height > 0) {
 				GlyphFont font = GetFont(cell.IsBold, cell.IsItalic);
-				int textHeight = font.GetTextHeight(text);
-				int top = rectContent.Top + ((rectContent.Height - textHeight) / 2);
+				int firstNewlineIdx = text.IndexOf('\n');
+				bool isMultiLine = firstNewlineIdx >= 0;
+				bool collapseToSingleLine = isMultiLine && rectContent.Height < (font.LineHeight * 2);
+
 				int leftPos = rectContent.Left;
 				int rightPos = rectContent.Right;
 				int maxRenderedWidth = 0;
@@ -246,52 +248,119 @@ public partial class FastGridControl {
 				Color? clearTypeBg = UseClearType ? bgColor : null;
 				RenderTextAlignment alignment = cell.Alignment;
 
-				ReadOnlySpan<char> remaining = text.AsSpan();
-				int lineTop = top;
-				while (true) {
-					int newlineIdx = remaining.IndexOf('\n');
-					ReadOnlySpan<char> line = newlineIdx >= 0 ? remaining[..newlineIdx] : remaining;
-					if (line.Length > 0 && line[^1] == '\r') {
-						line = line[..^1];
-					}
+				if (collapseToSingleLine) {
+					// 单行等高行内遇到多行文本时，以零分配 Span 切片在同一基线串联绘制并以 ↵ 分隔，避免首末行被上下各裁掉一半
+					int singleTop = rectContent.Top + ((rectContent.Height - font.LineHeight) / 2);
+					ReadOnlySpan<char> separatorSpan = " \u21B5 ".AsSpan();
+					int separatorWidth = font.GetTextWidth(separatorSpan, _columnSizes.MaxSize);
+					Color separatorColor = Color.FromArgb(
+						(byte)((effectiveFontColor.A * 165) / 255),
+						effectiveFontColor.R,
+						effectiveFontColor.G,
+						effectiveFontColor.B
+					);
 
-					if (line.Length > 0 && lineTop <= rectContent.Bottom) {
-						int lineWidth = font.GetTextWidth(line, _columnSizes.MaxSize);
-						if (lineWidth > maxRenderedWidth) {
-							maxRenderedWidth = lineWidth;
+					int curX = leftPos;
+					bool hasDrawnSegment = false;
+					ReadOnlySpan<char> remaining = text.AsSpan();
+					while (true) {
+						int nl = remaining.IndexOf('\n');
+						ReadOnlySpan<char> line = nl >= 0 ? remaining[..nl] : remaining;
+						if (line.Length > 0 && line[^1] == '\r') {
+							line = line[..^1];
 						}
 
-						int startX = alignment switch {
-							RenderTextAlignment.Left => leftPos,
-							RenderTextAlignment.Center => leftPos + ((rightPos - leftPos - lineWidth) / 2),
-							RenderTextAlignment.Right => rightPos - lineWidth,
-							_ => leftPos,
-						};
-						if (startX < leftPos) {
-							startX = leftPos;
+						if (line.Length > 0) {
+							if (hasDrawnSegment) {
+								if (curX < rightPos) {
+									LetterGlyphTool.DrawStringContext(
+										context,
+										curX,
+										singleTop,
+										rectContent,
+										separatorColor,
+										clearTypeBg,
+										font,
+										separatorSpan
+									);
+								}
+								curX += separatorWidth;
+							}
+
+							int segWidth = font.GetTextWidth(line, _columnSizes.MaxSize);
+							if (curX < rightPos) {
+								LetterGlyphTool.DrawStringContext(
+									context,
+									curX,
+									singleTop,
+									rectContent,
+									effectiveFontColor,
+									clearTypeBg,
+									font,
+									line
+								);
+							}
+							curX += segWidth;
+							hasDrawnSegment = true;
 						}
 
-						LetterGlyphTool.DrawStringContext(
-							context,
-							startX,
-							lineTop,
-							rectContent,
-							effectiveFontColor,
-							clearTypeBg,
-							font,
-							line
-						);
+						if (nl < 0 || curX >= rightPos) {
+							break;
+						}
+						remaining = remaining[(nl + 1)..];
 					}
+					maxRenderedWidth = curX - leftPos;
+				} else {
+					int textHeight = isMultiLine ? font.GetTextHeight(text) : font.LineHeight;
+					int top = Math.Max(rectContent.Top, rectContent.Top + ((rectContent.Height - textHeight) / 2));
 
-					if (newlineIdx < 0) {
-						break;
+					ReadOnlySpan<char> remaining = text.AsSpan();
+					int lineTop = top;
+					while (true) {
+						int newlineIdx = remaining.IndexOf('\n');
+						ReadOnlySpan<char> line = newlineIdx >= 0 ? remaining[..newlineIdx] : remaining;
+						if (line.Length > 0 && line[^1] == '\r') {
+							line = line[..^1];
+						}
+
+						if (line.Length > 0 && lineTop <= rectContent.Bottom) {
+							int lineWidth = font.GetTextWidth(line, _columnSizes.MaxSize);
+							if (lineWidth > maxRenderedWidth) {
+								maxRenderedWidth = lineWidth;
+							}
+
+							int startX = alignment switch {
+								RenderTextAlignment.Left => leftPos,
+								RenderTextAlignment.Center => leftPos + ((rightPos - leftPos - lineWidth) / 2),
+								RenderTextAlignment.Right => rightPos - lineWidth,
+								_ => leftPos,
+							};
+							if (startX < leftPos) {
+								startX = leftPos;
+							}
+
+							LetterGlyphTool.DrawStringContext(
+								context,
+								startX,
+								lineTop,
+								rectContent,
+								effectiveFontColor,
+								clearTypeBg,
+								font,
+								line
+							);
+						}
+
+						if (newlineIdx < 0) {
+							break;
+						}
+						remaining = remaining[(newlineIdx + 1)..];
+						lineTop += font.LineHeight;
 					}
-					remaining = remaining[(newlineIdx + 1)..];
-					lineTop += font.LineHeight;
 				}
 
 				if (isHoverCell) {
-					_mouseOverCellIsTrimmed = maxRenderedWidth > rectContent.Width;
+					_mouseOverCellIsTrimmed = collapseToSingleLine || maxRenderedWidth > rectContent.Width;
 				}
 			}
 		}

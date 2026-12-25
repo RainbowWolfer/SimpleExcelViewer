@@ -120,9 +120,10 @@
 												<c:CustomCheckBox
 													x:Name="RowCheckBox"
 													VerticalAlignment="Center"
-													Content="{Binding Name}"
 													IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
-													IsTabStop="False"/>
+													IsTabStop="False">
+													<TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+												</c:CustomCheckBox>
 											</Border>
 										</DockPanel>
 									</Button>

@@ -128,10 +128,26 @@ public partial class TabView : UserControl {
 		if (menu is null) {
 			return;
 		}
-		menu.PlacementTarget = target ?? OpenAsButton;
-		menu.Placement = ReferenceEquals(target, OpenAsButton) || target is null ? PlacementMode.Bottom : PlacementMode.Top;
+		UIElement anchor = target ?? OpenAsButton;
+		menu.PlacementTarget = anchor;
+		if (ReferenceEquals(anchor, OpenAsButton)) {
+			menu.Placement = PlacementMode.Custom;
+			menu.CustomPopupPlacementCallback = PlaceMenuBelowRightAligned;
+		} else {
+			menu.Placement = PlacementMode.Top;
+			menu.CustomPopupPlacementCallback = null;
+		}
 		menu.DataContext = DataContext;
 		menu.IsOpen = true;
+	}
+
+	private static CustomPopupPlacement[] PlaceMenuBelowRightAligned(Size popupSize, Size targetSize, Point offset) {
+		Point rightAligned = new(targetSize.Width - popupSize.Width, targetSize.Height + 2);
+		Point leftAligned = new(0, targetSize.Height + 2);
+		return [
+			new CustomPopupPlacement(rightAligned, PopupPrimaryAxis.Horizontal),
+			new CustomPopupPlacement(leftAligned, PopupPrimaryAxis.Horizontal),
+		];
 	}
 
 	private void DetailThumb_DragDelta(object sender, DragDeltaEventArgs e) {

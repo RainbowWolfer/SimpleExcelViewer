@@ -199,7 +199,10 @@
 							Header="{l:Loc Menu_OpenFromClipboard}"
 							Icon="{icons:Icon ClipboardPaste_Regular}"
 							InputGestureText="Ctrl+V"/>
-						<MenuItem Header="{l:Loc Menu_RecentFiles}" IsEnabled="{Binding RecentFilesService.IsEmpty, Converter={StaticResource Boolean2BooleanReConverter}}">
+						<MenuItem
+							Header="{l:Loc Menu_RecentFiles}"
+							Icon="{icons:Icon History_Regular}"
+							IsEnabled="{Binding RecentFilesService.IsEmpty, Converter={StaticResource Boolean2BooleanReConverter}}">
 							<MenuItem.ItemsSource>
 								<CompositeCollection>
 									<CollectionContainer Collection="{Binding Source={StaticResource ViewModel}, Path=Data.RecentFilesService.CollectionView}"/>
@@ -209,12 +212,20 @@
 										Header="{l:Loc Menu_ClearRecent}"
 										HorizontalContentAlignment="Left"
 										Icon="{icons:Icon Delete_Regular}"
+										Style="{StaticResource DefaultMenuItemStyle}"
 										VerticalContentAlignment="Center"/>
 								</CompositeCollection>
 							</MenuItem.ItemsSource>
 							<MenuItem.ItemContainerStyle>
 								<Style TargetType="MenuItem" BasedOn="{StaticResource DefaultMenuItemStyle}">
 									<Setter Property="Header" Value="{Binding FileName}"/>
+									<Setter Property="HeaderTemplate">
+										<Setter.Value>
+											<DataTemplate>
+												<TextBlock Text="{Binding}"/>
+											</DataTemplate>
+										</Setter.Value>
+									</Setter>
 									<Setter Property="ToolTip" Value="{Binding FilePath}"/>
 									<Setter Property="InputGestureText" Value="{Binding DirectoryName}"/>
 									<Setter Property="Command" Value="{Binding Source={StaticResource ViewModel}, Path=Data.OpenFileCommand}"/>
@@ -237,16 +248,19 @@
 						<MenuItem
 							Command="{Binding OpenInFileExplorerCommand}"
 							CommandParameter="{Binding SelectedItem}"
-							Header="{l:Loc Menu_RevealInExplorer}"/>
+							Header="{l:Loc Menu_RevealInExplorer}"
+							Icon="{icons:Icon FolderArrowRight_Regular}"/>
 						<MenuItem
 							Command="{Binding ViewFileInfoCommand}"
 							CommandParameter="{Binding SelectedItem}"
-							Header="{l:Loc Menu_FileInfo}"/>
+							Header="{l:Loc Menu_FileInfo}"
+							Icon="{icons:Icon Info_Regular}"/>
 						<Separator/>
 						<MenuItem
 							Command="{Binding CloseCommand}"
 							CommandParameter="{Binding SelectedItem}"
 							Header="{l:Loc Menu_Close}"
+							Icon="{icons:Icon Dismiss_Regular}"
 							InputGestureText="Ctrl+W"/>
 						<MenuItem
 							Command="{Binding CloseOthersCommand}"
@@ -257,7 +271,10 @@
 							CommandParameter="{Binding SelectedItem}"
 							Header="{l:Loc Menu_CloseAll}"/>
 						<Separator/>
-						<MenuItem Command="{Binding ExitCommand}" Header="{l:Loc Menu_Exit}"/>
+						<MenuItem
+							Command="{Binding ExitCommand}"
+							Header="{l:Loc Menu_Exit}"
+							Icon="{icons:Icon ArrowExit_Regular}"/>
 					</MenuItem>
 
 					<MenuItem Header="{l:Loc Menu_View}">
@@ -325,16 +342,31 @@
 					</MenuItem>
 
 					<MenuItem Header="{l:Loc Menu_Tools}">
-						<MenuItem Command="{Binding ConfigHighlightCommand}" Header="{l:Loc Menu_HighlightRules}"/>
+						<MenuItem
+							Command="{Binding ConfigHighlightCommand}"
+							Header="{l:Loc Menu_HighlightRules}"
+							Icon="{icons:Icon Color_Regular}"/>
 						<Separator/>
-						<MenuItem Command="{Binding OpenAppSettingsCommand}" Header="{l:Loc Menu_Settings}"/>
+						<MenuItem
+							Command="{Binding OpenAppSettingsCommand}"
+							Header="{l:Loc Menu_Settings}"
+							Icon="{icons:Icon Settings_Regular}"/>
 					</MenuItem>
 
 					<MenuItem Header="{l:Loc Menu_Help}">
-						<MenuItem Command="{Binding OpenSourceLibrariesCommand}" Header="{l:Loc Menu_Libraries}"/>
-						<MenuItem Command="{Binding SourceCodeCommand}" Header="{l:Loc Menu_SourceCode}"/>
+						<MenuItem
+							Command="{Binding OpenSourceLibrariesCommand}"
+							Header="{l:Loc Menu_Libraries}"
+							Icon="{icons:Icon BookOpen_Regular}"/>
+						<MenuItem
+							Command="{Binding SourceCodeCommand}"
+							Header="{l:Loc Menu_SourceCode}"
+							Icon="{icons:Icon Code_Regular}"/>
 						<Separator/>
-						<MenuItem Command="{Binding AboutCommand}" Header="{l:Loc Menu_About}"/>
+						<MenuItem
+							Command="{Binding AboutCommand}"
+							Header="{l:Loc Menu_About}"
+							Icon="{icons:Icon Info_Regular}"/>
 					</MenuItem>
 				</Menu>
 			</DockPanel>
@@ -448,7 +480,8 @@
 										<MenuItem
 											Command="{Binding Source={StaticResource ViewModel}, Path=Data.CopyFileNameCommand}"
 											CommandParameter="{Binding}"
-											Header="{l:Loc Menu_CopyFileName}"/>
+											Header="{l:Loc Menu_CopyFileName}"
+											Icon="{icons:Icon Copy_Regular}"/>
 										<MenuItem
 											Command="{Binding Source={StaticResource ViewModel}, Path=Data.CopyFilePathCommand}"
 											CommandParameter="{Binding}"
@@ -456,22 +489,26 @@
 										<MenuItem
 											Command="{Binding Source={StaticResource ViewModel}, Path=Data.OpenInFileExplorerCommand}"
 											CommandParameter="{Binding}"
-											Header="{l:Loc Menu_RevealInExplorer}"/>
+											Header="{l:Loc Menu_RevealInExplorer}"
+											Icon="{icons:Icon FolderArrowRight_Regular}"/>
 										<Separator/>
 										<MenuItem
 											Command="{Binding Source={StaticResource ViewModel}, Path=Data.ViewFileInfoCommand}"
 											CommandParameter="{Binding}"
-											Header="{l:Loc Menu_FileInfo}"/>
+											Header="{l:Loc Menu_FileInfo}"
+											Icon="{icons:Icon Info_Regular}"/>
 										<Separator/>
 										<MenuItem
 											Command="{Binding Source={StaticResource ViewModel}, Path=Data.ReloadCommand}"
 											CommandParameter="{Binding}"
-											Header="{l:Loc Menu_Reload}"/>
+											Header="{l:Loc Menu_Reload}"
+											Icon="{icons:Icon ArrowClockwise_Regular}"/>
 										<Separator/>
 										<MenuItem
 											Command="{Binding Source={StaticResource ViewModel}, Path=Data.CloseCommand}"
 											CommandParameter="{Binding}"
-											Header="{l:Loc Menu_Close}"/>
+											Header="{l:Loc Menu_Close}"
+											Icon="{icons:Icon Dismiss_Regular}"/>
 										<MenuItem
 											Command="{Binding Source={StaticResource ViewModel}, Path=Data.CloseOthersCommand}"
 											CommandParameter="{Binding}"

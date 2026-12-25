@@ -56,35 +56,35 @@
 
 		<wpf:SpacingStackPanel Margin="4,0" Orientation="Vertical" VerticalSpacing="2">
 			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_Admin}">
-				<TextBlock Text="{Binding AdministratorStatus}"/>
+				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding AdministratorStatus}"/>
 			</wpf:TitleContent>
 
 			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_ProcessArch}">
-				<TextBlock Text="{Binding ProcessArchitecture}"/>
+				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding ProcessArchitecture}"/>
 			</wpf:TitleContent>
 
 			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_OSArch}">
-				<TextBlock Text="{Binding OSArchitecture}"/>
+				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding OSArchitecture}"/>
 			</wpf:TitleContent>
 
 			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_BuildMode}">
-				<TextBlock Text="{Binding AppManager.BuildMode}"/>
+				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding AppManager.BuildMode}"/>
 			</wpf:TitleContent>
 
 			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_Deployment}">
-				<TextBlock Text="{Binding DeploymentMode}"/>
+				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding DeploymentMode}"/>
 			</wpf:TitleContent>
 
 			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_Runtime}">
-				<TextBlock Text="{Binding FrameworkVersion}"/>
+				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding FrameworkVersion}"/>
 			</wpf:TitleContent>
 
 			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_OS}">
-				<TextBlock Text="{Binding OSDescription}"/>
+				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding OSDescription}"/>
 			</wpf:TitleContent>
 
 			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_StartupTime}">
-				<TextBlock Text="{Binding AppManager.AppStartupTimeSpan, StringFormat='mm\\:ss\\.fff'}"/>
+				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding AppManager.AppStartupTimeSpan, StringFormat='mm\\:ss\\.fff'}"/>
 			</wpf:TitleContent>
 		</wpf:SpacingStackPanel>
 	</StackPanel>

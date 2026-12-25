@@ -11,13 +11,14 @@
 
 - **核心哲学**：**以最快速度将表格文件首屏展示到屏幕上为第一优先级**（Instant First-Paint + 后台多核 SIMD 满血追平 + 零堆分配位图光栅化渲染）。一切架构演进与新功能严禁在渲染帧或百万行解析热路径引入逐格/逐行堆对象分配或跨线程 UI 通知风暴。
 - **技术栈**：`.NET 10.0-windows`（C# 14）WPF、`RW.Base.WPF`（`ApplicationBase`，`1.0.56`）、Autofac（`{base:DISource}` + `ISingletonDependency`）、`RW.Common`、`RW.Common.WPF`、`RW.Icons`（`v2.0.0`）、`DevExpressMvvm`、`ExcelDataReader`（`v3.9.0`）、`gong-wpf-dragdrop`（`v4.0.0`）。
-- **双工程结构**：
+- **双工程 + 测试与基准结构**：
   - `SimpleExcelViewer/`：主客户端工程。
-    - `Interfaces/ITableData.cs`：`ITableBook`（工作簿）与 `ITableData`（单表数据）只读流式契约。
-    - `Models/`：`TableBookLoader`（首屏抢跑与后台并行调度）、`TextEncodingDetector`（BOM / SIMD UTF-8 / UTF-16 / GB18030 与分隔符自动嗅探）、`FastDelimitedTableData`（64 位 `ulong` 扁平页式切片 + `SearchValues<byte>` 多核 RFC 4180 解析）、`FastExcelTableData`（多 Sheet 流式读取与短字符串池化）、`TableModel`（逻辑列映射、转置、搜索与正则高亮染色）。
-    - `Views/`、`ViewModels/`、`Services/`、`Controls/`、`Resources/Generic.xaml`。
-  - `FastWpfGrid/`：自绘虚拟化只读表格引擎（基于 `max-fast-wpf-grid 1.3.3` 裁剪并做零分配光栅化加速，**0 外部 NuGet 包依赖**）。
-  - `Installer/`：Inno Setup 7 多语言安装与高 DPI 自定义卸载脚本（`Common.iss`、`SimpleExcelViewer.iss`、`SimpleExcelViewer_SingleFile.iss`）。
+    - `Interfaces/ITableData.cs`：`ITableBook`（工作簿）、`ITableData`（单表数据）与 `TableOpenOptions` / `TableLoadStatus` 只读流式契约。
+    - `Models/`：`TableBookLoader` / `TableBookPrefetcher`（启动并发预读、首屏抢跑、后台多核调度与尾随追加）、`TextEncodingDetector`（BOM / SIMD UTF-8 / UTF-16 / UTF-32 / GB18030 / Shift-JIS / Windows-1252 多候选打分与分隔符嗅探）、`FastDelimitedTableData`（64 位 `ulong` 扁平页式切片 + 稀疏超宽行溢出表 + `SearchValues<byte>` 多核 RFC 4180 解析）、`ExcelBookLoader` / `StringPageTableData`（单次打开流式首屏 + 多 Sheet 并行抢占 + `ExcelNumberFormat` 格式还原）、`JsonLinesBookLoader`（`Utf8JsonReader` 流式 JSONL 解析）、`TableSearch`（多核搜索计数、稳定排序、过滤与 `NonBacktracking` 安全正则）、`TableTextExporter`（多格式复制与 CSV 视图导出）、`TableModel`（逻辑列映射、行映射、转置、列对齐推断与高亮染色）。
+    - `Localization/`（`LocalizationManager` + `Strings` 中英即时热切换）、`Services/`（含 `ThemeManager` 浅色/深色/跟随系统热切换与 `SessionService` 会话记忆）、`Views/`、`ViewModels/`、`Controls/`、`Resources/`（`Themes/Light.xaml`、`Themes/Dark.xaml`、`Generic.xaml`）。
+  - `FastWpfGrid/`：自绘虚拟化只读表格引擎（基于 `max-fast-wpf-grid 1.3.3` 裁剪并做零分配光栅化加速与多点触控支持，**0 外部 NuGet 包依赖**）。
+  - `SimpleExcelViewer.Tests/`（xUnit 回归测试）与 `SimpleExcelViewer.Benchmarks/`（50 万行首屏与吞吐基准）。
+  - `Installer/`：Inno Setup 7 多语言 `x64` / `ARM64` 安装与高 DPI 自定义卸载脚本（`Common.iss`、`SimpleExcelViewer.iss`、`SimpleExcelViewer_SingleFile.iss`）。
 - **内部库本地源码路径**（查 API 先看源码，勿凭空编造签名）：
   - `LIBS_ROOT      = C:\Users\RainbowWolfer\source\repos\`
   - `RW_COMMON_ROOT = {LIBS_ROOT}RW.Common\`（含 `RW.Common` / `RW.Common.WPF` / `RW.Base.WPF`）

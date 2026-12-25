@@ -12,52 +12,54 @@
 
 ### Why It's Fast
 
-- **Instant First-Paint + Multi-Core SIMD Indexing**:
-  - Reads a `512 KB` header sample via `RandomAccess.Read`, sniffs encoding & delimiter, and renders headers plus the first screen onto the window in **tens of milliseconds**.
-  - Indexes the remaining file seamlessly in the background across all CPU cores (`Parallel.For` + hardware-accelerated `SearchValues<byte>`) without blocking scrolling, selection, or search—and supports one-click **`Stop` (Interrupt & Show)** at any moment.
+- **Prefetched Instant First-Paint + Multi-Core SIMD Indexing**:
+  - Starts reading CLI file headers in parallel with WPF/DI container startup, sniffs encoding & delimiter from a `512 KB` header sample via `RandomAccess.Read`, and renders the first screen in **milliseconds** (`~1 ms` warm, `~16 ms` cold on 500k-row CSVs).
+  - Indexes the remaining file seamlessly in the background across all CPU cores (`Parallel.For` + hardware-accelerated `SearchValues<byte>`, reaching **`1.4+ GB/s`**) without blocking scrolling, selection, or search—with one-click **`Stop` (Interrupt & Show)** at any moment.
+  - Single-instance named-pipe handoff opens subsequent files from File Explorer in milliseconds without cold-starting a new process.
 - **Zero-Fragmentation 64-Bit Paged Memory Layout**:
-  - Instead of allocating millions of `string` or `CellSlice[]` objects on the GC heap, raw file bytes are kept in 32 MB line-aligned chunks and indexed via flat 16,384-row pages (`ulong[PageSize * ColumnCount]`), decoding strings on demand only for visible viewport cells.
+  - Raw file bytes stay in 32 MB chunks and are indexed via flat 16,384-row pages (`ulong[PageSize * Stride]` + sparse overflow for ragged wide rows), decoding strings on demand only for visible viewport cells.
 - **Zero-Allocation Bitmap Grid (`FastWpfGrid`)**:
-  - Custom `WriteableBitmap` rasterizer with ClearType / grayscale glyph caching (`LockBits` + lock-free ASCII fast path), `Span<int>.Fill` SIMD scanline fills, single-lock `BitmapContext` pass-through, and value-type `readonly struct FastGridCell` (zero heap allocations per rendered frame).
+  - Custom `WriteableBitmap` rasterizer with ClearType / grayscale glyph caching (`LockBits` + lock-free ASCII fast path), `Span<int>.Fill` SIMD scanline fills, single-lock `BitmapContext` pass-through, native Windows multi-touch pan/inertia/pinch-zoom, and value-type `readonly struct FastGridCell`.
 
 ### Key Features
 
-- **Broad Format & Automatic Encoding Support**:
-  - **`.csv` / `.tsv` / `.txt`**: Full RFC 4180 compliance (quoted fields containing delimiters, multiline cells, `""` escaped quotes), automatic encoding detection (**UTF-8 with/without BOM**, **GB18030 / GBK**, **UTF-16 LE/BE**, **UTF-32**), and automatic delimiter sniffing (`,`, `\t`, `;`, `|`).
-  - **`.xlsx` / `.xls` / `.xlsb`**: Streaming workbook reader powered by `ExcelDataReader` with instant 300-row first-paint, bottom multi-sheet tab bar, and on-demand priority sheet switching.
-- **Zero-Copy View Transformations**:
-  - $O(1)$ **Transpose** (swap rows and columns instantly).
-  - Drag-and-drop column reordering directly on headers or via the **Columns** manager dialog (show/hide/invert/reset).
-  - One-click **Freeze Columns / Rows** from header context menus & double-click header dividers to auto-fit width.
-  - Multiple column header numbering modes (`Name`, `0-based Index`, `1-based Number`, `Excel Alphabet A/B/C`).
-- **Instant Search & Conditional Highlighting**:
-  - Built-in `Ctrl+F` search bar with row-level byte pre-filtering, viewport match highlighting, and active match cell framing.
-  - Pre-compiled regular expression (`RegexOptions.Compiled`) conditional text/background highlighting rules.
+- **Broad Format & Smart Encoding Support**:
+  - **`.csv` / `.tsv` / `.txt`**: Full RFC 4180 compliance, multi-candidate encoding detection (**UTF-8 with/without BOM**, **GB18030 / GBK**, **Big5**, **Shift-JIS**, **EUC-KR**, **Windows-1252**, **UTF-16 LE/BE**, **UTF-32 LE/BE**), delimiter sniffing (`,`, `\t`, `;`, `|`), plus one-click **"Open As"** in the toolbar or status bar to override encoding, delimiter, or header mode on the fly.
+  - **`.xlsx` / `.xls` / `.xlsb`**: Single-open streaming workbook reader (`ExcelDataReader` + `ExcelNumberFormat`) with instant 300-row first-paint, formatted numbers/percentages/dates, multi-core background loading of remaining sheets, and instant priority preemption when clicking any sheet tab.
+  - **`.jsonl` / `.ndjson`**: Streaming `Utf8JsonReader` JSON Lines loader with automatic schema discovery across rows.
+- **Zero-Copy View Operations & Productivity Tools**:
+  - Multi-core **Sort** (numeric & case-insensitive text stable sort), **Filter** (`Ctrl+Shift+F`: Contains / Equals / linear-time `NonBacktracking` Regex), and $O(1)$ **Transpose**.
+  - Multi-core background **Find** (`Ctrl+F`) with hit ordinal/total count (`3 / 120`) and CJK/ASCII row byte pre-filtering.
+  - **Go To** (`Ctrl+G` anchored popover: `1200`, `C1200`, `1200:3`, `R1200C3`), **Cell Detail Panel** (`F2` with automatic JSON pretty-printing), live **Selection Statistics** (`Count / Sum / Avg / Min / Max`), **Follow Tail** mode for growing log CSVs, and **Copy As / Export** (`TSV`, `CSV`, `Markdown`, `JSON`, `SQL INSERT`).
+  - **Hot-Switchable Light / Dark / System Theme** (with Windows 11 immersive dark titlebar) and **Hot-Switchable English / Simplified Chinese UI**, plus session & window placement persistence.
 
 ### Keyboard & Mouse Shortcuts
 
 | Shortcut / Action | Description |
 | :--- | :--- |
-| `Ctrl + O` / Drag & Drop | Open one or more table files |
+| `Ctrl + O` / `+` / Drag & Drop | Open one or more table files |
 | `Ctrl + V` (outside text inputs) | Open file(s) directly from copied file or file path in clipboard |
 | `Ctrl + F` / `F3` / `Shift + F3` | Open find bar / jump to next or previous match |
+| `Ctrl + Shift + F` | Open row filter bar |
+| `Ctrl + G` / `F2` | Open Go-To popover / Toggle Cell Detail panel |
 | `Ctrl + C` / `Ctrl + Shift + C` | Copy selected cells as TSV / Copy with column headers |
-| `Ctrl + A` / `Esc` | Select all cells / Clear current selection or close search bar |
-| `F5` / `Ctrl + R` | Reload active file |
-| `Ctrl + W` / Middle-Click Tab | Close active or clicked tab |
-| `F11` | Toggle full-screen mode |
-| `Ctrl / Shift + Mouse Wheel` | Scroll horizontally |
-| Double-Click Header Divider | Auto-fit column width or row header width to content |
+| `Ctrl + Shift + S` | Export current view (visible columns, sort & filter) to UTF-8 CSV |
+| `Ctrl + Tab` / `Ctrl + W` / Middle-Click | Switch tabs / Close active or clicked tab |
+| `F5` / `Ctrl + R` / `F11` | Reload active file / Toggle Win32 full-screen mode |
+| `Ctrl + Mouse Wheel` / Pinch Gesture | Zoom grid font size along even pixel steps (`10` – `28`) |
+| `Shift + Mouse Wheel` / Touch Swipe | Scroll horizontally / Touch pan with inertia |
 
-### Build & Packaging
+### Build, Test & Packaging
 
-- **Requirements**: `.NET 10.0 SDK` (or newer) on Windows; `Inno Setup 7` for building installers.
-- **Development Build**:
+- **Requirements**: `.NET 10.0 SDK` on Windows; `Inno Setup 7` for building installers.
+- **Build & Test**:
   ```powershell
-  dotnet build SimpleExcelViewer.slnx -c Debug
+  dotnet build SimpleExcelViewer.slnx -c Debug -warnaserror
+  dotnet test SimpleExcelViewer.Tests/SimpleExcelViewer.Tests.csproj -c Debug
+  dotnet run -c Release --project SimpleExcelViewer.Benchmarks
   ```
-- **Batch Publish (Portable Single-File & Framework-Dependent)**:
-  Run `PublishAll.bat` to produce `x64` / `x86` portable single-file executables and `bin\Release\` output, then compile `Installer\SimpleExcelViewer.iss` or `Installer\SimpleExcelViewer_SingleFile.iss` with Inno Setup 7 (`ISCC.exe`).
+- **Batch Publish (`x64` & `ARM64`)**:
+  Run `PublishAll.bat` to produce ReadyToRun `x64` and `ARM64` portable single-file executables and `bin\Release\` output, then compile `Installer\SimpleExcelViewer.iss` or `Installer\SimpleExcelViewer_SingleFile.iss` with Inno Setup 7 (`ISCC.exe`).
 
 ---
 
@@ -69,32 +71,37 @@
 
 ### 核心性能架构
 
-1. **首屏秒开抢跑 + 后台 SIMD 多核满血追平**
-   - 打开文件时仅通过 `RandomAccess.Read` 预读头部 `512 KB` 采样块，毫秒级完成编码与分隔符嗅探并将表头与首屏数据直接渲染上屏。
-   - 剩余全量数据在后台利用 32 MB 行对齐连续内存池 + `Parallel.For` 多核并行 + `.NET 10` 硬件向量化 `SearchValues<byte>` 高速追平（无感增量更新总行数，不重置用户当前滚动位置与选区），并支持随时点击 **`Stop`（截断并直接浏览已载入数据）**。
+1. **启动并发预读 + 首屏秒开抢跑 + 后台 SIMD 多核满血追平**
+   - 命令行双击打开文件时，文件头部预读与 WPF/Autofac 容器初始化同步并行；首屏仅采样头部 `512 KB` 完成编码与分隔符嗅探并直接上屏（50 万行 CSV 首屏热态 **`~1 ms`**、冷态 **`~16 ms`**）。
+   - 剩余全量数据在后台采用 32 MB 连续块 + `Parallel.For` 多核并行 + `.NET 10` 硬件向量化 `SearchValues<byte>` 高速追平（实测吞吐 **`1.4+ GB/s`**），支持随时点击 **`停止`（截断并直接浏览已载入数据）**。
+   - 默认启用单实例命名管道秒切，从资源管理器打开第二个文件毫秒级直达现有窗口，免除进程冷启动开销。
 2. **64 位扁平页式零碎片内存模型**
-   - 彻底摒弃按行/按格分配百万个 `string` 或 `CellSlice[]` 数组的传统做法：每 `16,384` 行打包为连续的 `ulong[]` 页式偏移切片（32 位块内偏移 + 31 位字节长度 + 1 位双引号反转义标志），GC 堆几乎零碎片，仅在可视区渲染单元格时按需解码文本。
+   - 每 `16,384` 行打包为连续的 `ulong[]` 页式偏移切片（配合页内稀疏溢出表无损兼容超宽不规则行），GC 堆几乎零小对象碎片，仅在可视区渲染单元格时按需解码文本。
 3. **零堆分配自绘虚拟化网格（`FastWpfGrid`）**
-   - 基于 `WriteableBitmap` 指针直写与 ClearType / 灰度字形缓存（`LockBits` 光栅化 + ASCII 一级无锁缓存），单元格采用值类型 `readonly struct FastGridCell`，单帧渲染全程单次 `BitmapContext` 透传 + `Span<int>.Fill` SIMD 扫描线填充 + `ReadOnlySpan<char>` 零分配多行绘制，滚动丝滑不掉帧。
+   - 基于 `WriteableBitmap` 指针直写与 ClearType / 灰度字形缓存（`LockBits` + ASCII 一级无锁快取），单元格采用值类型 `readonly struct FastGridCell`，单帧单次 `BitmapContext` 直通，原生支持 Surface 多点触控惯性平移、双指捏合与 `Ctrl+滚轮` 偶数字号缩放。
 
 ### 主要特性
 
-- **全格式与自动编码支持**：
-  - **`.csv` / `.tsv` / `.txt`**：完整支持 RFC 4180 标准（双引号包裹千分位/分隔符、跨行单元格、`""` 转义双引号）；自动识别 **UTF-8（含无 BOM）**、**GB18030 / GBK**（国内 Excel 导出零乱码）、**UTF-16 LE/BE** 等编码，自动嗅探 `,`、`\t`、`;`、`|` 分隔符。
-  - **`.xlsx` / `.xls` / `.xlsb`**：基于 `ExcelDataReader` 流式读取，首屏 300 行秒开，底部配备多 Sheet 工作表切换栏，点击未加载 Sheet 自动抢占优先读取。
-- **零数据拷贝视图变换**：
-  - 一键 $O(1)$ **行列转置（Transpose）**。
-  - 支持表头直接按住拖拽重排列，或通过 **Columns** 弹窗批量显隐、反选与拖拽排序。
-  - 表头/行头右键支持 **一键冻结行列（Freeze）** 与隐藏列，双击列分隔线按内容（含末行长 ID 采样）自适应列宽；支持 4 种列头标号模式（纯列名 / 0 起始索引 / 1 起始序号 / Excel 字母列号）。
-- **极速搜索与正则条件染色**：
-  - `Ctrl+F` 内联搜索栏（ASCII 关键字支持整行原始字节级快速预筛，99% 未命中行零字符串解码直接跳过），支持视口全局浅黄高亮与当前焦点橙框锁定。
-  - 支持自定义多优先级预编译正则（`RegexOptions.Compiled`）背景色/前景色高亮规则。
+- **全格式与智能编码识别**：
+  - **`.csv` / `.tsv` / `.txt`**：完整支持 RFC 4180 标准；多候选错误率打分精准区分 **UTF-8（含无 BOM）**、**GB18030 / GBK**、**Big5**、**Shift-JIS**、**EUC-KR**、**Windows-1252**、**UTF-16 LE/BE**、**UTF-32 LE/BE**，自动嗅探 `,`、`\t`、`;`、`|` 分隔符；支持随时通过工具栏或状态栏点击编码一键切换编码、分隔符或“首行作为表头”。
+  - **`.xlsx` / `.xls` / `.xlsb`**：单次打开流式首屏 300 行秒开 + 其余工作表后台多核并行加载，点击未加载 Sheet 立即单开读取器抢占；内置 `ExcelNumberFormat` 还原百分比、千分位与日期格式并自动剔除末尾空样式行。
+  - **`.jsonl` / `.ndjson`**：基于 `Utf8JsonReader` 流式解析 JSON Lines，跨行自动发现并扩展列。
+- **零拷贝分析与桌面生产力体验**：
+  - 多核后台 **稳定排序**（自动识别数值列与文本列，数值右对齐、文本左对齐）、**行筛选**（`Ctrl+Shift+F`：包含 / 等于 / `NonBacktracking` 线性时间安全正则）与 $O(1)$ **行列转置**。
+  - 多核后台 **查找**（`Ctrl+F`）：支持中英文整行字节预筛与实时 `第 1 / 共 60 个` 计数。
+  - **浮层跳转**（`Ctrl+G`：支持 `1200`、`C1200`、`1200:3`、`R1200C3`）、**单元格详情面板**（`F2`，自动美化格式化 JSON）、实时 **选区统计**（计数 / 求和 / 均值 / 最小 / 最大）、实时日志 **追踪追加（Tail）**、**复制为 `TSV / CSV / Markdown / JSON / SQL INSERT`** 及导出当前筛选排序视图。
+  - **浅色 / 深色 / 跟随系统主题热切换**（同步 Windows 11 原生暗色标题栏与位图网格配色）、**中英双语即时热切换**，以及窗口位置与标签页会话自动恢复。
 
-### 构建与安装器打包
+### 构建、测试与安装器打包
 
-- **开发环境**：Windows + `.NET 10.0 SDK`（或更高版本），打包需 `Inno Setup 7`。
-- **日常编译**：`dotnet build SimpleExcelViewer.slnx -c Debug`
-- **一键发布与制作安装包**：运行根目录 `PublishAll.bat` 生成独立单文件便携版（Portable）与框架依赖版至 `bin\`，随后使用 Inno Setup 7 编译 `Installer\SimpleExcelViewer.iss` 即可生成多语言安装包。
+- **开发环境**：Windows + `.NET 10.0 SDK`，打包需 `Inno Setup 7`。
+- **编译、测试与基准**：
+  ```powershell
+  dotnet build SimpleExcelViewer.slnx -c Debug -warnaserror
+  dotnet test SimpleExcelViewer.Tests/SimpleExcelViewer.Tests.csproj -c Debug
+  dotnet run -c Release --project SimpleExcelViewer.Benchmarks
+  ```
+- **一键发布（`x64` + `ARM64`）**：运行根目录 `PublishAll.bat` 生成开启 ReadyToRun 的 `x64` 与原生 `ARM64` 单文件便携版及框架依赖版至 `bin\`，随后使用 Inno Setup 7 编译 `Installer\SimpleExcelViewer.iss` 或 `Installer\SimpleExcelViewer_SingleFile.iss` 即可生成多语言安装包。
 
 ## License
 

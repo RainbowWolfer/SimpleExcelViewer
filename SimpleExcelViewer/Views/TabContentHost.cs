@@ -1,4 +1,3 @@
-using DevExpress.Mvvm.UI;
 using SimpleExcelViewer.ViewModels;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -38,7 +37,6 @@ public sealed class TabContentHost : ContentControl {
 
 	private static TabView GetOrCreateView(TabItemViewModel item) {
 		if (ViewCache.TryGetValue(item, out TabView? existing)) {
-			// 同一个 View 只能有一个逻辑父级：从旧宿主上摘下后再挂到新宿主
 			if (existing.Parent is ContentControl oldHost) {
 				oldHost.Content = null;
 			}
@@ -46,8 +44,7 @@ public sealed class TabContentHost : ContentControl {
 		}
 
 		TabView view = new();
-		ViewModelExtensions.SetParameter(view, item);
-		ViewModelExtensions.SetParentViewModel(view, item.Owner);
+		view.Initialize(item.Owner, item);
 		item.Disposed += () => {
 			if (ViewCache.TryGetValue(item, out TabView? cached)) {
 				cached.DisposeGrid();

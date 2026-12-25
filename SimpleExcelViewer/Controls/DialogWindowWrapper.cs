@@ -1,4 +1,4 @@
-using DevExpress.Mvvm;
+using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.ViewModels;
 using System.Windows;
 using System.Windows.Controls;
@@ -110,7 +110,7 @@ public class DialogWindowWrapper : ContentControl {
 			}
 		}
 	}
-	private bool CanDialogButton(DialogCommand command) => command != null;
+	private bool CanDialogButton(DialogCommand? command) => command is not null;
 
 
 }

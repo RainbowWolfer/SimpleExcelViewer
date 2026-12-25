@@ -1,9 +1,10 @@
-using DevExpress.Mvvm;
+using Microsoft.Win32;
 using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Enums;
 using SimpleExcelViewer.Interfaces;
 using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Models;
+using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.Services;
 using SimpleExcelViewer.Utilities;
 using SimpleExcelViewer.ViewModels;
@@ -19,13 +20,19 @@ using System.Windows.Input;
 namespace SimpleExcelViewer.Views;
 
 public partial class TabView : UserControl {
+	private readonly TabViewModel viewModel;
 	private TabItemViewModel? _boundItem;
 
 	public TabView() {
 		InitializeComponent();
-		DataContext = new TabViewModel();
+		viewModel = new TabViewModel(this);
+		DataContext = viewModel;
 		ThemeManager.ApplyGridTheme(MainFastGridControl);
 		ThemeManager.Instance.ThemeChanged += OnThemeChanged;
+	}
+
+	internal void Initialize(MainViewModel owner, TabItemViewModel item) {
+		viewModel.Initialize(owner, item);
 	}
 
 	private void OnThemeChanged() {
@@ -160,79 +167,65 @@ public partial class TabView : UserControl {
 /// <summary>“打开为”菜单项：指定编码或分隔符重新打开（两者为 null 时无意义）。</summary>
 internal sealed record OpenAsOption(string Name, Encoding? Encoding, char? Delimiter, bool IsCurrent);
 
-internal class TabViewModel : ViewModelBase {
+internal class TabViewModel : BindableBase {
+	private readonly TabView hostView;
 	private readonly IAppSettingsService appSettingsService = AppSettingsService.Instance;
-
-	private IMessageBoxServiceEx MessageBoxService => GetService<IMessageBoxServiceEx>();
-	private ISaveFileDialogService SaveFileDialogService => GetService<ISaveFileDialogService>();
-	public IUIObjectService<TabView> UserControlService => GetService<ITypedUIObjectService>(nameof(UserControlService)).As<TabView>();
-	public IDialogServiceEx ManageColumnsDialogService => GetService<IDialogServiceEx>(nameof(ManageColumnsDialogService));
 
 	public static IReadOnlyList<ColumnHeaderType> ColumnHeaderTypes { get; } = Enum.GetValues<ColumnHeaderType>();
 
-	public new TabItemViewModel Parameter {
-		get => GetProperty(() => Parameter);
-		private set => SetProperty(() => Parameter, value);
+	public TabItemViewModel Parameter {
+		get => GetValue<TabItemViewModel>();
+		private set => SetValue(value);
 	}
 
 	public MainViewModel MainViewModel {
-		get => GetProperty(() => MainViewModel);
-		private set => SetProperty(() => MainViewModel, value);
+		get => GetValue<MainViewModel>();
+		private set => SetValue(value);
 	}
 
 	public double DetailPanelWidth {
-		get => GetProperty(() => DetailPanelWidth);
-		set => SetProperty(() => DetailPanelWidth, value);
+		get => GetValue<double>();
+		set => SetValue(value);
 	}
 
 	public IReadOnlyList<OpenAsOption> EncodingOptions {
-		get => GetProperty(() => EncodingOptions);
-		private set => SetProperty(() => EncodingOptions, value);
+		get => GetValue<IReadOnlyList<OpenAsOption>>() ?? [];
+		private set => SetValue(value);
 	}
 
 	public IReadOnlyList<OpenAsOption> DelimiterOptions {
-		get => GetProperty(() => DelimiterOptions);
-		private set => SetProperty(() => DelimiterOptions, value);
+		get => GetValue<IReadOnlyList<OpenAsOption>>() ?? [];
+		private set => SetValue(value);
 	}
 
 	private bool _initialized;
 
-	protected override void OnInitializeInRuntime() {
-		base.OnInitializeInRuntime();
+	public TabViewModel(TabView hostView) {
+		this.hostView = hostView;
 		DetailPanelWidth = 360;
 		EncodingOptions = [];
 		DelimiterOptions = [];
 	}
 
-	protected override void OnParameterChanged(object parameter) {
-		base.OnParameterChanged(parameter);
-		Parameter = (TabItemViewModel)parameter;
-		TryInitialize();
-	}
-
-	protected override void OnParentViewModelChanged(object parentViewModel) {
-		base.OnParentViewModelChanged(parentViewModel);
-		MainViewModel = (MainViewModel)parentViewModel;
-		TryInitialize();
-	}
-
-	private async void TryInitialize() {
-		if (_initialized || Parameter is null || MainViewModel is null) {
+	public async void Initialize(MainViewModel mainViewModel, TabItemViewModel parameter) {
+		if (_initialized) {
 			return;
 		}
 		_initialized = true;
+		MainViewModel = mainViewModel;
+		Parameter = parameter;
 
-		UserControlService.Object.BindTabItemEvents(Parameter);
+		hostView.BindTabItemEvents(Parameter);
 		Parameter.ExportRequested += OnExportRequested;
 		Parameter.OpenAsRequested += OnOpenAsRequested;
 		Parameter.Disposed += OnParameterDisposed;
 		await Parameter.LoadAsync();
-		UserControlService.Object.FocusGrid();
+		hostView.FocusGrid();
 	}
 
 	private void OnExportRequested() => _ = ExportAsync();
 
-	private void OnOpenAsRequested(UIElement? target) => UserControlService.Object.ShowOpenAsMenu(target);
+	private void OnOpenAsRequested(UIElement? target) => hostView.ShowOpenAsMenu(target);
 
 	private void OnParameterDisposed() {
 		if (Parameter is not null) {
@@ -294,7 +287,7 @@ internal class TabViewModel : ViewModelBase {
 	private void ManageColumns() {
 		if (CanUseTable()) {
 			ManageColumnsDialogParameter parameter = new(Parameter.TableModel!);
-			if (ManageColumnsDialogService.ShowOKCancel(this, parameter)) {
+			if (DialogService.ShowOKCancel<ManageColumnsDialog>(this, parameter)) {
 				parameter.TableModel.UpdateColumns(parameter.Result);
 			}
 		}
@@ -383,15 +376,17 @@ internal class TabViewModel : ViewModelBase {
 		if (Parameter?.TableModel is null) {
 			return;
 		}
-		SaveFileDialogService.Filter = L.Get("Export_Filter");
-		SaveFileDialogService.DefaultExt = "csv";
-		SaveFileDialogService.DefaultFileName = Path.GetFileNameWithoutExtension(Parameter.FileName) + "_view";
-		if (!SaveFileDialogService.ShowDialog()) {
+		SaveFileDialog dialog = new() {
+			Filter = L.Get("Export_Filter"),
+			DefaultExt = "csv",
+			FileName = Path.GetFileNameWithoutExtension(Parameter.FileName) + "_view",
+		};
+		if (dialog.ShowDialog(Window.GetWindow(hostView) ?? DialogService.ResolveActiveOwnerWindow()) != true) {
 			return;
 		}
-		string target = SaveFileDialogService.GetFullFileName();
+		string target = dialog.FileName;
 		if (string.Equals(Path.GetFullPath(target), Parameter.FilePath, StringComparison.OrdinalIgnoreCase)) {
-			MessageBoxService.ShowError(L.Get("Export_SameFile"));
+			AppMessageBox.ShowError(L.Get("Export_SameFile"));
 			return;
 		}
 		try {
@@ -399,7 +394,7 @@ internal class TabViewModel : ViewModelBase {
 			MainView.RevealFileInExplorer(target);
 		} catch (Exception ex) {
 			DebugLog.LogHandledException(ex, nameof(TabViewModel));
-			MessageBoxService.ShowError(L.Get("Export_Failed"), ex);
+			AppMessageBox.ShowError(L.Get("Export_Failed"), ex);
 		}
 	}
 
@@ -418,7 +413,7 @@ internal class TabViewModel : ViewModelBase {
 	private void CancelLoading() {
 		if (CanCancelLoading()) {
 			if (appSettingsService.Model.ConfirmOnCancelLoading
-				&& !MessageBoxService.ShowOkCancelQuestion(L.Format("Confirm_CancelLoading", Parameter.FileName))
+				&& !AppMessageBox.ShowOkCancelQuestion(L.Format("Confirm_CancelLoading", Parameter.FileName))
 			) {
 				return;
 			}

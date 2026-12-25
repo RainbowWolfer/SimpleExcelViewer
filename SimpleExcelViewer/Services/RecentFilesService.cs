@@ -1,5 +1,5 @@
-using DevExpress.Mvvm;
 using SimpleExcelViewer.Configs;
+using SimpleExcelViewer.Mvvm;
 using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -124,7 +124,7 @@ internal sealed class RecentFilesService : BindableBase, IRecentFilesService {
 	}
 
 	private void List_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) {
-		RaisePropertyChanged(() => IsEmpty);
+		RaisePropertyChanged(nameof(IsEmpty));
 	}
 
 	private void CollectionAccessCallback(IEnumerable collection, object context, Action accessMethod, bool writeAccess) {

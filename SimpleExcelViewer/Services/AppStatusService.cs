@@ -1,5 +1,5 @@
-using DevExpress.Mvvm;
 using RW.Common;
+using SimpleExcelViewer.Mvvm;
 
 namespace SimpleExcelViewer.Services;
 
@@ -14,9 +14,9 @@ internal sealed class AppStatusService : BindableBase, IAppStatusService {
 	public event TypedEventHandler<IAppStatusService, EventArgs>? OnFullScreenChanged;
 
 	public bool FullScreen {
-		get => GetProperty(() => FullScreen);
+		get => GetValue<bool>();
 		set {
-			if (SetProperty(() => FullScreen, value)) {
+			if (SetValue(value)) {
 				OnFullScreenChanged?.Invoke(this, EventArgs.Empty);
 			}
 		}

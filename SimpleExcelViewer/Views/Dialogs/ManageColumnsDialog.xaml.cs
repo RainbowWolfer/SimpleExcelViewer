@@ -1,6 +1,6 @@
-using DevExpress.Mvvm;
 using SimpleExcelViewer.Interfaces;
 using SimpleExcelViewer.Models;
+using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.ViewModels;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -50,7 +50,7 @@ internal class ManageColumnsDialogViewModel() : DialogViewModelOkCancel<ManageCo
 	}
 
 	private void Columns_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) {
-		RaisePropertyChanged(() => Columns);
+		RaisePropertyChanged(nameof(Columns));
 	}
 
 	protected override bool OnConfirmed() {
@@ -62,8 +62,10 @@ internal class ManageColumnsDialogViewModel() : DialogViewModelOkCancel<ManageCo
 
 	private DelegateCommand<ColumnCheckItem>? rowButtonCommand;
 	public IDelegateCommand RowButtonCommand => rowButtonCommand ??= new(RowButton);
-	private void RowButton(ColumnCheckItem item) {
-		item.IsChecked = !item.IsChecked;
+	private void RowButton(ColumnCheckItem? item) {
+		if (item is not null) {
+			item.IsChecked = !item.IsChecked;
+		}
 	}
 
 
@@ -114,8 +116,8 @@ public class ColumnCheckItem(int index, string name) : BindableBase {
 	public string Name { get; } = name;
 
 	public bool IsChecked {
-		get => GetProperty(() => IsChecked);
-		set => SetProperty(() => IsChecked, value);
+		get => GetValue<bool>();
+		set => SetValue(value);
 	}
 
 }

@@ -1,42 +1,43 @@
-using DevExpress.Mvvm;
+using SimpleExcelViewer.Mvvm;
 using System.Windows.Media;
 
 namespace SimpleExcelViewer.ViewModels;
 
 public class ColorEditItem : BindableBase {
-
 	public byte R {
-		get => GetProperty(() => R);
+		get => GetValue<byte>();
 		set {
-			SetProperty(() => R, value);
-			RaisePropertyChanged(() => Color);
+			if (SetValue(value)) {
+				RaisePropertyChanged(nameof(Color));
+			}
 		}
 	}
 
 	public byte G {
-		get => GetProperty(() => G);
+		get => GetValue<byte>();
 		set {
-			SetProperty(() => G, value);
-			RaisePropertyChanged(() => Color);
+			if (SetValue(value)) {
+				RaisePropertyChanged(nameof(Color));
+			}
 		}
 	}
 
 	public byte B {
-		get => GetProperty(() => B);
+		get => GetValue<byte>();
 		set {
-			SetProperty(() => B, value);
-			RaisePropertyChanged(() => Color);
+			if (SetValue(value)) {
+				RaisePropertyChanged(nameof(Color));
+			}
 		}
 	}
 
-
 	public Color Color {
-		get => new() { R = R, G = G, B = B, A = 255, };
+		get => new() { R = R, G = G, B = B, A = 255 };
 		set {
 			R = value.R;
 			G = value.G;
 			B = value.B;
-			RaisePropertyChanged(() => Color);
+			RaisePropertyChanged(nameof(Color));
 		}
 	}
 }

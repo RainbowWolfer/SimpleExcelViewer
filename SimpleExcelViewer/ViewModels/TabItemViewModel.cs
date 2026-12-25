@@ -1,10 +1,10 @@
-using DevExpress.Mvvm;
 using FastWpfGrid;
 using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Enums;
 using SimpleExcelViewer.Interfaces;
 using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Models;
+using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.Services;
 using SimpleExcelViewer.Utilities;
 using SimpleExcelViewer.Views;
@@ -91,14 +91,14 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	#region 基础状态
 
 	public bool HasMultipleSheets {
-		get => GetProperty(() => HasMultipleSheets);
-		private set => SetProperty(() => HasMultipleSheets, value);
+		get => GetValue<bool>();
+		private set => SetValue(value);
 	}
 
 	public SheetTabViewModel? SelectedSheet {
-		get => GetProperty(() => SelectedSheet);
+		get => GetValue<SheetTabViewModel?>();
 		set {
-			if (SetProperty(() => SelectedSheet, value) && value != null) {
+			if (SetValue(value) && value != null) {
 				_tableBook?.PrioritizeSheet(value.Index);
 				TableModel = value.TableModel;
 				TableModel.IsTransposed = IsTransposed;
@@ -112,9 +112,9 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	}
 
 	public TableModel? TableModel {
-		get => GetProperty(() => TableModel);
+		get => GetValue<TableModel?>();
 		private set {
-			if (SetProperty(() => TableModel, value)) {
+			if (SetValue(value)) {
 				ObserveModel(value);
 				RaisePropertyChanged(nameof(CanSortOrFilter));
 			}
@@ -122,75 +122,75 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	}
 
 	public bool IsLoading {
-		get => GetProperty(() => IsLoading);
+		get => GetValue<bool>();
 		private set {
-			if (SetProperty(() => IsLoading, value)) {
+			if (SetValue(value)) {
 				RaisePropertyChanged(nameof(CanSortOrFilter));
 			}
 		}
 	}
 
 	public bool IsBackgroundIndexing {
-		get => GetProperty(() => IsBackgroundIndexing);
+		get => GetValue<bool>();
 		private set {
-			if (SetProperty(() => IsBackgroundIndexing, value)) {
+			if (SetValue(value)) {
 				RaisePropertyChanged(nameof(CanSortOrFilter));
 			}
 		}
 	}
 
 	public bool IsBusy {
-		get => GetProperty(() => IsBusy);
-		private set => SetProperty(() => IsBusy, value);
+		get => GetValue<bool>();
+		private set => SetValue(value);
 	}
 
 	public string BusyText {
-		get => GetProperty(() => BusyText);
-		private set => SetProperty(() => BusyText, value);
+		get => GetValue<string>() ?? string.Empty;
+		private set => SetValue(value);
 	}
 
 	public double? BackgroundProgress {
-		get => GetProperty(() => BackgroundProgress);
-		private set => SetProperty(() => BackgroundProgress, value);
+		get => GetValue<double?>();
+		private set => SetValue(value);
 	}
 
 	public string BackgroundStatusText {
-		get => GetProperty(() => BackgroundStatusText);
-		private set => SetProperty(() => BackgroundStatusText, value);
+		get => GetValue<string>() ?? string.Empty;
+		private set => SetValue(value);
 	}
 
 	public string FileFormatSummary {
-		get => GetProperty(() => FileFormatSummary);
-		private set => SetProperty(() => FileFormatSummary, value);
+		get => GetValue<string>() ?? string.Empty;
+		private set => SetValue(value);
 	}
 
 	public string ErrorMessage {
-		get => GetProperty(() => ErrorMessage);
+		get => GetValue<string>() ?? string.Empty;
 		private set {
-			SetProperty(() => ErrorMessage, value);
+			SetValue(value);
 			HasError = !string.IsNullOrEmpty(value);
 		}
 	}
 
 	public bool HasError {
-		get => GetProperty(() => HasError);
-		private set => SetProperty(() => HasError, value);
+		get => GetValue<bool>();
+		private set => SetValue(value);
 	}
 
 	public bool IsInterrupted {
-		get => GetProperty(() => IsInterrupted);
-		private set => SetProperty(() => IsInterrupted, value);
+		get => GetValue<bool>();
+		private set => SetValue(value);
 	}
 
 	public string WarningMessage {
-		get => GetProperty(() => WarningMessage);
-		private set => SetProperty(() => WarningMessage, value);
+		get => GetValue<string>() ?? string.Empty;
+		private set => SetValue(value);
 	}
 
 	public bool IsTransposed {
-		get => GetProperty(() => IsTransposed);
+		get => GetValue<bool>();
 		set {
-			if (SetProperty(() => IsTransposed, value) && TableModel != null) {
+			if (SetValue(value) && TableModel != null) {
 				TableModel.IsTransposed = value;
 				_lastHit = null;
 				UpdateCellDetail();
@@ -199,9 +199,9 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	}
 
 	public ColumnHeaderType ColumnHeaderType {
-		get => GetProperty(() => ColumnHeaderType);
+		get => GetValue<ColumnHeaderType>();
 		set {
-			if (SetProperty(() => ColumnHeaderType, value) && TableModel != null) {
+			if (SetValue(value) && TableModel != null) {
 				TableModel.ColumnHeaderType = value;
 			}
 		}
@@ -216,9 +216,9 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	#region 文件变化 / 尾随
 
 	public bool FollowTail {
-		get => GetProperty(() => FollowTail);
+		get => GetValue<bool>();
 		set {
-			if (SetProperty(() => FollowTail, value) && value && IsFileChangedOnDisk) {
+			if (SetValue(value) && value && IsFileChangedOnDisk) {
 				IsFileChangedOnDisk = false;
 				_ = HandleFileChangedAsync();
 			}
@@ -226,8 +226,8 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	}
 
 	public bool IsFileChangedOnDisk {
-		get => GetProperty(() => IsFileChangedOnDisk);
-		private set => SetProperty(() => IsFileChangedOnDisk, value);
+		get => GetValue<bool>();
+		private set => SetValue(value);
 	}
 
 	#endregion
@@ -235,9 +235,9 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	#region 搜索
 
 	public bool IsSearchOpen {
-		get => GetProperty(() => IsSearchOpen);
+		get => GetValue<bool>();
 		set {
-			if (SetProperty(() => IsSearchOpen, value)) {
+			if (SetValue(value)) {
 				if (value) {
 					ApplySearchHighlightOnly();
 					RequestFocusSearchBox?.Invoke();
@@ -254,9 +254,9 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	}
 
 	public string SearchQuery {
-		get => GetProperty(() => SearchQuery);
+		get => GetValue<string>() ?? string.Empty;
 		set {
-			if (SetProperty(() => SearchQuery, value)) {
+			if (SetValue(value)) {
 				_lastHit = null;
 				if (string.IsNullOrEmpty(value)) {
 					_searchCts?.Cancel();
@@ -270,9 +270,9 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	}
 
 	public bool SearchMatchCase {
-		get => GetProperty(() => SearchMatchCase);
+		get => GetValue<bool>();
 		set {
-			if (SetProperty(() => SearchMatchCase, value) && !string.IsNullOrEmpty(SearchQuery)) {
+			if (SetValue(value) && !string.IsNullOrEmpty(SearchQuery)) {
 				_lastHit = null;
 				_ = ExecuteSearchAsync(forward: true, fromCurrentCell: true);
 			}
@@ -280,13 +280,13 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	}
 
 	public string SearchResultHint {
-		get => GetProperty(() => SearchResultHint);
-		private set => SetProperty(() => SearchResultHint, value);
+		get => GetValue<string>() ?? string.Empty;
+		private set => SetValue(value);
 	}
 
 	public bool SearchHasNoMatch {
-		get => GetProperty(() => SearchHasNoMatch);
-		private set => SetProperty(() => SearchHasNoMatch, value);
+		get => GetValue<bool>();
+		private set => SetValue(value);
 	}
 
 	#endregion
@@ -294,9 +294,9 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	#region 过滤
 
 	public bool IsFilterOpen {
-		get => GetProperty(() => IsFilterOpen);
+		get => GetValue<bool>();
 		set {
-			if (SetProperty(() => IsFilterOpen, value)) {
+			if (SetValue(value)) {
 				if (value) {
 					RebuildFilterColumnOptions();
 					RequestFocusFilterBox?.Invoke();
@@ -306,44 +306,44 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	}
 
 	public string FilterText {
-		get => GetProperty(() => FilterText);
+		get => GetValue<string>() ?? string.Empty;
 		set {
-			if (SetProperty(() => FilterText, value)) {
+			if (SetValue(value)) {
 				_ = ApplyRowTransformAsync();
 			}
 		}
 	}
 
 	public FilterColumnOption? SelectedFilterColumn {
-		get => GetProperty(() => SelectedFilterColumn);
+		get => GetValue<FilterColumnOption?>();
 		set {
-			if (SetProperty(() => SelectedFilterColumn, value) && !string.IsNullOrEmpty(FilterText)) {
+			if (SetValue(value) && !string.IsNullOrEmpty(FilterText)) {
 				_ = ApplyRowTransformAsync();
 			}
 		}
 	}
 
 	public RowFilterMode FilterMode {
-		get => GetProperty(() => FilterMode);
+		get => GetValue<RowFilterMode>();
 		set {
-			if (SetProperty(() => FilterMode, value) && !string.IsNullOrEmpty(FilterText)) {
+			if (SetValue(value) && !string.IsNullOrEmpty(FilterText)) {
 				_ = ApplyRowTransformAsync();
 			}
 		}
 	}
 
 	public bool FilterMatchCase {
-		get => GetProperty(() => FilterMatchCase);
+		get => GetValue<bool>();
 		set {
-			if (SetProperty(() => FilterMatchCase, value) && !string.IsNullOrEmpty(FilterText)) {
+			if (SetValue(value) && !string.IsNullOrEmpty(FilterText)) {
 				_ = ApplyRowTransformAsync();
 			}
 		}
 	}
 
 	public string FilterResultHint {
-		get => GetProperty(() => FilterResultHint);
-		private set => SetProperty(() => FilterResultHint, value);
+		get => GetValue<string>() ?? string.Empty;
+		private set => SetValue(value);
 	}
 
 	public static IReadOnlyList<RowFilterMode> FilterModes { get; } = [RowFilterMode.Contains, RowFilterMode.Equals, RowFilterMode.Regex];
@@ -353,38 +353,38 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	#region 选区统计与单元格详情
 
 	public string SelectionStatsText {
-		get => GetProperty(() => SelectionStatsText);
-		private set => SetProperty(() => SelectionStatsText, value);
+		get => GetValue<string>() ?? string.Empty;
+		private set => SetValue(value);
 	}
 
 	public bool IsDetailOpen {
-		get => GetProperty(() => IsDetailOpen);
+		get => GetValue<bool>();
 		set {
-			if (SetProperty(() => IsDetailOpen, value) && value) {
+			if (SetValue(value) && value) {
 				UpdateCellDetail();
 			}
 		}
 	}
 
 	public string DetailTitle {
-		get => GetProperty(() => DetailTitle);
-		private set => SetProperty(() => DetailTitle, value);
+		get => GetValue<string>() ?? string.Empty;
+		private set => SetValue(value);
 	}
 
 	public string DetailText {
-		get => GetProperty(() => DetailText);
-		private set => SetProperty(() => DetailText, value);
+		get => GetValue<string>() ?? string.Empty;
+		private set => SetValue(value);
 	}
 
 	public bool DetailIsJson {
-		get => GetProperty(() => DetailIsJson);
-		private set => SetProperty(() => DetailIsJson, value);
+		get => GetValue<bool>();
+		private set => SetValue(value);
 	}
 
 	public bool DetailFormatJson {
-		get => GetProperty(() => DetailFormatJson);
+		get => GetValue<bool>();
 		set {
-			if (SetProperty(() => DetailFormatJson, value)) {
+			if (SetValue(value)) {
 				UpdateCellDetail();
 			}
 		}
@@ -835,7 +835,7 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 				FilterColumnOptions.Add(new FilterColumnOption(dataCol, model.Data.GetColumnName(dataCol)));
 			}
 		}
-		SetProperty(() => SelectedFilterColumn, FilterColumnOptions.FirstOrDefault(o => o.DataColumn == selected) ?? FilterColumnOptions[0]);
+		SetValue(FilterColumnOptions.FirstOrDefault(o => o.DataColumn == selected) ?? FilterColumnOptions[0], nameof(SelectedFilterColumn));
 	}
 
 	public void RequestSort(int dataColumn, bool? ascending) {
@@ -850,15 +850,15 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 
 	public void RequestFilterByValue(int dataColumn, string value) {
 		RebuildFilterColumnOptions();
-		SetProperty(() => SelectedFilterColumn, FilterColumnOptions.FirstOrDefault(o => o.DataColumn == dataColumn) ?? FilterColumnOptions[0]);
-		SetProperty(() => FilterMode, RowFilterMode.Equals);
+		SetValue(FilterColumnOptions.FirstOrDefault(o => o.DataColumn == dataColumn) ?? FilterColumnOptions[0], nameof(SelectedFilterColumn));
+		SetValue(RowFilterMode.Equals, nameof(FilterMode));
 		IsFilterOpen = true;
 		FilterText = value;
 	}
 
 	public void RequestClearFilter() {
 		_sortColumn = null;
-		SetProperty(() => FilterText, string.Empty);
+		SetValue(string.Empty, nameof(FilterText));
 		_ = ApplyRowTransformAsync();
 	}
 
@@ -931,9 +931,9 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	public event Action? RequestFocusGoToBox;
 
 	public bool IsGoToOpen {
-		get => GetProperty(() => IsGoToOpen);
+		get => GetValue<bool>();
 		set {
-			if (SetProperty(() => IsGoToOpen, value)) {
+			if (SetValue(value)) {
 				GoToHasError = false;
 				if (value) {
 					RequestFocusGoToBox?.Invoke();
@@ -945,17 +945,17 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	}
 
 	public string GoToInput {
-		get => GetProperty(() => GoToInput);
+		get => GetValue<string>() ?? string.Empty;
 		set {
-			if (SetProperty(() => GoToInput, value)) {
+			if (SetValue(value)) {
 				GoToHasError = false;
 			}
 		}
 	}
 
 	public bool GoToHasError {
-		get => GetProperty(() => GoToHasError);
-		private set => SetProperty(() => GoToHasError, value);
+		get => GetValue<bool>();
+		private set => SetValue(value);
 	}
 
 	public void OpenGoTo() {

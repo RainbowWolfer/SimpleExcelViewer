@@ -17,8 +17,8 @@ internal class FileInfoDialogViewModel : DialogViewModelOk<FileInfoDialogParamet
 
 
 	public FileInfo FileInfo {
-		get => GetProperty(() => FileInfo);
-		set => SetProperty(() => FileInfo, value);
+		get => GetValue<FileInfo>();
+		set => SetValue(value);
 	}
 
 	protected override void OnInitialized() {

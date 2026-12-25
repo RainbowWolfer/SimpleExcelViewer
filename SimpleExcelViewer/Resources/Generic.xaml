@@ -3,10 +3,8 @@
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:c="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:conv="clr-namespace:SimpleExcelViewer.Converters"
-	xmlns:dxmvvm="http://schemas.devexpress.com/winfx/2008/xaml/mvvm"
 	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:vm="clr-namespace:SimpleExcelViewer.ViewModels"
-	xmlns:vms="clr-namespace:SimpleExcelViewer.ViewModelServices"
 	xmlns:wpf="RW.Common.WPF">
 
 	<ResourceDictionary.MergedDictionaries>
@@ -1189,18 +1187,6 @@
 		<Setter Property="Padding" Value="8"/>
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
 		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
-		<Setter Property="dxmvvm:Interaction.BehaviorsTemplate">
-			<Setter.Value>
-				<DataTemplate DataType="{x:Type vm:IDialogViewModel}">
-					<ItemsControl>
-						<dxmvvm:EventToCommand Command="{Binding LoadedCommand}" EventName="Loaded" PassEventArgsToCommand="True"/>
-						<vms:DispatcherServiceEx/>
-						<vms:MessageBoxServiceEx/>
-						<vms:TypedUIObjectService x:Name="DialogUserControlService"/>
-					</ItemsControl>
-				</DataTemplate>
-			</Setter.Value>
-		</Setter>
 	</Style>
 
 	<Style TargetType="{x:Type c:DialogWindowWrapper}">

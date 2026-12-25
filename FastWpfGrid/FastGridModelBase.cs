@@ -35,13 +35,13 @@ public abstract class FastGridModelBase : BindableBaseInternal, IFastGridModel {
 	public virtual bool EnableDragReorderColumn { get; protected set; } = false;
 
 	public int ColumnCount {
-		get => GetProperty(() => ColumnCount);
-		protected set => SetProperty(() => ColumnCount, value);
+		get;
+		protected set => SetValue(ref field, value);
 	}
 
 	public int RowCount {
-		get => GetProperty(() => RowCount);
-		protected set => SetProperty(() => RowCount, value);
+		get;
+		protected set => SetValue(ref field, value);
 	}
 
 	protected FastGridModelBase(int columnCount, int rowCount) {

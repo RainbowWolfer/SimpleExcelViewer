@@ -1,10 +1,9 @@
-using DevExpress.Mvvm;
 using RW.Common.Helpers;
+using SimpleExcelViewer.Mvvm;
 
 namespace SimpleExcelViewer.ViewModels;
 
 public class RegexConfigItem : BindableBase {
-
 	public ColorEditItem BackColor { get; } = new() {
 		R = RandomHelper.GetRandomBytes(1)[0],
 		G = RandomHelper.GetRandomBytes(1)[0],
@@ -17,22 +16,18 @@ public class RegexConfigItem : BindableBase {
 		B = RandomHelper.GetRandomBytes(1)[0],
 	};
 
-
 	public bool EnableBackColor {
-		get => GetProperty(() => EnableBackColor);
-		set => SetProperty(() => EnableBackColor, value);
+		get => GetValue<bool>();
+		set => SetValue(value);
 	}
 
 	public bool EnableTextColor {
-		get => GetProperty(() => EnableTextColor);
-		set => SetProperty(() => EnableTextColor, value);
+		get => GetValue<bool>();
+		set => SetValue(value);
 	}
 
 	public string Regex {
-		get => GetProperty(() => Regex);
-		set => SetProperty(() => Regex, value);
+		get => GetValue<string>() ?? string.Empty;
+		set => SetValue(value);
 	}
-
-
-
 }

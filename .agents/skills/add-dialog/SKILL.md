@@ -1,7 +1,7 @@
 ---
 name: add-dialog
 description: >-
-  在 SimpleExcelViewer 客户端中新建一个弹窗对话框，包含 Parameter record、DialogViewModel 和调用方的注册写法。
+  在 SimpleExcelViewer 客户端中新建一个弹窗对话框，包含 Parameter record、DialogViewModel 和静态 DialogService 调用写法。
   当用户需要新建弹窗、配置对话框、信息查看框时使用。
 ---
 
@@ -17,15 +17,16 @@ Dialog 的所有代码（`UserControl`、`Parameter`、`ViewModel`）写在**同
 |---|---|
 | `DialogViewModel<T>` | 自定义底部按钮（重写 `GetDialogCommands`） |
 | `DialogViewModelOk<T>` | 仅含 `OK` 按钮（如信息展示弹窗） |
-| `DialogViewModelOkCancel<T>` | `OK` / `Cancel` 双按钮（如设置、编辑弹窗） |
+| `DialogViewModelOkCancel<T>` | `Confirm` / `Cancel` 双按钮（如设置、编辑弹窗） |
 
 ---
 
 ## Step 1 — Dialog 代码文件（`.xaml.cs`）
 
-遵循仓库 K&R 同行左花括号 + Tab 缩进 + 显式类型规范：
+遵循仓库 K&R 同行左花括号 + Tab 缩进 + 显式类型 + 零表达式树 `GetValue`/`SetValue` 规范：
 
 ```csharp
+using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.ViewModels;
 using System.Windows.Controls;
 
@@ -44,13 +45,13 @@ public record class XxxDialogParameter(string InitialValue) {
 
 internal class XxxDialogViewModel : DialogViewModelOkCancel<XxxDialogParameter> {
 	public string EditText {
-		get => GetProperty(() => EditText);
-		set => SetProperty(() => EditText, value);
+		get => GetValue<string>() ?? string.Empty;
+		set => SetValue(value);
 	}
 
 	protected override void OnInitialized() {
 		base.OnInitialized();
-		DialogTitle = Localization.L.Get("Dialog_Xxx");
+		DialogTitle = L.Get("Dialog_Xxx");
 		EditText = Parameter.InitialValue;
 	}
 
@@ -69,13 +70,13 @@ internal class XxxDialogViewModel : DialogViewModelOkCancel<XxxDialogParameter> 
 }
 ```
 
-确定时自动依次执行 `Validate` → `OnConfirmed`；校验失败会拦截关闭并弹出提示。
+确定时自动依次执行 `Validate` → `OnConfirmed`；校验失败会拦截关闭并通过 `AppMessageBox.ShowError` 弹出提示。
 
 ---
 
 ## Step 2 — Dialog 视图文件（`.xaml`）
 
-使用 `Generic.xaml` 中定义的 `Style="{StaticResource DialogStyle}"`（已在 code-behind 构造函数赋值 `DataContext`，不依赖 DI 容器）：
+使用 `Generic.xaml` 中定义的 `Style="{StaticResource DialogStyle}"`（无需任何 XAML Behavior 注册）：
 
 ```xml
 <UserControl
@@ -101,36 +102,20 @@ internal class XxxDialogViewModel : DialogViewModelOkCancel<XxxDialogParameter> 
 
 ---
 
-## Step 3 — 调用方 View（XAML）注册
+## Step 3 — 调用方 ViewModel 直接弹出
 
-在调用方 `UserControl` 的 `<dxmvvm:Interaction.Behaviors>` 中注册 `vms:DialogService`：
-
-```xml
-xmlns:dialogs="clr-namespace:SimpleExcelViewer.Views.Dialogs"
-xmlns:vms="clr-namespace:SimpleExcelViewer.ViewModelServices"
-
-<dxmvvm:Interaction.Behaviors>
-	<vms:DialogService x:Name="XxxDialogService" ContentType="{x:Type dialogs:XxxDialog}"/>
-</dxmvvm:Interaction.Behaviors>
-```
-
----
-
-## Step 4 — 调用方 ViewModel 调用
-
-`IDialogServiceEx` 是 ViewModel 服务，通过 `GetService<IDialogServiceEx>(...)` 获取，**禁止**放进构造函数注入：
+无需在调用方 XAML 注册任何服务，直接调用静态泛型 `DialogService.ShowOKCancel<XxxDialog>` 或 `DialogService.ShowDialog<XxxDialog>`：
 
 ```csharp
+using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.ViewModelServices;
 using SimpleExcelViewer.Views.Dialogs;
-
-private IDialogServiceEx XxxDialogService => GetService<IDialogServiceEx>(nameof(XxxDialogService));
 
 private DelegateCommand? openXxxCommand;
 public IDelegateCommand OpenXxxCommand => openXxxCommand ??= new(OpenXxx);
 private void OpenXxx() {
 	XxxDialogParameter parameter = new("default");
-	if (XxxDialogService.ShowOKCancel(this, parameter)) {
+	if (DialogService.ShowOKCancel<XxxDialog>(this, parameter)) {
 		string? result = parameter.Result;
 	}
 }
@@ -139,9 +124,8 @@ private void OpenXxx() {
 ## 检查清单
 
 - [ ] Parameter 使用 `record class`，构造参数传值，属性回传 `Result`
-- [ ] ViewModel 继承 `DialogViewModelOkCancel<T>` / `DialogViewModelOk<T>` / `DialogViewModel<T>`
-- [ ] 在 `OnInitialized()` 中设置 `DialogTitle`
+- [ ] ViewModel 继承 `DialogViewModelOkCancel<T>` / `DialogViewModelOk<T>` / `DialogViewModel<T>`，属性使用 `GetValue<T>()` / `SetValue(value)`
 - [ ] Dialog code-behind 构造函数在 `InitializeComponent();` 后显式赋值 `DataContext = new XxxDialogViewModel();`
+- [ ] 在 `OnInitialized()` 中设置本地化 `DialogTitle`
 - [ ] Dialog XAML 根节点设置 `Style="{StaticResource DialogStyle}"` 与 `d:DataContext`
-- [ ] 调用方 XAML 已声明 `<vms:DialogService x:Name="XxxDialogService" .../>`，名称与 `nameof(...)` 一致
 - [ ] 若含 `gong-wpf-dragdrop` 拖拽列表，已设置 `MinimumHorizontalDragDistance="10"` 与 `MinimumVerticalDragDistance="10"`

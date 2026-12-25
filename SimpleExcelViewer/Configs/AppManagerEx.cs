@@ -1,6 +1,6 @@
-using DevExpress.Mvvm;
 using RW.Common.Models;
 using RW.Common.WPF.Helpers;
+using SimpleExcelViewer.Mvvm;
 using System.Diagnostics;
 using System.Reflection;
 
@@ -20,8 +20,8 @@ public sealed class AppManagerEx : BindableBase {
 	public string AppFullVersion => appFullVersion ??= BuildAppFullVersion();
 
 	public TimeSpan AppStartupTimeSpan {
-		get => GetProperty(() => AppStartupTimeSpan);
-		set => SetProperty(() => AppStartupTimeSpan, value);
+		get => GetValue<TimeSpan>();
+		set => SetValue(value);
 	}
 
 	private AppManagerEx() {

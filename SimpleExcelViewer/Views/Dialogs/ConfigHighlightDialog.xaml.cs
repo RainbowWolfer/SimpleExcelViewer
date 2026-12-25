@@ -1,6 +1,6 @@
-using DevExpress.Mvvm;
 using RW.Common.Helpers;
 using RW.Common.WPF.Helpers;
+using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.Services;
 using SimpleExcelViewer.ViewModels;
 using System.Collections.ObjectModel;
@@ -36,7 +36,7 @@ internal class ConfigHighlightDialogViewModel : DialogViewModelOkCancel<object> 
 	}
 
 	private void RegexConfigItems_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) {
-		RaisePropertyChanged(() => RegexConfigItems);
+		RaisePropertyChanged(nameof(RegexConfigItems));
 	}
 
 	protected override bool Validate(out string message) {
@@ -88,12 +88,12 @@ internal class ConfigHighlightDialogViewModel : DialogViewModelOkCancel<object> 
 
 	private DelegateCommand<RegexConfigItem>? removeCommand;
 	public IDelegateCommand RemoveCommand => removeCommand ??= new(Remove, CanRemove);
-	private void Remove(RegexConfigItem item) {
-		if (CanRemove(item)) {
+	private void Remove(RegexConfigItem? item) {
+		if (item is not null) {
 			RegexConfigItems.Remove(item);
 		}
 	}
-	private bool CanRemove(RegexConfigItem item) => item != null;
+	private bool CanRemove(RegexConfigItem? item) => item is not null;
 
 
 }

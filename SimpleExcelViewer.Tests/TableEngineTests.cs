@@ -4,6 +4,7 @@ using SimpleExcelViewer.Enums;
 using SimpleExcelViewer.Interfaces;
 using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Models;
+using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.Services;
 using SimpleExcelViewer.ViewModels;
 using System.IO;
@@ -342,5 +343,70 @@ public sealed class TableEngineTests : IDisposable {
 		RegexConfigModel? parsedRegex = JsonSerializer.Deserialize(regexBytes, AppJsonContext.Default.RegexConfigModel);
 		Assert.NotNull(parsedRegex);
 		Assert.Equal((byte)180, Assert.Single(parsedRegex!.Items).BackColor.R);
+	}
+
+	[Fact]
+	public async Task MvvmPrimitives_BindableBaseAndCommands_WorkWithoutExpressionTrees() {
+		SampleBindable vm = new();
+		List<string?> raised = [];
+		vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+		Assert.Equal(0, vm.Counter);
+		vm.Counter = 5;
+		vm.Counter = 5; // 重复值不触发通知
+		Assert.Equal(["Counter"], raised);
+
+		vm.SetSilentCounter(99);
+		Assert.Equal(99, vm.Counter);
+		Assert.Equal(1, vm.SideEffectCalls); // SetSilentCounter 仅更新值与通知，不再走 setter 副作用
+		Assert.Equal(["Counter", "Counter"], raised);
+
+		int clicks = 0;
+		bool canClick = false;
+		DelegateCommand cmd = new(() => clicks++, () => canClick);
+		Assert.False(cmd.CanExecute(null));
+		cmd.Execute(null);
+		Assert.Equal(0, clicks);
+
+		canClick = true;
+		Assert.True(cmd.CanExecute(null));
+		cmd.Execute(null);
+		Assert.Equal(1, clicks);
+
+		DelegateCommand<int> typedCmd = new(v => clicks += v, v => v > 0);
+		Assert.False(typedCmd.CanExecute(null)); // 非空值类型传 null 安全返回 false
+		Assert.False(typedCmd.CanExecute(-2));
+		typedCmd.Execute(4);
+		Assert.Equal(5, clicks);
+
+		TaskCompletionSource gate = new();
+		AsyncCommand asyncCmd = new(async () => {
+			await gate.Task;
+			clicks += 10;
+		});
+		Assert.True(asyncCmd.CanExecute(null));
+		asyncCmd.Execute(null);
+		Assert.False(asyncCmd.CanExecute(null)); // 执行期间防重入禁用
+		gate.SetResult();
+		await Task.Delay(30);
+		Assert.True(asyncCmd.CanExecute(null));
+		Assert.Equal(15, clicks);
+	}
+
+	private sealed class SampleBindable : BindableBase {
+		public int SideEffectCalls { get; private set; }
+
+		public int Counter {
+			get => GetValue<int>();
+			set {
+				if (SetValue(value)) {
+					SideEffectCalls++;
+				}
+			}
+		}
+
+		public void SetSilentCounter(int value) {
+			_ = SetValue(value, nameof(Counter));
+		}
 	}
 }

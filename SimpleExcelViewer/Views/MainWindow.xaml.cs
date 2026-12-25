@@ -1,7 +1,7 @@
-using DevExpress.Mvvm;
 using SimpleExcelViewer.Controls;
 using SimpleExcelViewer.Events;
 using SimpleExcelViewer.Localization;
+using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.Services;
 using SimpleExcelViewer.ViewModelServices;
 using System.ComponentModel;
@@ -21,13 +21,15 @@ public partial class MainWindow : WindowBase {
 	private const uint SWP_FRAMECHANGED = 0x0020;
 	private const uint SWP_NOZORDER = 0x0004;
 
+	private readonly MainWindowViewModel viewModel;
 	private WINDOWPLACEMENT _savedPlacement;
 	private int _savedWin32Style;
 	private bool _isWin32FullScreen;
 
 	public MainWindow() {
 		InitializeComponent();
-		DataContext = new MainWindowViewModel();
+		viewModel = new MainWindowViewModel(this);
+		DataContext = viewModel;
 	}
 
 	protected override void OnSourceInitialized(EventArgs e) {
@@ -36,9 +38,20 @@ public partial class MainWindow : WindowBase {
 		HwndSource source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
 		source.AddHook(WndProc);
 
-		if (DataContext is MainWindowViewModel vm) {
-			vm.ApplyInitialPlacement(this);
-		}
+		viewModel.ApplyInitialPlacement(this);
+	}
+
+	private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e) {
+		viewModel.OnPreviewKeyDown(e);
+	}
+
+	private void MainWindow_Closing(object? sender, CancelEventArgs e) {
+		viewModel.OnClosing(this, e);
+	}
+
+	private void MainWindow_Closed(object? sender, EventArgs e) {
+		viewModel.Dispose();
+		App.Instance.TotalShutdown();
 	}
 
 	/// <summary>
@@ -82,7 +95,7 @@ public partial class MainWindow : WindowBase {
 	}
 
 	private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) {
-		if (msg == WM_QUERYENDSESSION && DataContext is MainWindowViewModel viewModel) {
+		if (msg == WM_QUERYENDSESSION) {
 			viewModel.MarkExternalShutdown();
 		}
 		return IntPtr.Zero;
@@ -142,28 +155,28 @@ public partial class MainWindow : WindowBase {
 	private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 }
 
-internal class MainWindowViewModel : ViewModelBase {
+internal sealed class MainWindowViewModel : BindableBase, IDisposable {
+	private readonly MainWindow hostWindow;
 	private readonly IAppStatusService appStatusService = AppStatusService.Instance;
 	private readonly IAppSettingsService appSettingsService = AppSettingsService.Instance;
-
-	private ICurrentWindowServiceEx CurrentWindowService => GetService<ICurrentWindowServiceEx>();
-	private IMessageBoxServiceEx MessageBoxService => GetService<IMessageBoxServiceEx>();
-
 	private bool _isExternalShutdown;
 
-	public void MarkExternalShutdown() => _isExternalShutdown = true;
-
-	protected override void OnInitializeInRuntime() {
-		base.OnInitializeInRuntime();
+	public MainWindowViewModel(MainWindow hostWindow) {
+		this.hostWindow = hostWindow;
 		appStatusService.OnFullScreenChanged += AppStatusService_OnFullScreenChanged;
 	}
+
+	public void Dispose() {
+		appStatusService.OnFullScreenChanged -= AppStatusService_OnFullScreenChanged;
+	}
+
+	public void MarkExternalShutdown() => _isExternalShutdown = true;
 
 	public void ApplyInitialPlacement(Window window) {
 		WindowPlacementModel? p = appSettingsService.Model.WindowPlacement;
 		if (p is null || p.Width < 300 || p.Height < 200) {
 			return;
 		}
-		// 确保恢复的位置仍在当前虚拟屏幕内（防止拔掉外接显示器后窗口飞出屏幕）
 		double vLeft = SystemParameters.VirtualScreenLeft;
 		double vTop = SystemParameters.VirtualScreenTop;
 		double vRight = vLeft + SystemParameters.VirtualScreenWidth;
@@ -195,14 +208,10 @@ internal class MainWindowViewModel : ViewModelBase {
 	}
 
 	private void AppStatusService_OnFullScreenChanged(IAppStatusService sender, EventArgs args) {
-		if (CurrentWindowService.GetWindow() is MainWindow mainWindow) {
-			mainWindow.SetFullScreen(sender.FullScreen);
-		}
+		hostWindow.SetFullScreen(sender.FullScreen);
 	}
 
-	private DelegateCommand<KeyEventArgs>? previewKeyDownCommand;
-	public IDelegateCommand PreviewKeyDownCommand => previewKeyDownCommand ??= new(PreviewKeyDown);
-	private void PreviewKeyDown(KeyEventArgs args) {
+	public void OnPreviewKeyDown(KeyEventArgs args) {
 		if (args.Key == Key.F11) {
 			args.Handled = true;
 			appStatusService.FullScreen = !appStatusService.FullScreen;
@@ -211,25 +220,18 @@ internal class MainWindowViewModel : ViewModelBase {
 		AppEvents.RaiseMainWindowPreviewKeyDown(args);
 	}
 
-	private DelegateCommand<EventArgs>? closedCommand;
-	public IDelegateCommand ClosedCommand => closedCommand ??= new(_ => App.Instance.TotalShutdown());
-
-	private DelegateCommand<CancelEventArgs>? closingCommand;
-	public IDelegateCommand ClosingCommand => closingCommand ??= new(Closing);
-	private void Closing(CancelEventArgs args) {
+	public void OnClosing(MainWindow window, CancelEventArgs args) {
 		if (!_isExternalShutdown && appSettingsService.Model.ConfirmOnClosingApplication) {
-			if (!MessageBoxService.ShowOkCancelQuestion(L.Get("Confirm_ExitApp"))) {
+			if (!AppMessageBox.ShowOkCancelQuestion(L.Get("Confirm_ExitApp"), window)) {
 				args.Cancel = true;
 				return;
 			}
 		}
 
-		if (CurrentWindowService.GetWindow() is MainWindow window) {
-			if (appStatusService.FullScreen) {
-				window.SetFullScreen(false);
-			}
-			SavePlacement(window);
+		if (appStatusService.FullScreen) {
+			window.SetFullScreen(false);
 		}
+		SavePlacement(window);
 		AppEvents.RaiseAppClosing();
 	}
 }

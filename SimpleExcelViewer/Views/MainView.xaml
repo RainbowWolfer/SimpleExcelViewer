@@ -4,15 +4,12 @@
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:c="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-	xmlns:dialogs="clr-namespace:SimpleExcelViewer.Views.Dialogs"
-	xmlns:dxmvvm="http://schemas.devexpress.com/winfx/2008/xaml/mvvm"
 	xmlns:enums="clr-namespace:SimpleExcelViewer.Enums"
 	xmlns:icons="http://schemas.rainbowwolfer.com/icons"
 	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:svc="clr-namespace:SimpleExcelViewer.Services"
-	xmlns:vms="clr-namespace:SimpleExcelViewer.ViewModelServices"
 	xmlns:wpf="RW.Common.WPF"
 	d:DataContext="{d:DesignInstance Type=local:MainViewModel}"
 	d:DesignHeight="720"
@@ -23,23 +20,9 @@
 	DragLeave="MainView_DragLeave"
 	Drop="MainView_DropVisualReset"
 	Foreground="{DynamicResource Brush.Text.Primary}"
+	Loaded="MainView_Loaded"
+	PreviewDrop="MainView_PreviewDrop"
 	mc:Ignorable="d">
-
-	<dxmvvm:Interaction.Behaviors>
-		<dxmvvm:EventToCommand Command="{Binding DropCommand}" EventName="PreviewDrop" PassEventArgsToCommand="True"/>
-		<dxmvvm:EventToCommand Command="{Binding LoadedCommand}" EventName="Loaded" PassEventArgsToCommand="True"/>
-
-		<dxmvvm:OpenFileDialogService/>
-		<vms:MessageBoxServiceEx/>
-		<vms:DispatcherServiceEx/>
-
-		<vms:DialogService x:Name="AppSettingsDialogService" ContentType="{x:Type dialogs:AppSettingsDialog}"/>
-		<vms:DialogService x:Name="FileInfoDialogService" ContentType="{x:Type dialogs:FileInfoDialog}"/>
-		<vms:DialogService x:Name="LibrariesDialogService" ContentType="{x:Type dialogs:LibrariesDialog}"/>
-		<vms:DialogService x:Name="SourceCodeDialogService" ContentType="{x:Type dialogs:SourceCodeDialog}"/>
-		<vms:DialogService x:Name="AboutDialogService" ContentType="{x:Type dialogs:AboutDialog}"/>
-		<vms:DialogService x:Name="ConfigHighlightDialogService" ContentType="{x:Type dialogs:ConfigHighlightDialog}"/>
-	</dxmvvm:Interaction.Behaviors>
 
 	<UserControl.Resources>
 		<wpf:BindingProxy x:Key="ViewModel" Data="{Binding}"/>

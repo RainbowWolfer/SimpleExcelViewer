@@ -1,5 +1,5 @@
-using DevExpress.Mvvm;
 using RW.Common.WPF.Utilities.Timers;
+using SimpleExcelViewer.Mvvm;
 using System.Diagnostics;
 using System.Windows.Threading;
 
@@ -7,13 +7,13 @@ namespace SimpleExcelViewer.Utilities;
 
 internal class AppMemoryCounter : BindableBase, IDisposable {
 	public string InfoText {
-		get => GetProperty(() => InfoText);
-		private set => SetProperty(() => InfoText, value);
+		get => GetValue<string>();
+		private set => SetValue(value);
 	}
 
 	public string FullInfoText {
-		get => GetProperty(() => FullInfoText);
-		private set => SetProperty(() => FullInfoText, value);
+		get => GetValue<string>();
+		private set => SetValue(value);
 	}
 
 	private readonly DispatcherTimerController dispatcherTimerController;

@@ -1,5 +1,3 @@
-using DevExpress.Mvvm;
-using DevExpress.Mvvm.UI;
 using RW.Icons;
 using SimpleExcelViewer.Controls;
 using SimpleExcelViewer.Localization;
@@ -8,70 +6,50 @@ using System.Windows.Controls;
 
 namespace SimpleExcelViewer.ViewModelServices;
 
-public interface IMessageBoxServiceEx : IMessageBoxService {
-	void ShowInformation(string content);
-	void ShowWarning(string content);
-	void ShowError(string content);
-	void ShowError(string content, Exception exception);
-	bool ShowYesNoQuestion(string content);
-	bool ShowOkCancelQuestion(string content);
-}
-
-public class MessageBoxServiceEx : ServiceBase, IMessageBoxServiceEx {
-	public string MessageTitle { get; set; } = AppConfig.DisplayAppName;
-
-	public void ShowInformation(string content) {
-		_ = Show(content, MessageTitle, MessageButton.OK, MessageIcon.Information, MessageResult.OK);
+internal static class AppMessageBox {
+	public static void ShowInformation(string content, Window? owner = null) {
+		_ = Show(content, AppConfig.DisplayAppName, MessageBoxButton.OK, MessageBoxImage.Information, MessageBoxResult.OK, owner);
 	}
 
-	public void ShowWarning(string content) {
-		_ = Show(content, MessageTitle, MessageButton.OK, MessageIcon.Warning, MessageResult.OK);
+	public static void ShowWarning(string content, Window? owner = null) {
+		_ = Show(content, AppConfig.DisplayAppName, MessageBoxButton.OK, MessageBoxImage.Warning, MessageBoxResult.OK, owner);
 	}
 
-	public void ShowError(string content) {
-		_ = Show(content, MessageTitle, MessageButton.OK, MessageIcon.Error, MessageResult.OK);
-	}
-
-	public void ShowError(string content, Exception? exception) {
+	public static void ShowError(string content, Exception? exception = null, Window? owner = null) {
 		string fullText = exception is null ? content : $"{content}\n{exception.Message}";
-		_ = Show(fullText, MessageTitle, MessageButton.OK, MessageIcon.Error, MessageResult.OK);
+		_ = Show(fullText, AppConfig.DisplayAppName, MessageBoxButton.OK, MessageBoxImage.Error, MessageBoxResult.OK, owner);
 	}
 
-	public bool ShowYesNoQuestion(string content) {
-		return Show(content, MessageTitle, MessageButton.YesNo, MessageIcon.Question, MessageResult.No) == MessageResult.Yes;
+	public static bool ShowYesNoQuestion(string content, Window? owner = null) {
+		return Show(content, AppConfig.DisplayAppName, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No, owner) == MessageBoxResult.Yes;
 	}
 
-	public bool ShowOkCancelQuestion(string content) {
-		return Show(content, MessageTitle, MessageButton.OKCancel, MessageIcon.Question, MessageResult.OK) == MessageResult.OK;
+	public static bool ShowOkCancelQuestion(string content, Window? owner = null) {
+		return Show(content, AppConfig.DisplayAppName, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.OK, owner) == MessageBoxResult.OK;
 	}
 
-	public MessageResult Show(string messageBoxText, string caption, MessageButton button, MessageIcon icon, MessageResult defaultResult) {
+	public static MessageBoxResult Show(
+		string messageBoxText,
+		string? caption,
+		MessageBoxButton button,
+		MessageBoxImage icon,
+		MessageBoxResult defaultResult = MessageBoxResult.OK,
+		Window? owner = null
+	) {
 		string resolvedTitle = string.IsNullOrWhiteSpace(caption) ? AppConfig.DisplayAppName : caption;
 		if (Application.Current is null || !Application.Current.Dispatcher.CheckAccess()) {
-			MessageBoxButton nativeBtn = button switch {
-				MessageButton.OKCancel => MessageBoxButton.OKCancel,
-				MessageButton.YesNo => MessageBoxButton.YesNo,
-				MessageButton.YesNoCancel => MessageBoxButton.YesNoCancel,
-				_ => MessageBoxButton.OK,
-			};
-			MessageBoxResult nativeRes = MessageBox.Show(messageBoxText, resolvedTitle, nativeBtn);
-			return nativeRes switch {
-				MessageBoxResult.OK => MessageResult.OK,
-				MessageBoxResult.Yes => MessageResult.Yes,
-				MessageBoxResult.No => MessageResult.No,
-				_ => MessageResult.Cancel,
-			};
+			return MessageBox.Show(messageBoxText, resolvedTitle, button, icon, defaultResult);
 		}
 
-		Window? owner = AssociatedObject is not null ? Window.GetWindow(AssociatedObject) : Application.Current.MainWindow;
-		if (owner is not null && !owner.IsLoaded) {
-			owner = null;
+		Window? resolvedOwner = owner ?? DialogService.ResolveActiveOwnerWindow();
+		if (resolvedOwner is not null && !resolvedOwner.IsLoaded) {
+			resolvedOwner = null;
 		}
 
 		WindowBase dialog = new() {
 			Title = resolvedTitle,
-			Owner = owner,
-			WindowStartupLocation = owner is not null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
+			Owner = resolvedOwner,
+			WindowStartupLocation = resolvedOwner is not null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
 			SizeToContent = SizeToContent.WidthAndHeight,
 			ResizeMode = ResizeMode.NoResize,
 			ShowInTaskbar = false,
@@ -79,10 +57,10 @@ public class MessageBoxServiceEx : ServiceBase, IMessageBoxServiceEx {
 			MaxWidth = 520,
 		};
 
-		MessageResult selectedResult = button switch {
-			MessageButton.OK => MessageResult.OK,
-			MessageButton.YesNo => MessageResult.No,
-			_ => MessageResult.Cancel,
+		MessageBoxResult selectedResult = button switch {
+			MessageBoxButton.OK => MessageBoxResult.OK,
+			MessageBoxButton.YesNo => MessageBoxResult.No,
+			_ => MessageBoxResult.Cancel,
 		};
 
 		Grid root = new();
@@ -94,9 +72,9 @@ public class MessageBoxServiceEx : ServiceBase, IMessageBoxServiceEx {
 		contentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
 		(IconNameEnum iconKind, string brushKey) = icon switch {
-			MessageIcon.Error or MessageIcon.Hand or MessageIcon.Stop => (IconNameEnum.ErrorCircle_Regular, "Brush.Danger"),
-			MessageIcon.Warning or MessageIcon.Exclamation => (IconNameEnum.Warning_Regular, "Brush.Warning.Text"),
-			MessageIcon.Question => (IconNameEnum.QuestionCircle_Regular, "Brush.Accent.Text"),
+			MessageBoxImage.Error => (IconNameEnum.ErrorCircle_Regular, "Brush.Danger"),
+			MessageBoxImage.Warning => (IconNameEnum.Warning_Regular, "Brush.Warning.Text"),
+			MessageBoxImage.Question => (IconNameEnum.QuestionCircle_Regular, "Brush.Accent.Text"),
 			_ => (IconNameEnum.Info_Regular, "Brush.Accent.Text"),
 		};
 
@@ -135,7 +113,7 @@ public class MessageBoxServiceEx : ServiceBase, IMessageBoxServiceEx {
 			HorizontalAlignment = HorizontalAlignment.Right,
 		};
 
-		void AddActionButton(string text, MessageResult result, bool isDefault, bool isCancel) {
+		void AddActionButton(string text, MessageBoxResult result, bool isDefault, bool isCancel) {
 			Button btn = new() {
 				Content = text,
 				MinWidth = 84,
@@ -146,7 +124,7 @@ public class MessageBoxServiceEx : ServiceBase, IMessageBoxServiceEx {
 			};
 			btn.Click += (_, _) => {
 				selectedResult = result;
-				dialog.DialogResult = result is MessageResult.OK or MessageResult.Yes;
+				dialog.DialogResult = result is MessageBoxResult.OK or MessageBoxResult.Yes;
 			};
 			buttonPanel.Children.Add(btn);
 			if (isDefault) {
@@ -155,24 +133,24 @@ public class MessageBoxServiceEx : ServiceBase, IMessageBoxServiceEx {
 		}
 
 		switch (button) {
-			case MessageButton.OK:
-				AddActionButton(L.Get("Common_Ok"), MessageResult.OK, isDefault: true, isCancel: true);
+			case MessageBoxButton.OK:
+				AddActionButton(L.Get("Common_Ok"), MessageBoxResult.OK, isDefault: true, isCancel: true);
 				break;
-			case MessageButton.OKCancel:
-				AddActionButton(L.Get("Common_Ok"), MessageResult.OK, isDefault: defaultResult != MessageResult.Cancel, isCancel: false);
-				AddActionButton(L.Get("Common_Cancel"), MessageResult.Cancel, isDefault: defaultResult == MessageResult.Cancel, isCancel: true);
+			case MessageBoxButton.OKCancel:
+				AddActionButton(L.Get("Common_Ok"), MessageBoxResult.OK, isDefault: defaultResult != MessageBoxResult.Cancel, isCancel: false);
+				AddActionButton(L.Get("Common_Cancel"), MessageBoxResult.Cancel, isDefault: defaultResult == MessageBoxResult.Cancel, isCancel: true);
 				break;
-			case MessageButton.YesNo:
-				AddActionButton(L.Get("Common_Yes"), MessageResult.Yes, isDefault: defaultResult == MessageResult.Yes, isCancel: false);
-				AddActionButton(L.Get("Common_No"), MessageResult.No, isDefault: defaultResult != MessageResult.Yes, isCancel: true);
+			case MessageBoxButton.YesNo:
+				AddActionButton(L.Get("Common_Yes"), MessageBoxResult.Yes, isDefault: defaultResult == MessageBoxResult.Yes, isCancel: false);
+				AddActionButton(L.Get("Common_No"), MessageBoxResult.No, isDefault: defaultResult != MessageBoxResult.Yes, isCancel: true);
 				break;
-			case MessageButton.YesNoCancel:
-				AddActionButton(L.Get("Common_Yes"), MessageResult.Yes, isDefault: defaultResult == MessageResult.Yes, isCancel: false);
-				AddActionButton(L.Get("Common_No"), MessageResult.No, isDefault: defaultResult == MessageResult.No, isCancel: false);
-				AddActionButton(L.Get("Common_Cancel"), MessageResult.Cancel, isDefault: defaultResult is not (MessageResult.Yes or MessageResult.No), isCancel: true);
+			case MessageBoxButton.YesNoCancel:
+				AddActionButton(L.Get("Common_Yes"), MessageBoxResult.Yes, isDefault: defaultResult == MessageBoxResult.Yes, isCancel: false);
+				AddActionButton(L.Get("Common_No"), MessageBoxResult.No, isDefault: defaultResult == MessageBoxResult.No, isCancel: false);
+				AddActionButton(L.Get("Common_Cancel"), MessageBoxResult.Cancel, isDefault: defaultResult is not (MessageBoxResult.Yes or MessageBoxResult.No), isCancel: true);
 				break;
 			default:
-				AddActionButton(L.Get("Common_Ok"), MessageResult.OK, isDefault: true, isCancel: true);
+				AddActionButton(L.Get("Common_Ok"), MessageBoxResult.OK, isDefault: true, isCancel: true);
 				break;
 		}
 

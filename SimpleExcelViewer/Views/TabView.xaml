@@ -3,15 +3,12 @@
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-	xmlns:dialogs="clr-namespace:SimpleExcelViewer.Views.Dialogs"
-	xmlns:dxmvvm="http://schemas.devexpress.com/winfx/2008/xaml/mvvm"
 	xmlns:fastwpfgrid="clr-namespace:FastWpfGrid;assembly=FastWpfGrid"
 	xmlns:icons="http://schemas.rainbowwolfer.com/icons"
 	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:vm="clr-namespace:SimpleExcelViewer.ViewModels"
-	xmlns:vms="clr-namespace:SimpleExcelViewer.ViewModelServices"
 	xmlns:wpf="RW.Common.WPF"
 	d:DataContext="{d:DesignInstance Type=local:TabViewModel}"
 	d:Height="450"
@@ -19,14 +16,6 @@
 	Background="{DynamicResource Brush.Surface}"
 	Foreground="{DynamicResource Brush.Text.Primary}"
 	mc:Ignorable="d">
-
-	<dxmvvm:Interaction.Behaviors>
-		<vms:DispatcherServiceEx/>
-		<vms:TypedUIObjectService x:Name="UserControlService"/>
-		<vms:MessageBoxServiceEx/>
-		<dxmvvm:SaveFileDialogService/>
-		<vms:DialogService x:Name="ManageColumnsDialogService" ContentType="{x:Type dialogs:ManageColumnsDialog}"/>
-	</dxmvvm:Interaction.Behaviors>
 
 	<Grid>
 		<DockPanel d:Visibility="Visible" Visibility="{Binding Parameter.IsLoading, Converter={StaticResource Boolean2VisibilityReConverter}}">

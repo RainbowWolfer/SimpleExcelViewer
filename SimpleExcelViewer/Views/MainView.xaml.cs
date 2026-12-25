@@ -1,4 +1,4 @@
-using DevExpress.Mvvm;
+using Microsoft.Win32;
 using RW.Common.Helpers;
 using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Configs;
@@ -6,6 +6,7 @@ using SimpleExcelViewer.Enums;
 using SimpleExcelViewer.Events;
 using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Models;
+using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.Services;
 using SimpleExcelViewer.Utilities;
 using SimpleExcelViewer.ViewModels;
@@ -23,9 +24,20 @@ using System.Windows.Input;
 namespace SimpleExcelViewer.Views;
 
 public partial class MainView : UserControl {
+	private readonly MainViewModel viewModel;
+
 	public MainView() {
 		InitializeComponent();
-		DataContext = new MainViewModel();
+		viewModel = new MainViewModel();
+		DataContext = viewModel;
+	}
+
+	private void MainView_Loaded(object sender, RoutedEventArgs e) {
+		viewModel.OnLoaded();
+	}
+
+	private void MainView_PreviewDrop(object sender, DragEventArgs e) {
+		viewModel.OnPreviewDrop(e);
 	}
 
 	private void MainView_DragEnter(object sender, DragEventArgs e) {
@@ -55,21 +67,11 @@ public partial class MainView : UserControl {
 	public static void RevealFileInExplorer(string path) => MainViewModel.RevealFileInExplorer(path);
 }
 
-internal class MainViewModel : ViewModelBase {
+internal class MainViewModel : BindableBase {
 	private readonly IRegexConfigService regexConfigService = RegexConfigService.Instance;
 	private readonly IAppSettingsService appSettingsService = AppSettingsService.Instance;
 	private readonly IAppStatusService appStatusService = AppStatusService.Instance;
 	private readonly ISessionService sessionService = SessionService.Instance;
-
-	private IOpenFileDialogService OpenFileDialogService => GetService<IOpenFileDialogService>();
-	private IMessageBoxServiceEx MessageBoxService => GetService<IMessageBoxServiceEx>();
-
-	private IDialogServiceEx AppSettingsDialogService => GetService<IDialogServiceEx>(nameof(AppSettingsDialogService));
-	private IDialogServiceEx FileInfoDialogService => GetService<IDialogServiceEx>(nameof(FileInfoDialogService));
-	private IDialogServiceEx AboutDialogService => GetService<IDialogServiceEx>(nameof(AboutDialogService));
-	private IDialogServiceEx SourceCodeDialogService => GetService<IDialogServiceEx>(nameof(SourceCodeDialogService));
-	private IDialogServiceEx LibrariesDialogService => GetService<IDialogServiceEx>(nameof(LibrariesDialogService));
-	private IDialogServiceEx ConfigHighlightDialogService => GetService<IDialogServiceEx>(nameof(ConfigHighlightDialogService));
 
 	public AppManagerEx AppManager { get; } = AppManagerEx.Instance;
 	public IRecentFilesService RecentFilesService { get; } = Services.RecentFilesService.Instance;
@@ -77,8 +79,8 @@ internal class MainViewModel : ViewModelBase {
 	public ObservableCollection<TabItemViewModel> TabItems { get; } = [];
 
 	public TabItemViewModel? SelectedItem {
-		get => GetProperty(() => SelectedItem);
-		set => SetProperty(() => SelectedItem, value);
+		get => GetValue<TabItemViewModel?>();
+		set => SetValue(value);
 	}
 
 	public AppMemoryCounter AppMemoryCounter { get; } = new();
@@ -91,10 +93,10 @@ internal class MainViewModel : ViewModelBase {
 	public bool IsThemeLight => appSettingsService.Model.AppTheme == AppTheme.Light;
 	public bool IsThemeDark => appSettingsService.Model.AppTheme == AppTheme.Dark;
 
+	private bool _loaded;
 	private bool _sessionSaved;
 
-	protected override void OnInitializeInRuntime() {
-		base.OnInitializeInRuntime();
+	public MainViewModel() {
 		AppEvents.MainWindowPreviewKeyDown += OnMainWindowPreviewKeyDown;
 		AppEvents.AppClosing += SaveSession;
 		App.FilesRequested += OnFilesRequestedFromOtherInstance;
@@ -113,20 +115,22 @@ internal class MainViewModel : ViewModelBase {
 		}
 	}
 
-	private DelegateCommand? loadedCommand;
-	public IDelegateCommand LoadedCommand => loadedCommand ??= new(Loaded);
-	private void Loaded() {
+	public void OnLoaded() {
+		if (_loaded) {
+			return;
+		}
+		_loaded = true;
 		try {
 			if (appSettingsService.Model.RestoreLastSession) {
 				RestoreSession();
 			}
-			foreach (string filePath in Environment.GetCommandLineArgs().Skip(1)) {
+			foreach (string filePath in Program.InitialArgs) {
 				HandleFilePath(filePath);
 			}
 			TableBookPrefetcher.DisposeUnclaimed();
 		} catch (Exception ex) {
 			DebugLog.LogHandledException(ex, nameof(MainViewModel));
-			MessageBoxService.ShowError(L.Get("Error_OpenFileFailed"), ex);
+			AppMessageBox.ShowError(L.Get("Error_OpenFileFailed"), ex);
 		}
 	}
 
@@ -243,9 +247,7 @@ internal class MainViewModel : ViewModelBase {
 		}
 	}
 
-	private DelegateCommand<DragEventArgs>? dropCommand;
-	public IDelegateCommand DropCommand => dropCommand ??= new(Drop);
-	private void Drop(DragEventArgs args) {
+	public void OnPreviewDrop(DragEventArgs args) {
 		try {
 			if (args.Data is not DataObject dataObject || !dataObject.ContainsFileDropList()) {
 				return;
@@ -256,7 +258,7 @@ internal class MainViewModel : ViewModelBase {
 			}
 		} catch (Exception ex) {
 			DebugLog.LogHandledException(ex, nameof(MainViewModel));
-			MessageBoxService.ShowError(L.Get("Error_OpenFileFailed"), ex);
+			AppMessageBox.ShowError(L.Get("Error_OpenFileFailed"), ex);
 		}
 	}
 
@@ -264,16 +266,18 @@ internal class MainViewModel : ViewModelBase {
 	public IDelegateCommand OpenCommand => openCommand ??= new(Open);
 	private void Open() {
 		try {
-			OpenFileDialogService.Filter = AppConfig.GetFileFilterString();
-			OpenFileDialogService.Multiselect = true;
-			if (OpenFileDialogService.ShowDialog()) {
-				foreach (IFileInfo? fileInfo in OpenFileDialogService.Files) {
-					HandleFilePath(fileInfo.GetFullName());
+			OpenFileDialog dialog = new() {
+				Filter = AppConfig.GetFileFilterString(),
+				Multiselect = true,
+			};
+			if (dialog.ShowDialog(DialogService.ResolveActiveOwnerWindow()) == true) {
+				foreach (string filePath in dialog.FileNames) {
+					HandleFilePath(filePath);
 				}
 			}
 		} catch (Exception ex) {
 			DebugLog.LogHandledException(ex, nameof(MainViewModel));
-			MessageBoxService.ShowError(L.Get("Error_OpenFileFailed"), ex);
+			AppMessageBox.ShowError(L.Get("Error_OpenFileFailed"), ex);
 		}
 	}
 
@@ -284,7 +288,7 @@ internal class MainViewModel : ViewModelBase {
 			if (CanOpenFile(item)) {
 				string filePath = item.FilePath;
 				if (!File.Exists(filePath)) {
-					if (MessageBoxService.ShowOkCancelQuestion(L.Format("Confirm_RemoveMissingRecent", filePath))) {
+					if (AppMessageBox.ShowOkCancelQuestion(L.Format("Confirm_RemoveMissingRecent", filePath))) {
 						RecentFilesService.Remove(filePath);
 					}
 					return;
@@ -293,7 +297,7 @@ internal class MainViewModel : ViewModelBase {
 			}
 		} catch (Exception ex) {
 			DebugLog.LogHandledException(ex, nameof(MainViewModel));
-			MessageBoxService.ShowError(L.Get("Error_OpenFileFailed"), ex);
+			AppMessageBox.ShowError(L.Get("Error_OpenFileFailed"), ex);
 		}
 	}
 	private bool CanOpenFile(RecentFileItemModel? item) => item != null && item.FilePath.IsNotBlank();
@@ -314,7 +318,7 @@ internal class MainViewModel : ViewModelBase {
 			}
 		} catch (Exception ex) {
 			DebugLog.LogHandledException(ex, nameof(MainViewModel));
-			MessageBoxService.ShowError(L.Get("Error_OpenFileFailed"), ex);
+			AppMessageBox.ShowError(L.Get("Error_OpenFileFailed"), ex);
 		}
 	}
 
@@ -355,7 +359,7 @@ internal class MainViewModel : ViewModelBase {
 	private void Close(TabItemViewModel? item) {
 		if (item is not null && CanClose(item)) {
 			if (appSettingsService.Model.ConfirmOnClosingSingleTab
-				&& !MessageBoxService.ShowOkCancelQuestion(L.Format("Confirm_CloseTab", item.FileName))
+				&& !AppMessageBox.ShowOkCancelQuestion(L.Format("Confirm_CloseTab", item.FileName))
 			) {
 				return;
 			}
@@ -369,7 +373,7 @@ internal class MainViewModel : ViewModelBase {
 	private void CloseOthers(TabItemViewModel? item) {
 		if (item is not null && CanCloseOthers(item)) {
 			if (appSettingsService.Model.ConfirmOnClosingOtherTabs
-				&& !MessageBoxService.ShowOkCancelQuestion(L.Format("Confirm_CloseOthers", item.FileName))
+				&& !AppMessageBox.ShowOkCancelQuestion(L.Format("Confirm_CloseOthers", item.FileName))
 			) {
 				return;
 			}
@@ -385,7 +389,7 @@ internal class MainViewModel : ViewModelBase {
 	private void CloseAll(TabItemViewModel? item) {
 		if (CanCloseAll(item)) {
 			if (appSettingsService.Model.ConfirmOnClosingAllTabs
-				&& !MessageBoxService.ShowOkCancelQuestion(L.Get("Confirm_CloseAll"))
+				&& !AppMessageBox.ShowOkCancelQuestion(L.Get("Confirm_CloseAll"))
 			) {
 				return;
 			}
@@ -428,7 +432,7 @@ internal class MainViewModel : ViewModelBase {
 	public IDelegateCommand ViewFileInfoCommand => viewFileInfoCommand ??= new(item => {
 		if (item is not null) {
 			item.FileInfo.Refresh();
-			FileInfoDialogService.ShowDialog(this, new FileInfoDialogParameter(item.FileInfo));
+			_ = DialogService.ShowDialog<FileInfoDialog>(this, new FileInfoDialogParameter(item.FileInfo));
 		}
 	}, item => item != null);
 
@@ -501,14 +505,14 @@ internal class MainViewModel : ViewModelBase {
 
 	private DelegateCommand? clearAllRecentFilesCommand;
 	public IDelegateCommand ClearAllRecentFilesCommand => clearAllRecentFilesCommand ??= new(() => {
-		if (!RecentFilesService.IsEmpty && MessageBoxService.ShowOkCancelQuestion(L.Get("Confirm_ClearRecent"))) {
+		if (!RecentFilesService.IsEmpty && AppMessageBox.ShowOkCancelQuestion(L.Get("Confirm_ClearRecent"))) {
 			RecentFilesService.ClearAllRecords();
 		}
 	}, () => !RecentFilesService.IsEmpty);
 
 	private DelegateCommand? openAppSettingsCommand;
 	public IDelegateCommand OpenAppSettingsCommand => openAppSettingsCommand ??= new(() => {
-		AppSettingsDialogService.ShowOKCancel(this, new AppSettingsDialogParameter());
+		_ = DialogService.ShowOKCancel<AppSettingsDialog>(this, new AppSettingsDialogParameter());
 		RaisePropertiesChanged(
 			nameof(IsLanguageSystem),
 			nameof(IsLanguageEnglish),
@@ -526,14 +530,14 @@ internal class MainViewModel : ViewModelBase {
 	});
 
 	private DelegateCommand? configHighlightCommand;
-	public IDelegateCommand ConfigHighlightCommand => configHighlightCommand ??= new(() => ConfigHighlightDialogService.ShowOKCancel(this, null));
+	public IDelegateCommand ConfigHighlightCommand => configHighlightCommand ??= new(() => _ = DialogService.ShowOKCancel<ConfigHighlightDialog>(this));
 
 	private DelegateCommand? openSourceLibrariesCommand;
-	public IDelegateCommand OpenSourceLibrariesCommand => openSourceLibrariesCommand ??= new(() => LibrariesDialogService.ShowDialog(this, null));
+	public IDelegateCommand OpenSourceLibrariesCommand => openSourceLibrariesCommand ??= new(() => _ = DialogService.ShowDialog<LibrariesDialog>(this));
 
 	private DelegateCommand? sourceCodeCommand;
-	public IDelegateCommand SourceCodeCommand => sourceCodeCommand ??= new(() => SourceCodeDialogService.ShowDialog(this, null));
+	public IDelegateCommand SourceCodeCommand => sourceCodeCommand ??= new(() => _ = DialogService.ShowDialog<SourceCodeDialog>(this));
 
 	private DelegateCommand? aboutCommand;
-	public IDelegateCommand AboutCommand => aboutCommand ??= new(() => AboutDialogService.ShowDialog(this, new AboutDialogParameter()));
+	public IDelegateCommand AboutCommand => aboutCommand ??= new(() => _ = DialogService.ShowDialog<AboutDialog>(this, new AboutDialogParameter()));
 }

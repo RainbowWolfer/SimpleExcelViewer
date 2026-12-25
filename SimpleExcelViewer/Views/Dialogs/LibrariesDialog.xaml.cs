@@ -30,7 +30,6 @@ internal class LibrariesDialogViewModel : DialogViewModelOk<object> {
 		yield return new LibraryRecord("gong-wpf-dragdrop", "v4.0.0", "https://www.nuget.org/packages/gong-wpf-dragdrop");
 		yield return new LibraryRecord("RW.Common / RW.Common.WPF", "v1.0.56", "https://github.com/RainbowWolfer");
 		yield return new LibraryRecord("RW.Icons", "v2.0.0", "https://github.com/RainbowWolfer");
-		yield return new LibraryRecord("DevExpressMvvm", "v24.1.6", "https://www.nuget.org/packages/DevExpressMvvm");
 	}
 }
 

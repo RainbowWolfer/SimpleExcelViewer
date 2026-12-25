@@ -4,28 +4,21 @@
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:c="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-	xmlns:dxmvvm="http://schemas.devexpress.com/winfx/2008/xaml/mvvm"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:sev="clr-namespace:SimpleExcelViewer"
-	xmlns:vms="clr-namespace:SimpleExcelViewer.ViewModelServices"
 	Title="{x:Static sev:AppConfig.DisplayAppName}"
 	Width="1120"
 	Height="720"
 	MinWidth="400"
 	MinHeight="280"
 	d:DataContext="{d:DesignInstance Type=local:MainWindowViewModel}"
+	Closed="MainWindow_Closed"
+	Closing="MainWindow_Closing"
+	PreviewKeyDown="MainWindow_PreviewKeyDown"
 	ResizeMode="CanResize"
 	WindowStartupLocation="CenterScreen"
 	mc:Ignorable="d">
-
-	<dxmvvm:Interaction.Behaviors>
-		<dxmvvm:EventToCommand Command="{Binding PreviewKeyDownCommand}" EventName="PreviewKeyDown" PassEventArgsToCommand="True"/>
-		<dxmvvm:EventToCommand Command="{Binding ClosedCommand}" EventName="Closed" PassEventArgsToCommand="True"/>
-		<dxmvvm:EventToCommand Command="{Binding ClosingCommand}" EventName="Closing" PassEventArgsToCommand="True"/>
-		<vms:CurrentWindowServiceEx/>
-		<vms:MessageBoxServiceEx/>
-	</dxmvvm:Interaction.Behaviors>
 
 	<Grid>
 		<local:MainView/>

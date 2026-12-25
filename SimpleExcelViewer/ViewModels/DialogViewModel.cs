@@ -1,7 +1,6 @@
-using DevExpress.Mvvm;
+using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.ViewModelServices;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -10,48 +9,41 @@ namespace SimpleExcelViewer.ViewModels;
 public interface IDialogViewModel {
 	string DialogTitle { get; }
 	ImageSource? DialogIcon { get; }
-
 	DialogWindowParameter DialogWindowParameter { get; }
-
 	IReadOnlyList<DialogCommand> DialogCommands { get; }
-
 	IDelegateCommand LoadedCommand { get; }
 
 	void InitializeDialogCommands();
-
+	void InitializeContext(object parentViewModel, object? parameter);
 	void OnWindowInitialized(Window window);
-
 	DialogCommandResult? HandleDialogCommand(DialogCommand command);
-
 	void OnWindowClosed();
-
 }
 
 public class DialogCommand : BindableBase {
-
 	public object? Tag {
-		get => GetProperty(() => Tag);
-		set => SetProperty(() => Tag, value);
+		get => GetValue<object?>();
+		set => SetValue(value);
 	}
 
 	public string Content {
-		get => GetProperty(() => Content);
-		set => SetProperty(() => Content, value);
+		get => GetValue<string>() ?? string.Empty;
+		set => SetValue(value);
 	}
 
 	public object? Icon {
-		get => GetProperty(() => Icon);
-		set => SetProperty(() => Icon, value);
+		get => GetValue<object?>();
+		set => SetValue(value);
 	}
 
 	public ICommand? Command {
-		get => GetProperty(() => Command);
-		set => SetProperty(() => Command, value);
+		get => GetValue<ICommand?>();
+		set => SetValue(value);
 	}
 
 	public bool IsEnabled {
-		get => GetProperty(() => IsEnabled);
-		set => SetProperty(() => IsEnabled, value);
+		get => GetValue<bool>();
+		set => SetValue(value);
 	}
 
 	public DialogCommand() {
@@ -77,7 +69,6 @@ public class DialogCommand : BindableBase {
 		Command = command;
 		IsEnabled = isEnabled;
 	}
-
 }
 
 public class DialogCommandResult {
@@ -108,48 +99,35 @@ public record class DialogWindowParameter(
 	};
 }
 
-public abstract class DialogViewModel<T> : ViewModelBase, IDialogViewModel {
-	protected IMessageBoxServiceEx MessageBoxService => GetService<IMessageBoxServiceEx>();
-	protected IDispatcherServiceEx DispatcherService => GetService<IDispatcherServiceEx>();
-	protected IUIObjectService<UserControl> DialogUserControlService => GetService<ITypedUIObjectService>().As<UserControl>();
-
-
-
-
-
-	private bool isParameterLoaded = false;
-	private bool isParentViewModelLoaded = false;
-
+public abstract class DialogViewModel<T> : BindableBase, IDialogViewModel {
 	public string DialogTitle {
-		get => GetProperty(() => DialogTitle);
-		set => SetProperty(() => DialogTitle, value);
+		get => GetValue<string>() ?? string.Empty;
+		set => SetValue(value);
 	}
 
 	public ImageSource? DialogIcon {
-		get => GetProperty(() => DialogIcon);
-		set => SetProperty(() => DialogIcon, value);
+		get => GetValue<ImageSource?>();
+		set => SetValue(value);
 	}
 
 	public virtual DialogWindowParameter DialogWindowParameter { get; } = DialogWindowParameter.Default;
 
-
 	public IReadOnlyList<DialogCommand> DialogCommands {
-		get => GetProperty(() => DialogCommands);
-		set => SetProperty(() => DialogCommands, value);
+		get => GetValue<IReadOnlyList<DialogCommand>>() ?? [];
+		set => SetValue(value);
 	}
 
-
-	public new T Parameter {
-		get => GetProperty(() => Parameter);
-		protected set => SetProperty(() => Parameter, value);
+	public T Parameter {
+		get => GetValue<T>();
+		protected set => SetValue(value);
 	}
 
 	public object ParentViewModel {
-		get => GetProperty(() => ParentViewModel);
-		set => SetProperty(() => ParentViewModel, value);
+		get => GetValue<object>();
+		set => SetValue(value);
 	}
 
-	public DialogViewModel() {
+	protected DialogViewModel() {
 		DialogTitle = string.Empty;
 	}
 
@@ -157,30 +135,15 @@ public abstract class DialogViewModel<T> : ViewModelBase, IDialogViewModel {
 		DialogCommands = [.. GetDialogCommands()];
 	}
 
-	protected override void OnParameterChanged(object parameter) {
-		base.OnParameterChanged(parameter);
-		isParameterLoaded = true;
-		if (parameter is T _parameter) {
-			Parameter = _parameter;
-		}
-		TryInitialize();
-	}
-
-	protected override void OnParentViewModelChanged(object parentViewModel) {
-		base.OnParentViewModelChanged(parentViewModel);
-		isParentViewModelLoaded = true;
+	public void InitializeContext(object parentViewModel, object? parameter) {
 		ParentViewModel = parentViewModel;
-		TryInitialize();
-	}
-
-	private void TryInitialize() {
-		if (isParameterLoaded && isParentViewModelLoaded) {
-			OnInitialized();
+		if (parameter is T typedParameter) {
+			Parameter = typedParameter;
 		}
+		OnInitialized();
 	}
 
 	protected virtual void OnInitialized() {
-		
 	}
 
 	protected virtual IEnumerable<DialogCommand> GetDialogCommands() {
@@ -188,42 +151,34 @@ public abstract class DialogViewModel<T> : ViewModelBase, IDialogViewModel {
 	}
 
 	public virtual void OnWindowInitialized(Window window) {
-
 	}
 
 	public virtual void OnWindowClosed() {
-
 	}
 
 	public virtual DialogCommandResult? HandleDialogCommand(DialogCommand command) {
-		ICommand? _command = command.Command;
-		if (_command is null) {
+		ICommand? cmd = command.Command;
+		if (cmd is null) {
 			return null;
 		}
 
 		DialogCommandResult result = new();
-
-		if (command.IsEnabled && _command.CanExecute(result)) {
-			_command.Execute(result);
+		if (command.IsEnabled && cmd.CanExecute(result)) {
+			cmd.Execute(result);
 		}
-
 		return result;
 	}
-
 
 	private DelegateCommand? loadedCommand;
 	public IDelegateCommand LoadedCommand => loadedCommand ??= new(Loaded);
 	protected virtual void Loaded() {
-
 	}
-
-
 }
 
 public abstract class DialogViewModelOk<T> : DialogViewModel<T> {
 	protected DialogCommand ConfirmDialogCommand { get; }
 
-	public DialogViewModelOk() {
+	protected DialogViewModelOk() {
 		ConfirmDialogCommand = new DialogCommand(MessageBoxResult.OK, Localization.L.Get("Common_Ok"), ConfirmCommand);
 	}
 
@@ -244,7 +199,6 @@ public abstract class DialogViewModelOk<T> : DialogViewModel<T> {
 	}
 
 	protected virtual void OnConfirmed() {
-
 	}
 }
 
@@ -252,7 +206,7 @@ public abstract class DialogViewModelOkCancel<T> : DialogViewModel<T> {
 	protected DialogCommand ConfirmDialogCommand { get; }
 	protected DialogCommand CancelDialogCommand { get; }
 
-	public DialogViewModelOkCancel() {
+	protected DialogViewModelOkCancel() {
 		ConfirmDialogCommand = new DialogCommand(MessageBoxResult.OK, Localization.L.Get("Common_Confirm"), ConfirmCommand);
 		CancelDialogCommand = new DialogCommand(MessageBoxResult.Cancel, Localization.L.Get("Common_Cancel"), CancelCommand);
 	}
@@ -266,7 +220,6 @@ public abstract class DialogViewModelOkCancel<T> : DialogViewModel<T> {
 		yield return ConfirmDialogCommand;
 		yield return CancelDialogCommand;
 	}
-
 
 	private DelegateCommand<DialogCommandResult>? confirmCommand;
 	public IDelegateCommand ConfirmCommand => confirmCommand ??= new(Confirm);
@@ -286,7 +239,6 @@ public abstract class DialogViewModelOkCancel<T> : DialogViewModel<T> {
 		}
 	}
 
-
 	private DelegateCommand<DialogCommandResult>? cancelCommand;
 	public IDelegateCommand CancelCommand => cancelCommand ??= new(Cancel);
 	protected virtual void Cancel(DialogCommandResult result) {
@@ -300,13 +252,8 @@ public abstract class DialogViewModelOkCancel<T> : DialogViewModel<T> {
 	}
 
 	protected virtual void ShowErrorDialog(string message) {
-		try {
-			MessageBoxService.ShowError(message);
-		} catch {
-			MessageBox.Show(message, Localization.L.Get("Common_Error"));
-		}
+		AppMessageBox.ShowError(message);
 	}
-
 
 	protected virtual bool OnConfirmed() {
 		return true;

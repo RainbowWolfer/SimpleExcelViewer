@@ -279,8 +279,8 @@ public class TableModel : FastGridModelBase, IDisposable {
 	public int IndexOfDataColumn(int dataCol) => _visibleColumnMap.IndexOf(dataCol);
 
 	public SelectionRect? SelectionRect {
-		get => GetProperty(() => SelectionRect);
-		set => SetProperty(() => SelectionRect, value);
+		get => GetValue<SelectionRect?>();
+		set => SetValue(value);
 	}
 
 	public override void SelectionChanged(SelectionRect? selectionRect) {

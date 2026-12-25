@@ -3,6 +3,7 @@ using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Services;
 using SimpleExcelViewer.Utilities;
 using SimpleExcelViewer.ViewModels;
+using SimpleExcelViewer.ViewModelServices;
 using System.Windows.Controls;
 
 namespace SimpleExcelViewer.Views.Dialogs;
@@ -26,15 +27,15 @@ internal class AppSettingsDialogViewModel : DialogViewModelOkCancel<AppSettingsD
 	private bool _saved;
 
 	public AppSettingsModel Model {
-		get => GetProperty(() => Model);
-		set => SetProperty(() => Model, value);
+		get => GetValue<AppSettingsModel>();
+		set => SetValue(value);
 	}
 
 	/// <summary>语言下拉框即时预览热切换，点取消时恢复原语言。</summary>
 	public AppLanguage SelectedLanguage {
-		get => GetProperty(() => SelectedLanguage);
+		get => GetValue<AppLanguage>();
 		set {
-			if (SetProperty(() => SelectedLanguage, value)) {
+			if (SetValue(value)) {
 				Model.AppLanguage = value;
 				LocalizationManager.Instance.SetLanguage(value);
 				DialogTitle = L.Get("Dialog_Settings");
@@ -45,9 +46,9 @@ internal class AppSettingsDialogViewModel : DialogViewModelOkCancel<AppSettingsD
 
 	/// <summary>主题下拉框即时预览热切换，点取消时恢复原主题。</summary>
 	public AppTheme SelectedTheme {
-		get => GetProperty(() => SelectedTheme);
+		get => GetValue<AppTheme>();
 		set {
-			if (SetProperty(() => SelectedTheme, value)) {
+			if (SetValue(value)) {
 				Model.AppTheme = value;
 				ThemeManager.Instance.SetTheme(value);
 			}
@@ -60,8 +61,8 @@ internal class AppSettingsDialogViewModel : DialogViewModelOkCancel<AppSettingsD
 		Model = appSettingsService.Model.Clone();
 		_originalLanguage = Enum.IsDefined(Model.AppLanguage) ? Model.AppLanguage : AppLanguage.System;
 		_originalTheme = Enum.IsDefined(Model.AppTheme) ? Model.AppTheme : AppTheme.System;
-		SetProperty(() => SelectedLanguage, _originalLanguage);
-		SetProperty(() => SelectedTheme, _originalTheme);
+		SetValue(_originalLanguage, nameof(SelectedLanguage));
+		SetValue(_originalTheme, nameof(SelectedTheme));
 	}
 
 	protected override bool OnConfirmed() {
@@ -74,7 +75,7 @@ internal class AppSettingsDialogViewModel : DialogViewModelOkCancel<AppSettingsD
 			return true;
 		} catch (Exception ex) {
 			DebugLog.LogHandledException(ex, nameof(AppSettingsDialogViewModel));
-			MessageBoxService.ShowError(L.Get("Error_SaveSettings"), ex);
+			AppMessageBox.ShowError(L.Get("Error_SaveSettings"), ex);
 			return false;
 		}
 	}

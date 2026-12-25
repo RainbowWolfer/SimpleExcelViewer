@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq.Expressions;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 
 namespace FastWpfGrid;
@@ -31,56 +29,6 @@ public abstract class BindableBaseInternal : INotifyPropertyChanged
 	public virtual void OnInitialized()
 	{
 	}
-
-	#endregion
-
-	#region Property Name Extraction
-
-	public static string GetPropertyName<T>(Expression<Func<T>> expression) => GetPropertyNameFast(expression);
-
-	internal static string GetPropertyNameFast(LambdaExpression expression)
-	{
-		if (expression.Body is not MemberExpression memberExpression)
-		{
-			throw new ArgumentException("MemberExpression is expected in expression.Body", nameof(expression));
-		}
-
-		MemberInfo member = memberExpression.Member;
-		if (member.MemberType == MemberTypes.Field && member.Name != null && member.Name.StartsWith("$VB$Local_"))
-		{
-			return member.Name["$VB$Local_".Length..];
-		}
-
-		string result = member.Name
-			?? throw new ArgumentNullException(nameof(member.Name), "member.Name is null");
-		return result;
-	}
-
-	#endregion
-
-	#region Property Access (Expression-based)
-
-	protected T? GetProperty<T>(Expression<Func<T>> expression) => GetPropertyCore<T>(GetPropertyName(expression));
-
-	protected bool SetProperty<T>(Expression<Func<T>> expression, T value) => SetProperty(expression, value, (Action?)null);
-
-	protected bool SetProperty<T>(Expression<Func<T>> expression, T value, Action? changedCallback)
-	{
-		string propertyName = GetPropertyName(expression);
-		return SetPropertyCore(propertyName, value, changedCallback);
-	}
-
-	protected bool SetProperty<T>(Expression<Func<T>> expression, T value, Action<T?>? changedCallback)
-	{
-		string propertyName = GetPropertyName(expression);
-		return SetPropertyCore(propertyName, value, changedCallback);
-	}
-
-	protected bool SetProperty<T>(ref T storage, T value, Expression<Func<T>> expression) => SetProperty(ref storage, value, expression, null);
-
-	protected bool SetProperty<T>(ref T storage, T value, Expression<Func<T>> expression, Action? changedCallback) => SetProperty(ref storage, value, GetPropertyName(expression), changedCallback);
-
-	protected void RaisePropertyChanged<T>(Expression<Func<T>> expression) => RaisePropertyChanged(GetPropertyName(expression));
 
 	#endregion
 

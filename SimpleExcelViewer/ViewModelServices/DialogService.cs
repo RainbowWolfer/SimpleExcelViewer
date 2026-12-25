@@ -1,95 +1,45 @@
-using DevExpress.Mvvm.Native;
-using DevExpress.Mvvm.UI;
 using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Controls;
 using SimpleExcelViewer.ViewModels;
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Input;
 
 namespace SimpleExcelViewer.ViewModelServices;
 
-public interface IDialogServiceEx {
-	bool ShowOKCancel(object parentViewModel, object? parameter);
-	DialogResult ShowDialog(object parentViewModel, object? parameter);
-}
-
 public record class DialogResult(bool? DialogResultFlag, DialogCommand? ResultDialogCommand);
 
-internal class DialogService : ServiceBase, IDialogServiceEx {
-
-	public Type ContentType {
-		get => (Type)GetValue(ContentTypeProperty);
-		set => SetValue(ContentTypeProperty, value);
-	}
-
-	public static readonly DependencyProperty ContentTypeProperty = DependencyProperty.Register(
-		nameof(ContentType),
-		typeof(Type),
-		typeof(DialogService),
-		new PropertyMetadata(null, OnContentTypeChanged)
-	);
-
-
-	public DataTemplate ViewTemplate {
-		get => (DataTemplate)GetValue(ViewTemplateProperty);
-		set => SetValue(ViewTemplateProperty, value);
-	}
-
-	public static readonly DependencyProperty ViewTemplateProperty = DependencyProperty.Register(
-		nameof(ViewTemplate),
-		typeof(DataTemplate),
-		typeof(DialogService),
-		new PropertyMetadata(null, OnViewTemplateChanged)
-	);
-
-	private static void OnContentTypeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) {
-		if (d is DialogService self && e.NewValue is Type type) {
-			try {
-				self.ViewTemplate = new DataTemplate() {
-					VisualTree = new FrameworkElementFactory(type),
-				};
-			} catch (Exception ex) {
-				Debug.WriteLine(ex);
-				Debugger.Break();
-			}
-		}
-	}
-
-	private static void OnViewTemplateChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) {
-
-	}
-
-	public bool ShowOKCancel(object parentViewModel, object? parameter) {
-		DialogResult result = ShowDialog(parentViewModel, parameter);
+internal static class DialogService {
+	public static bool ShowOKCancel<TView>(object? parentViewModel, object? parameter = null, Window? owner = null)
+		where TView : FrameworkElement, new() {
+		DialogResult result = ShowDialog<TView>(parentViewModel, parameter, owner);
 		return result.DialogResultFlag is true;
 	}
 
-	public DialogResult ShowDialog(object parentViewModel, object? parameter) {
-		if (Activator.CreateInstance(ContentType) is not FrameworkElement frameworkElement) {
-			throw new Exception("ContentType is not FrameworkElement");
+	public static DialogResult ShowDialog<TView>(object? parentViewModel, object? parameter = null, Window? owner = null)
+		where TView : FrameworkElement, new() {
+		TView view = new();
+		if (view.DataContext is not IDialogViewModel dialogViewModel) {
+			throw new InvalidOperationException($"{typeof(TView).Name}.DataContext must implement IDialogViewModel.");
 		}
 
-		if (frameworkElement.DataContext is not IDialogViewModel dialogViewModel) {
-			throw new Exception("DataContext is not IDialogViewModel");
-		}
-
-		Window window = CreateWindow();
-
+		WindowBase window = new();
 		dialogViewModel.InitializeDialogCommands();
 
-		DialogWindowWrapper dialogWindowWrapper = new() {
+		DialogWindowWrapper wrapper = new() {
 			Window = window,
-			Content = frameworkElement,
+			Content = view,
 			DialogViewModel = dialogViewModel,
 		};
+		window.Content = wrapper;
 
-		window.Content = dialogWindowWrapper;
-
-		if (parameter is IDialogOwnerSetter dialogOwnerSetter) {
-			window.Owner = dialogOwnerSetter.Owner;
+		if (parameter is IDialogOwnerSetter ownerSetter && ownerSetter.Owner is not null) {
+			window.Owner = ownerSetter.Owner;
 		} else {
-			window.Owner = Window.GetWindow(AssociatedObject);
+			Window? resolvedOwner = owner ?? ResolveActiveOwnerWindow();
+			if (resolvedOwner is not null && !ReferenceEquals(resolvedOwner, window)) {
+				window.Owner = resolvedOwner;
+			}
 		}
 
 		window.SetBinding(Window.TitleProperty, new Binding(nameof(dialogViewModel.DialogTitle)) { Source = dialogViewModel });
@@ -97,21 +47,19 @@ internal class DialogService : ServiceBase, IDialogServiceEx {
 			window.SetBinding(Window.IconProperty, new Binding(nameof(dialogViewModel.DialogIcon)) { Source = dialogViewModel });
 		}
 
-		dialogViewModel.DialogWindowParameter.Do(it => {
-			window.ResizeMode = it.ResizeMode;
-			window.SizeToContent = it.SizeToContent;
-			window.WindowStartupLocation = it.WindowStartupLocation;
-			window.ShowInTaskbar = it.ShowInTaskbar;
+		DialogWindowParameter p = dialogViewModel.DialogWindowParameter;
+		window.ResizeMode = p.ResizeMode;
+		window.SizeToContent = p.SizeToContent;
+		window.WindowStartupLocation = window.Owner is not null ? p.WindowStartupLocation : WindowStartupLocation.CenterScreen;
+		window.ShowInTaskbar = p.ShowInTaskbar;
+		window.AllowsTransparency = p.AllowsTransparency;
+		window.AllowDrop = p.AllowDrop;
+		window.Topmost = p.TopMost;
 
-			window.AllowsTransparency = it.AllowsTransparency;
-			window.AllowDrop = it.AllowDrop;
-			window.Topmost = it.TopMost;
-		});
-
-		if (dialogViewModel.DialogWindowParameter.EscapeToClose) {
+		if (p.EscapeToClose) {
 			WindowHotKeyActionsHelper.PopupWindowEscape(window);
 			window.PreviewKeyDown += (_, e) => {
-				if (e.Key == System.Windows.Input.Key.Escape) {
+				if (e.Key == Key.Escape) {
 					e.Handled = true;
 					window.Close();
 					dialogViewModel.OnWindowClosed();
@@ -119,25 +67,32 @@ internal class DialogService : ServiceBase, IDialogServiceEx {
 			};
 		}
 
+		view.Loaded += (_, _) => dialogViewModel.LoadedCommand.Execute(null);
+
 		window.ContentRendered += (_, _) => {
 			if (!window.IsKeyboardFocusWithin) {
 				window.Focus();
-				_ = window.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.First));
+				_ = window.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
 			}
 		};
 
-		ViewModelExtensions.SetParentViewModel(frameworkElement, parentViewModel ?? new object());// to avoid null
-		ViewModelExtensions.SetParameter(frameworkElement, parameter);
-
+		dialogViewModel.InitializeContext(parentViewModel ?? new object(), parameter);
 		dialogViewModel.OnWindowInitialized(window);
 
 		bool? resultFlag = window.ShowDialog();
-		DialogCommand resultCommand = dialogWindowWrapper.ResultDialogCommand;
-		return new DialogResult(resultFlag, resultCommand);
+		return new DialogResult(resultFlag, wrapper.ResultDialogCommand);
 	}
 
-	protected virtual Window CreateWindow() {
-		return new WindowBase();
+	internal static Window? ResolveActiveOwnerWindow() {
+		Application? app = Application.Current;
+		if (app is null) {
+			return null;
+		}
+		foreach (Window candidate in app.Windows) {
+			if (candidate.IsLoaded && candidate.IsActive) {
+				return candidate;
+			}
+		}
+		return app.MainWindow is { IsLoaded: true } main ? main : null;
 	}
-
 }

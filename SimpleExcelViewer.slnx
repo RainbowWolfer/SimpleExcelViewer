@@ -3,6 +3,7 @@
     <File Path=".editorconfig" />
     <File Path=".gitattributes" />
     <File Path=".gitignore" />
+    <File Path=".github/workflows/ci.yml" />
     <File Path="AGENTS.md" />
     <File Path="Directory.Build.props" />
     <File Path="Installer/Common.iss" />
@@ -15,4 +16,6 @@
   </Folder>
   <Project Path="FastWpfGrid/FastWpfGrid.csproj" />
   <Project Path="SimpleExcelViewer/SimpleExcelViewer.csproj" />
+  <Project Path="SimpleExcelViewer.Tests/SimpleExcelViewer.Tests.csproj" />
+  <Project Path="SimpleExcelViewer.Benchmarks/SimpleExcelViewer.Benchmarks.csproj" />
 </Solution>

@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore SimpleExcelViewer.slnx
+
+      - name: Build Debug (0 warnings gate)
+        run: dotnet build SimpleExcelViewer.slnx -c Debug --no-restore -warnaserror
+
+      - name: Run unit tests
+        run: dotnet test SimpleExcelViewer.Tests/SimpleExcelViewer.Tests.csproj -c Debug --no-build --verbosity normal
+
+      - name: Publish Release & verify zero MCP probe residue
+        shell: pwsh
+        run: |
+          dotnet publish SimpleExcelViewer/SimpleExcelViewer.csproj -c Release --no-self-contained -o artifacts/release -warnaserror
+          $probes = Get-ChildItem artifacts/release -Filter "MAX.MCP.*"
+          if ($probes) {
+            throw "MCP probe DLLs leaked into Release output: $($probes.Name -join ', ')"
+          }

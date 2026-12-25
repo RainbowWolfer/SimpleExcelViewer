@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="color-scheme" content="dark">
+	<meta name="theme-color" content="#0f1115">
+
+	<title>Simple Excel Viewer – Fast CSV, Excel &amp; JSONL viewer for Windows</title>
+	<meta name="description" content="Free, open-source read-only table viewer for Windows (.NET 10 WPF). Opens huge CSV, TSV, XLSX, XLS, XLSB and JSONL files in milliseconds with multi-core SIMD indexing and a zero-allocation bitmap grid.">
+	<meta name="author" content="RainbowWolfer">
+	<meta name="robots" content="index, follow">
+	<link rel="canonical" href="https://rainbowwolfer.github.io/SimpleExcelViewer/">
+
+	<meta property="og:type" content="website">
+	<meta property="og:site_name" content="Simple Excel Viewer">
+	<meta property="og:title" content="Simple Excel Viewer – Fast CSV, Excel &amp; JSONL viewer for Windows">
+	<meta property="og:description" content="Open multi-hundred-MB CSV, TSV, Excel (XLSX/XLS/XLSB) and JSONL files on Windows in milliseconds. Free and open source for x64 and ARM64.">
+	<meta property="og:url" content="https://rainbowwolfer.github.io/SimpleExcelViewer/">
+	<meta property="og:image" content="https://rainbowwolfer.github.io/SimpleExcelViewer/images/overview-dark.png">
+	<meta property="og:image:width" content="1600">
+	<meta property="og:image:height" content="989">
+	<meta property="og:image:alt" content="Simple Excel Viewer showing a 5,000-row CSV with instant search and regex highlights">
+
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="twitter:title" content="Simple Excel Viewer – Fast CSV, Excel &amp; JSONL viewer for Windows">
+	<meta name="twitter:description" content="Open huge CSV, TSV, Excel and JSONL files on Windows in milliseconds. Free and open source for x64 and ARM64.">
+	<meta name="twitter:image" content="https://rainbowwolfer.github.io/SimpleExcelViewer/images/overview-dark.png">
+
+	<link rel="icon" type="image/svg+xml" href="favicon.svg">
+	<link rel="stylesheet" href="styles.css">
+
+	<script>
+		(() => {
+			try {
+				const params = new URLSearchParams(location.search);
+				const q = params.get("lang");
+				const saved = localStorage.getItem("sev-lang");
+				const autoZh = (navigator.language || "").toLowerCase().startsWith("zh");
+				const lang = (q === "zh" || q === "en") ? q : (saved === "zh" || saved === "en") ? saved : (autoZh ? "zh" : "en");
+				document.documentElement.dataset.lang = lang;
+				document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+			} catch {
+				// Keep default English if storage is restricted.
+			}
+		})();
+	</script>
+
+	<script type="application/ld+json">
+	{
+		"@context": "https://schema.org",
+		"@type": "SoftwareApplication",
+		"name": "Simple Excel Viewer",
+		"alternateName": [
+			"SimpleExcelViewer"
+		],
+		"description": "Free, open-source read-only table viewer for Windows built with .NET 10 and WPF. Opens large CSV, TSV, XLSX, XLS, XLSB and JSONL files in milliseconds using prefetched first-paint, multi-core SIMD indexing and a zero-allocation bitmap grid.",
+		"url": "https://rainbowwolfer.github.io/SimpleExcelViewer/",
+		"applicationCategory": "DeveloperApplication",
+		"applicationSubCategory": "Spreadsheet & CSV Viewer",
+		"operatingSystem": "Windows 10 (19041+), Windows 11",
+		"processorRequirements": "x64, ARM64",
+		"softwareVersion": "0.1.0",
+		"releaseNotes": "https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest",
+		"downloadUrl": "https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest",
+		"installUrl": "https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest",
+		"codeRepository": "https://github.com/RainbowWolfer/SimpleExcelViewer",
+		"license": "https://opensource.org/licenses/MIT",
+		"isAccessibleForFree": true,
+		"inLanguage": ["en", "zh-CN"],
+		"screenshot": [
+			"https://rainbowwolfer.github.io/SimpleExcelViewer/images/overview-dark.png",
+			"https://rainbowwolfer.github.io/SimpleExcelViewer/images/json-detail.png",
+			"https://rainbowwolfer.github.io/SimpleExcelViewer/images/excel-light.png"
+		],
+		"author": {
+			"@type": "Person",
+			"name": "RainbowWolfer",
+			"url": "https://github.com/RainbowWolfer"
+		},
+		"offers": {
+			"@type": "Offer",
+			"price": "0",
+			"priceCurrency": "USD"
+		}
+	}
+	</script>
+</head>
+<body>
+	<a href="#main-content" class="skip-link visually-hidden">
+		<span data-i18n="en">Skip to main content</span>
+		<span data-i18n="zh">跳至正文</span>
+	</a>
+
+	<header class="site-header">
+		<div class="container header-inner">
+			<a href="./" class="brand" aria-label="Simple Excel Viewer home">
+				<img src="favicon.svg" alt="" width="28" height="28" class="brand-logo">
+				<span class="brand-name">Simple Excel Viewer</span>
+			</a>
+
+			<nav class="site-nav" aria-label="Primary">
+				<ul class="nav-list">
+					<li>
+						<a href="#formats">
+							<span data-i18n="en">Formats</span>
+							<span data-i18n="zh">支持格式</span>
+						</a>
+					</li>
+					<li>
+						<a href="#features">
+							<span data-i18n="en">Features</span>
+							<span data-i18n="zh">主要功能</span>
+						</a>
+					</li>
+					<li>
+						<a href="#screenshots">
+							<span data-i18n="en">Screenshots</span>
+							<span data-i18n="zh">界面预览</span>
+						</a>
+					</li>
+					<li>
+						<a href="#download">
+							<span data-i18n="en">Download</span>
+							<span data-i18n="zh">下载</span>
+						</a>
+					</li>
+					<li>
+						<a href="#faq">
+							<span data-i18n="en">FAQ</span>
+							<span data-i18n="zh">常见问题</span>
+						</a>
+					</li>
+				</ul>
+			</nav>
+
+			<div class="header-actions">
+				<div class="lang-switch" role="group" aria-label="Language">
+					<button type="button" class="lang-btn" data-set-lang="en" aria-pressed="true">EN</button>
+					<button type="button" class="lang-btn" data-set-lang="zh" aria-pressed="false">中文</button>
+				</div>
+
+				<a href="https://github.com/RainbowWolfer/SimpleExcelViewer" class="btn btn-subtle nav-github">
+					<svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+						<path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/>
+					</svg>
+					<span>GitHub</span>
+				</a>
+			</div>
+		</div>
+	</header>
+
+	<main id="main-content" tabindex="-1">
+		<section class="hero">
+			<div class="container">
+				<div class="hero-copy">
+					<a id="release-pill" href="https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest" class="release-link">
+						<span class="release-dot" aria-hidden="true"></span>
+						<span id="release-pill-text-en" data-i18n="en">Latest release: v0.1.0</span>
+						<span id="release-pill-text-zh" data-i18n="zh">最新版本：v0.1.0</span>
+					</a>
+
+					<h1>Simple Excel Viewer</h1>
+
+					<p class="hero-lead" data-i18n="en">
+						A read-only CSV, Excel and JSONL viewer for Windows built to put the first screen of data in front of you immediately.
+					</p>
+					<p class="hero-lead" data-i18n="zh">
+						专为“首屏秒开”打造的 Windows 轻量只读表格查看器，支持 CSV、Excel 与 JSONL。
+					</p>
+
+					<p class="hero-sub" data-i18n="en">
+						No formula recalculation, no file locks, no accidental edits and no waiting on multi-hundred-MB exports. It renders the first viewport from a 512 KB header sample while indexing the rest across all CPU cores in the background.
+					</p>
+					<p class="hero-sub" data-i18n="zh">
+						没有沉重的公式重算，不锁定磁盘原文件，也不会把 <code>00123</code> 或日期擅自改坏。首屏仅读取头部 <code>512 KB</code> 样本直接上屏，剩余全量数据在后台多核 SIMD 并行追平，随时可滚动、搜索与筛选。
+					</p>
+
+					<ul class="hero-metrics" aria-label="Benchmarks">
+						<li>
+							<span data-i18n="en"><strong>~1 ms</strong> warm / <strong>~16 ms</strong> cold first-paint (500k-row CSV)</span>
+							<span data-i18n="zh"><strong>~1 ms</strong> 热态 / <strong>~16 ms</strong> 冷态首屏上屏（50 万行 CSV）</span>
+						</li>
+						<li>
+							<span data-i18n="en"><strong>1.4+ GB/s</strong> multi-core SIMD background indexing</span>
+							<span data-i18n="zh"><strong>1.4+ GB/s</strong> 多核 SIMD 后台全量索引吞吐</span>
+						</li>
+						<li>
+							<span data-i18n="en"><strong>0</strong> per-frame heap allocations in bitmap grid</span>
+							<span data-i18n="zh"><strong>0</strong> 渲染帧堆对象分配的自绘位图网格</span>
+						</li>
+					</ul>
+
+					<div class="hero-actions">
+						<a id="primary-download-btn" href="https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest" class="btn btn-primary">
+							<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M12 3v12"/>
+								<path d="m7 10 5 5 5-5"/>
+								<path d="M5 21h14"/>
+							</svg>
+							<span id="primary-download-label-en" data-i18n="en">Download v0.1.0 · x64 installer</span>
+							<span id="primary-download-label-zh" data-i18n="zh">下载 v0.1.0 · x64 安装版</span>
+						</a>
+						<a href="#download" class="btn btn-secondary">
+							<span data-i18n="en">Other downloads</span>
+							<span data-i18n="zh">全部下载包</span>
+						</a>
+					</div>
+
+					<p id="release-status-en" class="status-line" data-i18n="en" aria-live="polite">
+						Windows 10 / 11 · Native x64 and ARM64 · .NET 10 WPF · MIT license
+					</p>
+					<p id="release-status-zh" class="status-line" data-i18n="zh" aria-live="polite">
+						支持 Windows 10 / 11 · 原生 x64 与 ARM64 · .NET 10 WPF · MIT 开源协议
+					</p>
+				</div>
+
+				<figure class="hero-visual">
+					<button
+						type="button"
+						class="screenshot-trigger"
+						data-lightbox-src="images/overview-dark.png"
+						data-lightbox-caption-en="Multiple CSV, JSONL and Excel tabs open in dark mode, with instant search count and regex row highlights."
+						data-lightbox-caption-zh="深色模式下同时打开 CSV、JSONL 与 Excel 标签页，支持实时查找计数与正则高亮染色。"
+						aria-label="Enlarge main table overview screenshot">
+						<img src="images/overview-dark.png" alt="Simple Excel Viewer dark theme showing CSV orders, find bar and regex cell highlights" width="1600" height="989" fetchpriority="high" class="screenshot-img">
+					</button>
+					<figcaption>
+						<span data-i18n="en">Multiple CSV, JSONL and Excel files open as tabs, with live search hit count and regex cell highlighting.</span>
+						<span data-i18n="zh">同时打开多个 CSV、JSONL 与 Excel 标签页，配合实时查找计数与正则单元格染色。</span>
+					</figcaption>
+				</figure>
+			</div>
+		</section>
+
+		<section id="formats" class="section section-alt">
+			<div class="container">
+				<div class="section-head">
+					<h2 class="h-with-icon">
+						<svg class="h-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h8"/></svg>
+						<span data-i18n="en">Supported formats</span>
+						<span data-i18n="zh">支持的文件格式</span>
+					</h2>
+					<p data-i18n="en">Every file is opened strictly read-only with shared read/write access, so logs and exports being written by another process can be inspected and tailed safely.</p>
+					<p data-i18n="zh">所有文件均以非独占只读共享方式打开，不会像传统电子表格软件那样锁死正在被后台程序写入的日志或导出文件。</p>
+				</div>
+
+				<ul class="formats-list">
+					<li class="format-row fmt-csv">
+						<span class="format-name">
+							<span data-i18n="en">Delimited text</span>
+							<span data-i18n="zh">分隔符文本</span>
+						</span>
+						<code class="format-exts">.csv · .tsv · .txt</code>
+						<p data-i18n="en">Full RFC 4180 support (quoted newlines, escaped quotes, ragged wide rows). Automatic multi-candidate encoding detection across UTF-8, GB18030/GBK, Big5, Shift-JIS, EUC-KR, Windows-1252, UTF-16 and UTF-32, plus delimiter sniffing (<code>,</code> <code>Tab</code> <code>;</code> <code>|</code>) and one-click override.</p>
+						<p data-i18n="zh">完整支持 RFC 4180（引号内换行、转义双引号、超宽不规则行）。多候选错误率打分自动识别 UTF-8（含无 BOM）、GB18030/GBK、Big5、Shift-JIS、EUC-KR、Windows-1252、UTF-16 与 UTF-32，自动嗅探 <code>,</code> <code>Tab</code> <code>;</code> <code>|</code> 分隔符并支持一键重解析。</p>
+					</li>
+					<li class="format-row fmt-excel">
+						<span class="format-name">
+							<span data-i18n="en">Excel workbooks</span>
+							<span data-i18n="zh">Excel 工作簿</span>
+						</span>
+						<code class="format-exts">.xlsx · .xls · .xlsb</code>
+						<p data-i18n="en">Single-open streaming first-paint (first 300 rows appear immediately) while remaining rows and worksheets load in parallel in the background. Clicking an unloaded sheet preempts the queue right away, and number/date/percentage formats are preserved.</p>
+						<p data-i18n="zh">单次打开流式首屏（前 300 行瞬时上屏），其余行与多工作表在后台并行加载；点击任意未加载工作表立即优先抢占读取，并通过 <code>ExcelNumberFormat</code> 还原数值、千分位、百分比与日期显示格式。</p>
+					</li>
+					<li class="format-row fmt-jsonl">
+						<span class="format-name">JSON Lines</span>
+						<code class="format-exts">.jsonl · .ndjson</code>
+						<p data-i18n="en">Streaming <code>Utf8JsonReader</code> parser that discovers new keys dynamically across rows without loading the entire JSON tree into memory. Press <kbd>F2</kbd> on any nested JSON cell to pretty-print it in the side panel.</p>
+						<p data-i18n="zh">基于 <code>Utf8JsonReader</code> 的流式解析，跨行动态发现并扩展新字段，无需把整份日志反序列化进内存。选中嵌套 JSON 单元格按 <kbd>F2</kbd> 即可在侧栏自动缩进美化。</p>
+					</li>
+				</ul>
+			</div>
+		</section>
+
+		<section id="features" class="section">
+			<div class="container">
+				<div class="section-head">
+					<h2 class="h-with-icon">
+						<svg class="h-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+						<span data-i18n="en">Built for daily inspection</span>
+						<span data-i18n="zh">核心架构与日常功能</span>
+					</h2>
+				</div>
+
+				<ul class="features-list">
+					<li class="feature">
+						<h3 class="h-with-icon">
+							<svg class="h-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>
+							<span data-i18n="en">Instant first-paint &amp; pipe handoff</span>
+							<span data-i18n="zh">并发预读首屏与单实例秒切</span>
+						</h3>
+						<p data-i18n="en">File headers are prefetched while WPF initializes. Opening a second file from File Explorer hands the path over a named pipe to the running window in milliseconds instead of cold-starting a new process.</p>
+						<p data-i18n="zh">启动时文件头部预读与容器初始化同步并行；从资源管理器打开后续文件通过命名管道毫秒级转交现有窗口，免去新进程冷启动。</p>
+					</li>
+
+					<li class="feature">
+						<h3 class="h-with-icon">
+							<svg class="h-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+							<span data-i18n="en">64-bit paged memory &amp; bitmap grid</span>
+							<span data-i18n="zh">64 位页式内存与位图光栅网格</span>
+						</h3>
+						<p data-i18n="en">CSV offsets live in flat 16,384-row <code>ulong[]</code> pages over 32 MB byte chunks, decoding text only for visible cells. The custom <code>WriteableBitmap</code> renderer caches ClearType glyphs with zero per-cell heap allocations.</p>
+						<p data-i18n="zh">原始字节驻留 32 MB 连续块并以 16,384 行扁平 <code>ulong[]</code> 页索引，仅在可视区按需解码字符串；<code>FastWpfGrid</code> 直接向位图缓冲光栅化 ClearType 字形，滚动帧零 GC 分配。</p>
+					</li>
+
+					<li class="feature">
+						<h3 class="h-with-icon">
+							<svg class="h-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+							<span data-i18n="en">Multi-core find, filter &amp; sort</span>
+							<span data-i18n="zh">多核查找、行筛选与稳定排序</span>
+						</h3>
+						<p data-i18n="en">Background multi-core find (<kbd>Ctrl+F</kbd>) with byte pre-filtering and hit counters, row filtering (<kbd>Ctrl+Shift+F</kbd>) via substring, exact match or linear-time <code>NonBacktracking</code> regex, plus numeric-aware stable column sorting.</p>
+						<p data-i18n="zh">后台多核字节预筛查找（<kbd>Ctrl+F</kbd>，实时显示命中序号/总数）、行筛选（<kbd>Ctrl+Shift+F</kbd>，支持包含、等于与防回溯线性时间安全正则）以及自动识别数值列的稳定排序。</p>
+					</li>
+
+					<li class="feature">
+						<h3 class="h-with-icon">
+							<svg class="h-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M8 21H3v-5"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+							<span data-i18n="en">Transpose, Go-To &amp; live stats</span>
+							<span data-i18n="zh">O(1) 转置、快速定位与选区统计</span>
+						</h3>
+						<p data-i18n="en">Flip rows and columns in O(1) without copying data, jump to any address (<kbd>Ctrl+G</kbd>: <code>1200</code>, <code>C1200</code>, <code>1200:3</code>, <code>R1200C3</code>), and drag across numeric cells to see live Count, Sum, Avg, Min and Max in the status bar.</p>
+						<p data-i18n="zh">零数据拷贝一键行列转置；<kbd>Ctrl+G</kbd> 浮层支持行号、Excel 坐标与行列号快速定位；框选任意数值区域即可在状态栏实时查看计数、求和、均值、最小值与最大值。</p>
+					</li>
+
+					<li class="feature">
+						<h3 class="h-with-icon">
+							<svg class="h-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+							<span data-i18n="en">Copy As &amp; filtered view export</span>
+							<span data-i18n="zh">多格式复制与当前视图导出</span>
+						</h3>
+						<p data-i18n="en">Copy any cell range as TSV, CSV, Markdown table, JSON array or <code>SQL INSERT</code> statements (with or without headers), or export the active filtered, sorted and reordered column view to UTF-8 CSV (<kbd>Ctrl+Shift+S</kbd>).</p>
+						<p data-i18n="zh">支持将选区复制为 TSV、CSV、Markdown 表格、JSON 数组或 <code>SQL INSERT</code> 语句（可选带表头），或按当前可见列、排序与筛选结果直接导出为 UTF-8 CSV（<kbd>Ctrl+Shift+S</kbd>）。</p>
+					</li>
+
+					<li class="feature">
+						<h3 class="h-with-icon">
+							<svg class="h-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+							<span data-i18n="en">Themes, touch &amp; tail following</span>
+							<span data-i18n="zh">主题/语言热切换、触屏与日志追踪</span>
+						</h3>
+						<p data-i18n="en">Hot-switchable Dark, Light and System themes, instant English / 简体中文 switching, Follow-Tail mode for growing CSV logs, regex highlight rules, and native Windows multi-touch pan with inertia and pinch-to-zoom.</p>
+						<p data-i18n="zh">浅色 / 深色 / 跟随系统主题与中英界面即时热切换；支持增长型日志文件的自动追尾（Follow Tail）、正则染色规则，以及针对 Surface 触屏优化的原生惯性滑动与双指捏合缩放。</p>
+					</li>
+				</ul>
+			</div>
+		</section>
+
+		<section id="screenshots" class="section section-alt">
+			<div class="container">
+				<div class="section-head">
+					<h2 class="h-with-icon">
+						<svg class="h-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5a2 2 0 0 0-2.8 0L6 21"/></svg>
+						<span data-i18n="en">Screenshots</span>
+						<span data-i18n="zh">界面预览</span>
+					</h2>
+					<p data-i18n="en">Click any screenshot to inspect it at full resolution.</p>
+					<p data-i18n="zh">点击任意截图可放大查看高清原图。</p>
+				</div>
+
+				<div class="preview-grid">
+					<figure class="preview-card">
+						<button
+							type="button"
+							class="screenshot-trigger"
+							data-lightbox-src="images/json-detail.png"
+							data-lightbox-caption-en="Streaming JSON Lines (.jsonl) view with the F2 Cell Detail panel automatically formatting nested JSON."
+							data-lightbox-caption-zh="JSON Lines (.jsonl) 流式表格视图，右侧 F2 单元格详情面板自动对嵌套 JSON 进行缩进美化。"
+							aria-label="Enlarge JSON Lines detail panel screenshot">
+							<img src="images/json-detail.png" alt="JSON Lines file with pretty-printed JSON in the Cell Detail side panel" width="1600" height="989" loading="lazy" class="screenshot-img">
+						</button>
+						<figcaption>
+							<span data-i18n="en"><strong>JSON Lines &amp; Cell Detail (<kbd>F2</kbd>).</strong> Inspect long text or nested JSON payloads without leaving the grid.</span>
+							<span data-i18n="zh"><strong>JSON Lines 与详情侧栏（<kbd>F2</kbd>）。</strong> 无需离开表格即可查看超长文本或自动格式化嵌套 JSON。</span>
+						</figcaption>
+					</figure>
+
+					<figure class="preview-card">
+						<button
+							type="button"
+							class="screenshot-trigger"
+							data-lightbox-src="images/excel-light.png"
+							data-lightbox-caption-en="Light theme showing a multi-sheet Excel workbook (.xlsx) with formatted numbers and bottom worksheet tabs."
+							data-lightbox-caption-zh="浅色主题下的多工作表 Excel (.xlsx) 视图，保留数值与百分比格式并提供底部工作表秒切。"
+							aria-label="Enlarge light theme Excel workbook screenshot">
+							<img src="images/excel-light.png" alt="Light theme showing multi-sheet Excel workbook with bottom worksheet tabs" width="1600" height="989" loading="lazy" class="screenshot-img">
+						</button>
+						<figcaption>
+							<span data-i18n="en"><strong>Light theme &amp; multi-sheet Excel.</strong> Clean high-contrast light palette with instant worksheet tab preemption.</span>
+							<span data-i18n="zh"><strong>浅色主题与多工作表 Excel。</strong> 清爽的高对比度浅色配色，点击底部任意工作表标签即时抢占加载。</span>
+						</figcaption>
+					</figure>
+				</div>
+			</div>
+		</section>
+
+		<section id="download" class="section">
+			<div class="container">
+				<div class="section-head">
+					<h2 class="h-with-icon">
+						<svg class="h-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v11"/><path d="m7 9 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+						<span id="download-heading">
+							<span data-i18n="en">Download</span>
+							<span data-i18n="zh">下载</span>
+						</span>
+					</h2>
+					<p data-i18n="en">Windows 10 (19041 or later) or Windows 11, natively compiled for both x64 and ARM64. Every release ships 4 clean executables:</p>
+					<p data-i18n="zh">支持 Windows 10（19041 及以上）与 Windows 11，提供原生 x64 与 ARM64 编译版本。每次发版固定提供 4 个清晰的安装包与单文件便携版：</p>
+				</div>
+
+				<div class="matrix-card">
+					<div tabindex="0" role="region" aria-labelledby="download-heading" class="table-wrapper">
+						<table class="download-table">
+							<caption class="visually-hidden">Simple Excel Viewer download packages</caption>
+							<thead>
+								<tr>
+									<th scope="col">
+										<span data-i18n="en">Architecture</span>
+										<span data-i18n="zh">系统架构</span>
+									</th>
+									<th scope="col">
+										<span data-i18n="en">Installer (.exe, framework-dependent)</span>
+										<span data-i18n="zh">安装版 (.exe，框架依赖 · 推荐)</span>
+									</th>
+									<th scope="col">
+										<span data-i18n="en">Portable single-file (.exe, self-contained)</span>
+										<span data-i18n="zh">单文件便携版 (.exe，自包含免安装)</span>
+									</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<th scope="row">
+										Windows x64
+										<span class="arch-hint">
+											<span data-i18n="en">most PCs</span>
+											<span data-i18n="zh">绝大多数电脑</span>
+										</span>
+									</th>
+									<td data-col-label="Installer">
+										<a class="dl-link dl-link-recommended" data-slot="Win64-Installer" href="https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest">
+											<span class="dl-label" data-i18n="en">x64 Installer</span>
+											<span class="dl-label" data-i18n="zh">x64 安装版</span>
+											<span class="dl-size"></span>
+										</a>
+									</td>
+									<td data-col-label="Portable">
+										<a class="dl-link" data-slot="Win64-Portable" href="https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest">
+											<span class="dl-label" data-i18n="en">x64 Portable</span>
+											<span class="dl-label" data-i18n="zh">x64 便携版</span>
+											<span class="dl-size"></span>
+										</a>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">
+										Windows ARM64
+										<span class="arch-hint">
+											<span data-i18n="en">Snapdragon / Surface Pro</span>
+											<span data-i18n="zh">骁龙本 / Surface Pro</span>
+										</span>
+									</th>
+									<td data-col-label="Installer">
+										<a class="dl-link dl-link-recommended" data-slot="ARM64-Installer" href="https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest">
+											<span class="dl-label" data-i18n="en">ARM64 Installer</span>
+											<span class="dl-label" data-i18n="zh">ARM64 安装版</span>
+											<span class="dl-size"></span>
+										</a>
+									</td>
+									<td data-col-label="Portable">
+										<a class="dl-link" data-slot="ARM64-Portable" href="https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest">
+											<span class="dl-label" data-i18n="en">ARM64 Portable</span>
+											<span class="dl-label" data-i18n="zh">ARM64 便携版</span>
+											<span class="dl-size"></span>
+										</a>
+									</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</div>
+
+				<ul class="download-notes" data-i18n="en">
+					<li><strong>Installer (recommended)</strong>: Compact download (~12 MB). Automatically downloads and installs the <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 Desktop Runtime</a> if missing, installs to <code>C:\Program Files\RainbowWolfer\Simple Excel Viewer\</code>, and adds <em>"Open With SimpleExcelViewer"</em> to the File Explorer right-click menu.</li>
+					<li><strong>Portable single-file</strong>: Self-contained single <code>.exe</code> (~85–89 MB) with the .NET 10 runtime bundled inside. Needs no installation and no admin rights — put it on any machine or USB drive and double-click.</li>
+				</ul>
+				<ul class="download-notes" data-i18n="zh">
+					<li><strong>安装版（推荐）</strong>：体积小巧（约 12 MB），缺少 <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 桌面运行时</a> 时会自动引导下载安装，默认装入 <code>C:\Program Files\RainbowWolfer\Simple Excel Viewer\</code>，并向资源管理器右键菜单注册<em>“使用 SimpleExcelViewer 打开”</em>。</li>
+					<li><strong>单文件便携版</strong>：内置完整 .NET 10 运行时的独立单文件 <code>.exe</code>（约 85–89 MB），无需安装、无需管理员权限，放到任意目录或 U 盘双击即用。</li>
+				</ul>
+
+				<div class="download-meta">
+					<a id="release-page-link" href="https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest">
+						<span data-i18n="en">Release notes</span>
+						<span data-i18n="zh">发布说明</span>
+					</a>
+					<span aria-hidden="true">·</span>
+					<a id="checksums-link" href="https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest">SHA256SUMS.txt</a>
+					<span aria-hidden="true">·</span>
+					<a href="https://github.com/RainbowWolfer/SimpleExcelViewer/releases">
+						<span data-i18n="en">All releases</span>
+						<span data-i18n="zh">历史版本</span>
+					</a>
+				</div>
+			</div>
+		</section>
+
+		<section id="faq" class="section section-alt">
+			<div class="container container-narrow">
+				<div class="section-head">
+					<h2 class="h-with-icon">
+						<svg class="h-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7"/><path d="M12 17h.01"/></svg>
+						<span data-i18n="en">FAQ</span>
+						<span data-i18n="zh">常见问题</span>
+					</h2>
+				</div>
+
+				<div class="faq-list">
+					<details open>
+						<summary>
+							<span data-i18n="en">Why use a read-only viewer instead of Excel?</span>
+							<span data-i18n="zh">为什么需要一个专门的只读表格查看器，而不是直接用 Excel？</span>
+						</summary>
+						<p data-i18n="en">Full spreadsheet suites spend seconds starting up, lock the file on disk (breaking scripts or servers writing to it), cap sheets at 1,048,576 rows, and silently mutate leading zeros (<code>00123</code> → <code>123</code>), long IDs or gene/date strings. Simple Excel Viewer opens multi-million-row CSVs and JSONL logs in milliseconds, never locks the file, and shows exact raw values.</p>
+						<p data-i18n="zh">传统完整电子表格软件冷启动慢、会独占锁死磁盘文件（导致正在写该文件的脚本或后端报错）、受限于 104 万行上限，还会悄悄把前导零（<code>00123</code> → <code>123</code>）、长订单号或日期字符串自动转坏。Simple Excel Viewer 专注极速只读查看，百万行 CSV 与 JSONL 毫秒级首屏响应，不锁文件、不篡改任何原始文本。</p>
+					</details>
+
+					<details>
+						<summary>
+							<span data-i18n="en">Windows SmartScreen warns me on first launch. Is it safe?</span>
+							<span data-i18n="zh">首次运行安装包或便携版时遇到 Windows SmartScreen 提示怎么办？</span>
+						</summary>
+						<p data-i18n="en">Simple Excel Viewer is an independent open-source project and is not signed with a paid commercial code-signing certificate, so Windows may show <em>"Windows protected your PC"</em> the first time. Click <strong>More info → Run anyway</strong>. Every release binary is compiled directly by GitHub Actions from the public repository and can be verified against <code>SHA256SUMS.txt</code>.</p>
+						<p data-i18n="zh">本项目为个人开源软件，未购买商业代码签名证书，首次运行时 Windows 可能会提示<em>“Windows 已保护你的电脑”</em>，点击<strong>“更多信息 → 仍要运行”</strong>即可。所有发行包均由 GitHub Actions 从公开源码自动编译产出，可通过 <code>SHA256SUMS.txt</code> 校验哈希。</p>
+					</details>
+
+					<details>
+						<summary>
+							<span data-i18n="en">What if a CSV file uses GBK, Shift-JIS or semicolon delimiters?</span>
+							<span data-i18n="zh">遇到无 BOM 的 GBK / Shift-JIS 中文日文表或分号分隔文件会乱码吗？</span>
+						</summary>
+						<p data-i18n="en">The loader scores multiple candidate encodings (UTF-8, GB18030/GBK, Big5, Shift-JIS, EUC-KR, Windows-1252, UTF-16/32) and sniffs delimiters automatically. If an exotic file ever needs manual override, click the encoding badge in the bottom-right status bar to reopen with any encoding, delimiter or header row setting in one click.</p>
+						<p data-i18n="zh">加载器会对 UTF-8、GB18030/GBK、Big5、Shift-JIS、EUC-KR、Windows-1252、UTF-16/32 进行多候选解码错误率打分并自动嗅探分隔符；若遇到特殊文本，随时点击右下角状态栏的编码信息即可一键切换编码、分隔符或“首行作为表头”。</p>
+					</details>
+
+					<details>
+						<summary>
+							<span data-i18n="en">Does it send any telemetry or network requests?</span>
+							<span data-i18n="zh">软件会联网上传数据或收集遥测信息吗？</span>
+						</summary>
+						<p data-i18n="en">Zero. Simple Excel Viewer is 100% offline. It contains no analytics, no telemetry, no auto-updater background daemon and makes zero network requests (external links only open in your browser when you explicitly click GitHub in the Help / About dialog).</p>
+						<p data-i18n="zh">完全不会。Simple Excel Viewer 是 100% 纯本地离线工具，零遥测、零统计、无后台常驻服务、不发起任何网络请求（仅在你主动点击“关于”中的 GitHub 链接时调用系统浏览器）。</p>
+					</details>
+				</div>
+			</div>
+		</section>
+	</main>
+
+	<footer class="site-footer">
+		<div class="container footer-inner">
+			<div class="footer-brand">
+				<img src="favicon.svg" alt="" width="20" height="20">
+				<span>Simple Excel Viewer by <a href="https://github.com/RainbowWolfer">RainbowWolfer</a> · MIT license</span>
+			</div>
+			<nav aria-label="Footer">
+				<ul class="footer-links">
+					<li><a href="https://github.com/RainbowWolfer/SimpleExcelViewer">GitHub</a></li>
+					<li><a href="https://github.com/RainbowWolfer/SimpleExcelViewer/releases/latest"><span data-i18n="en">Releases</span><span data-i18n="zh">发行版</span></a></li>
+					<li><a href="https://github.com/RainbowWolfer/SimpleExcelViewer/issues/new?template=bug_report.yml"><span data-i18n="en">Report a bug</span><span data-i18n="zh">反馈 Bug</span></a></li>
+					<li><a href="https://github.com/RainbowWolfer/SimpleExcelViewer/issues/new?template=feature_request.yml"><span data-i18n="en">Request a feature</span><span data-i18n="zh">功能建议</span></a></li>
+					<li><a href="https://github.com/RainbowWolfer/SimpleExcelViewer/blob/main/CHANGELOG.md"><span data-i18n="en">Changelog</span><span data-i18n="zh">更新日志</span></a></li>
+				</ul>
+			</nav>
+		</div>
+	</footer>
+
+	<dialog id="lightbox-dialog" class="lightbox-dialog" aria-labelledby="lightbox-caption" closedby="any">
+		<form method="dialog" class="lightbox-bar">
+			<p id="lightbox-caption" class="lightbox-caption"></p>
+			<button type="submit" class="btn btn-secondary lightbox-close" aria-label="Close image preview">
+				<span data-i18n="en">Close</span>
+				<span data-i18n="zh">关闭</span>
+			</button>
+		</form>
+		<img id="lightbox-image" src="" alt="" class="lightbox-image">
+	</dialog>
+
+	<script src="app.js" defer></script>
+</body>
+</html>

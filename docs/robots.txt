@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://rainbowwolfer.github.io/SimpleExcelViewer/sitemap.xml

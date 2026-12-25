@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#22B270"/>
+      <stop offset="100%" stop-color="#107C4B"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#A7F3D0" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0.25"/>
+    </linearGradient>
+    <clipPath id="clip">
+      <rect x="2" y="2" width="60" height="60" rx="13" ry="13"/>
+    </clipPath>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="13" ry="13" fill="url(#bg)"/>
+  <g clip-path="url(#clip)">
+    <rect x="2" y="2" width="60" height="16" fill="#0B5634"/>
+    <rect x="2" y="18" width="60" height="1" fill="#86EFBC" fill-opacity="0.38"/>
+    <rect x="11" y="8" width="13" height="4" rx="2" fill="#5EEAAC"/>
+    <rect x="28" y="8" width="25" height="4" rx="2" fill="#FFFFFF"/>
+    <rect x="11" y="24" width="13" height="7" rx="2" fill="#B7F4D8"/>
+    <rect x="28" y="24" width="25" height="7" rx="2" fill="#FFFFFF"/>
+    <rect x="11" y="35" width="13" height="7" rx="2" fill="#6EF2B8"/>
+    <rect x="28" y="35" width="25" height="7" rx="2" fill="#6EF2B8"/>
+    <rect x="11" y="46" width="13" height="7" rx="2" fill="#B7F4D8"/>
+    <rect x="28" y="46" width="25" height="7" rx="2" fill="#FFFFFF"/>
+  </g>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="12.5" ry="12.5" fill="none" stroke="url(#rim)" stroke-width="1"/>
+</svg>

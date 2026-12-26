@@ -1,10 +1,13 @@
 namespace System.Windows.Media.Imaging;
 
 internal static class ScrollingTool {
-	public static unsafe void ScrollY(this WriteableBitmap bmp, int dy, IntRect rect, Color? background = null) {
-		int bgcolor = WriteableBitmapExtensions.ConvertColor(background ?? Colors.White);
-
+	public static void ScrollY(this WriteableBitmap bmp, int dy, IntRect rect, Color? background = null) {
 		using BitmapContext context = bmp.GetBitmapContext();
+		ScrollYContext(context, dy, rect, background ?? Colors.White);
+	}
+
+	public static unsafe void ScrollYContext(BitmapContext context, int dy, IntRect rect, Color background) {
+		int bgcolor = WriteableBitmapExtensions.ConvertColor(background);
 		int w = context.Width;
 		int h = context.Height;
 		int* pixels = context.Pixels;
@@ -39,10 +42,13 @@ internal static class ScrollingTool {
 		}
 	}
 
-	public static unsafe void ScrollX(this WriteableBitmap bmp, int dx, IntRect rect, Color? background = null) {
-		int bgcolor = WriteableBitmapExtensions.ConvertColor(background ?? Colors.White);
-
+	public static void ScrollX(this WriteableBitmap bmp, int dx, IntRect rect, Color? background = null) {
 		using BitmapContext context = bmp.GetBitmapContext();
+		ScrollXContext(context, dx, rect, background ?? Colors.White);
+	}
+
+	public static unsafe void ScrollXContext(BitmapContext context, int dx, IntRect rect, Color background) {
+		int bgcolor = WriteableBitmapExtensions.ConvertColor(background);
 		int w = context.Width;
 		int h = context.Height;
 		int* pixels = context.Pixels;

@@ -37,7 +37,10 @@ internal static class AppMessageBox {
 		Window? owner = null
 	) {
 		string resolvedTitle = string.IsNullOrWhiteSpace(caption) ? AppConfig.DisplayAppName : caption;
-		if (Application.Current is null || !Application.Current.Dispatcher.CheckAccess()) {
+		if (Application.Current is null) {
+			return defaultResult;
+		}
+		if (!Application.Current.Dispatcher.CheckAccess()) {
 			return MessageBox.Show(messageBoxText, resolvedTitle, button, icon, defaultResult);
 		}
 

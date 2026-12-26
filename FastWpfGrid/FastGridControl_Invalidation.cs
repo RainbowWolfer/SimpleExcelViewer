@@ -125,6 +125,8 @@ public partial class FastGridControl {
 		_invalidatedCells.Clear();
 		_invalidatedColumnHeaders.Clear();
 		_invalidatedRowHeaders.Clear();
+		_pendingScrollX = 0;
+		_pendingScrollY = 0;
 		_isInvalidated = false;
 		_isInvalidatedAll = false;
 		_invalidatedGridHeader = false;

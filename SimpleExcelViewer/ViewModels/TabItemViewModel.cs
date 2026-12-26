@@ -49,6 +49,8 @@ public sealed record TabSessionState {
 	public bool FollowTail { get; init; }
 	public int FirstVisibleRow { get; init; }
 	public Dictionary<int, int>? ColumnWidths { get; init; }
+	public List<int>? VisibleColumns { get; init; }
+	public Dictionary<int, ColumnTextAlignment>? ColumnAlignments { get; init; }
 }
 
 internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelHost {
@@ -531,6 +533,15 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 	}
 
 	private static void ApplyLayoutState(TableModel model, TabSessionState state) {
+		if (state.VisibleColumns is { Count: > 0 } || state.ColumnAlignments is { Count: > 0 }) {
+			model.ApplyColumnConfiguration(
+				state.VisibleColumns,
+				state.ColumnAlignments,
+				replaceAlignments: state.ColumnAlignments is not null,
+				autoFitWidths: state.ColumnWidths is not { Count: > 0 }
+			);
+		}
+
 		FastGridLayout layout = new() {
 			FirstVisibleRowScrollIndex = Math.Max(0, state.FirstVisibleRow),
 			ColumnWidths = state.ColumnWidths is null ? [] : new Dictionary<int, int>(state.ColumnWidths),
@@ -548,6 +559,8 @@ internal sealed class TabItemViewModel : BindableBase, IDisposable, ITableModelH
 			FollowTail = FollowTail,
 			FirstVisibleRow = model?.Layout.FirstVisibleRowScrollIndex ?? 0,
 			ColumnWidths = model is null || model.Layout.ColumnWidths.Count == 0 ? null : new Dictionary<int, int>(model.Layout.ColumnWidths),
+			VisibleColumns = model?.CaptureVisibleColumnsForSession(),
+			ColumnAlignments = model?.CaptureColumnAlignmentsForSession(),
 		};
 	}
 

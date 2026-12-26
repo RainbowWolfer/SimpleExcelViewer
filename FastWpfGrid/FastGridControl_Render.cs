@@ -6,6 +6,9 @@ using System.Windows.Media.Imaging;
 namespace FastWpfGrid;
 
 public partial class FastGridControl {
+	private int _pendingScrollX;
+	private int _pendingScrollY;
+
 	private void RenderGrid() {
 		if (hasDisposed || _drawBuffer == null) {
 			ClearInvalidation();
@@ -21,7 +24,28 @@ public partial class FastGridControl {
 			}
 
 			if (!_isInvalidated || _isInvalidatedAll) {
+				_pendingScrollX = 0;
+				_pendingScrollY = 0;
 				WriteableBitmapExtensions.ClearContext(context, BackgroundColor);
+			} else {
+				if (_pendingScrollY != 0) {
+					int dy = _pendingScrollY;
+					_pendingScrollY = 0;
+					ScrollingTool.ScrollYContext(context, dy, GetScrollRect(), BackgroundColor);
+					ScrollingTool.ScrollYContext(context, dy, GetRowHeadersScrollRect(), HeaderBackground);
+					if (_columnSizes.FrozenCount > 0) {
+						ScrollingTool.ScrollYContext(context, dy, GetFrozenColumnsRect(), BackgroundColor);
+					}
+				}
+				if (_pendingScrollX != 0) {
+					int dx = _pendingScrollX;
+					_pendingScrollX = 0;
+					ScrollingTool.ScrollXContext(context, dx, GetScrollRect(), BackgroundColor);
+					ScrollingTool.ScrollXContext(context, dx, GetColumnHeadersScrollRect(), HeaderBackground);
+					if (_rowSizes.FrozenCount > 0) {
+						ScrollingTool.ScrollXContext(context, dx, GetFrozenRowsRect(), BackgroundColor);
+					}
+				}
 			}
 
 			if (ShouldDrawGridHeader()) {
@@ -372,17 +396,13 @@ public partial class FastGridControl {
 		}
 
 		if (row != FirstVisibleRowScrollIndex && !_isInvalidatedAll && column == FirstVisibleColumnScrollIndex
+			&& _pendingScrollX == 0
 			&& Math.Abs(row - FirstVisibleRowScrollIndex) * 2 < VisibleRowCount) {
 			using (InvalidationContext ctx = CreateInvalidationContext()) {
 				int scrollY = _rowSizes.GetScroll(FirstVisibleRowScrollIndex, row);
 				_rowSizes.InvalidateAfterScroll(FirstVisibleRowScrollIndex, row, InvalidateRow, GridScrollAreaHeight);
 				FirstVisibleRowScrollIndex = row;
-
-				_drawBuffer.ScrollY(scrollY, GetScrollRect());
-				_drawBuffer.ScrollY(scrollY, GetRowHeadersScrollRect());
-				if (_columnSizes.FrozenCount > 0) {
-					_drawBuffer.ScrollY(scrollY, GetFrozenColumnsRect());
-				}
+				_pendingScrollY += scrollY;
 			}
 			if (CountVisibleRowHeights()) {
 				InvalidateAll();
@@ -393,17 +413,13 @@ public partial class FastGridControl {
 		}
 
 		if (column != FirstVisibleColumnScrollIndex && !_isInvalidatedAll && row == FirstVisibleRowScrollIndex
+			&& _pendingScrollY == 0
 			&& Math.Abs(column - FirstVisibleColumnScrollIndex) * 2 < VisibleColumnCount) {
 			using (InvalidationContext ctx = CreateInvalidationContext()) {
 				int scrollX = _columnSizes.GetScroll(FirstVisibleColumnScrollIndex, column);
 				_columnSizes.InvalidateAfterScroll(FirstVisibleColumnScrollIndex, column, InvalidateColumn, GridScrollAreaWidth);
 				FirstVisibleColumnScrollIndex = column;
-
-				_drawBuffer.ScrollX(scrollX, GetScrollRect());
-				_drawBuffer.ScrollX(scrollX, GetColumnHeadersScrollRect());
-				if (_rowSizes.FrozenCount > 0) {
-					_drawBuffer.ScrollX(scrollX, GetFrozenRowsRect());
-				}
+				_pendingScrollX += scrollX;
 			}
 			OnScrolledModelColumns();
 			RememberScroll();

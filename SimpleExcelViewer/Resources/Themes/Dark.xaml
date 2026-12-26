@@ -15,9 +15,10 @@
 	<SolidColorBrush x:Key="Brush.Surface.Hover" Color="#2B303B"/>
 	<SolidColorBrush x:Key="Brush.Surface.Pressed" Color="#353B48"/>
 	<SolidColorBrush x:Key="Brush.Surface.Checked" Color="#1E3A5F"/>
-	<SolidColorBrush x:Key="Brush.ScrollThumb" Color="#3E4452"/>
-	<SolidColorBrush x:Key="Brush.ScrollThumb.Hover" Color="#565E70"/>
-	<SolidColorBrush x:Key="Brush.ScrollThumb.Dragging" Color="#737D94"/>
+	<SolidColorBrush x:Key="Brush.Surface.ScrollTrack" Color="#14161B"/>
+	<SolidColorBrush x:Key="Brush.ScrollThumb" Color="#4B5364"/>
+	<SolidColorBrush x:Key="Brush.ScrollThumb.Hover" Color="#68738A"/>
+	<SolidColorBrush x:Key="Brush.ScrollThumb.Dragging" Color="#8592AD"/>
 	<SolidColorBrush x:Key="Brush.Card.Background" Color="#1E2128"/>
 	<SolidColorBrush x:Key="Brush.DropOverlay.Background" Color="#2E3B82F6"/>
 

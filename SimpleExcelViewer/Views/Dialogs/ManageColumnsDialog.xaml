@@ -5,134 +5,366 @@
 	xmlns:c="clr-namespace:SimpleExcelViewer.Controls"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:dd="urn:gong-wpf-dragdrop"
+	xmlns:icons="clr-namespace:RW.Icons"
 	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:wpf="RW.Common.WPF"
-	Padding="4,4,4,0"
+	Padding="6,6,6,2"
 	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:ManageColumnsDialogViewModel}"
+	d:DesignHeight="520"
+	d:DesignWidth="580"
 	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 
-	<UserControl.Resources>
-		<wpf:BindingProxy x:Key="ViewModel" Data="{Binding}"/>
-		<wpf:CommandProxy x:Key="RowButtonCommand" Command="{Binding RowButtonCommand}"/>
-	</UserControl.Resources>
+	<Grid>
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto"/>
+			<RowDefinition Height="*"/>
+			<RowDefinition Height="Auto"/>
+		</Grid.RowDefinitions>
 
-	<Grid Width="420" Height="420">
-		<Border BorderBrush="{DynamicResource Brush.Border.Default}" BorderThickness="1">
-			<DockPanel>
+		<!--  顶部操作栏：列名实时搜索 + 重置默认  -->
+		<DockPanel Grid.Row="0" Margin="0,0,0,8" LastChildFill="True">
+			<wpf:SpacingStackPanel
+				Margin="8,0,0,0"
+				DockPanel.Dock="Right"
+				HorizontalSpacing="6"
+				Orientation="Horizontal">
+				<Button
+					Height="30"
+					Padding="10,0"
+					Command="{Binding ResetOrderCommand}"
+					Content="{l:Loc Columns_ResetOrder}"/>
+				<Button
+					Height="30"
+					Padding="10,0"
+					Command="{Binding ResetAllCommand}"
+					Content="{l:Loc Columns_ResetAll}"/>
+			</wpf:SpacingStackPanel>
 
+			<Border
+				Height="30"
+				Background="{DynamicResource Brush.Surface.Input}"
+				BorderBrush="{DynamicResource Brush.Border.Default}"
+				BorderThickness="1"
+				CornerRadius="4">
+				<DockPanel>
+					<icons:IconView
+						Margin="8,0,6,0"
+						VerticalAlignment="Center"
+						DockPanel.Dock="Left"
+						FontSize="14"
+						Foreground="{DynamicResource Brush.Text.Muted}"
+						Icon="Search_Regular"/>
+					<Button
+						Width="24"
+						Height="24"
+						Margin="2,0"
+						Command="{Binding ClearSearchCommand}"
+						DockPanel.Dock="Right"
+						Style="{StaticResource IconActionButtonStyle}"
+						ToolTip="{l:Loc Filter_Clear}"
+						Visibility="{Binding HasSearchText, Converter={StaticResource Boolean2VisibilityConverter}}">
+						<icons:IconView FontSize="12" Icon="Dismiss_Regular"/>
+					</Button>
+					<Grid>
+						<TextBlock
+							Margin="0,0,6,0"
+							VerticalAlignment="Center"
+							Foreground="{DynamicResource Brush.Text.Muted}"
+							IsHitTestVisible="False"
+							Text="{l:Loc Columns_SearchPlaceholder}"
+							Visibility="{Binding HasSearchText, Converter={StaticResource Boolean2VisibilityReConverter}}"/>
+						<TextBox
+							x:Name="SearchBox"
+							Padding="0,2"
+							VerticalContentAlignment="Center"
+							Background="Transparent"
+							BorderThickness="0"
+							Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+					</Grid>
+				</DockPanel>
+			</Border>
+		</DockPanel>
+
+		<!--  主体表格容器：固定列头 + 虚拟化多选列表（支持多选拖拽与右键批量菜单）  -->
+		<Border
+			Grid.Row="1"
+			Background="{DynamicResource Brush.Surface}"
+			BorderBrush="{DynamicResource Brush.Border.Default}"
+			BorderThickness="1"
+			CornerRadius="4"
+			SnapsToDevicePixels="True">
+			<Grid Grid.IsSharedSizeScope="True">
+				<Grid.RowDefinitions>
+					<RowDefinition Height="34"/>
+					<RowDefinition Height="*"/>
+				</Grid.RowDefinitions>
+
+				<!--  表头行  -->
 				<Border
-					Padding="4"
+					Grid.Row="0"
+					Background="{DynamicResource Brush.Surface.Toolbar}"
 					BorderBrush="{DynamicResource Brush.Border.Default}"
 					BorderThickness="0,0,0,1"
-					DockPanel.Dock="Top">
-					<wpf:SpacingStackPanel HorizontalSpacing="4" Orientation="Horizontal">
-						<Button Command="{Binding ResetOrderCommand}" Content="{l:Loc Columns_ResetOrder}"/>
-						<Button Command="{Binding ResetTogglesCommand}" Content="{l:Loc Columns_SelectAll}"/>
-						<Button Command="{Binding ToggleAllCommand}" Content="{l:Loc Columns_InvertAll}"/>
-					</wpf:SpacingStackPanel>
+					CornerRadius="3,3,0,0">
+					<Grid Margin="0,0,16,0">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="52"/>
+							<ColumnDefinition Width="52"/>
+							<ColumnDefinition Width="*"/>
+							<ColumnDefinition Width="120"/>
+						</Grid.ColumnDefinitions>
+
+						<TextBlock
+							Grid.Column="0"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							FontWeight="SemiBold"
+							Foreground="{DynamicResource Brush.Text.Secondary}"
+							Text="{l:Loc Columns_HeaderIndex}"/>
+
+						<Border
+							Grid.Column="1"
+							BorderBrush="{DynamicResource Brush.Border.Subtle}"
+							BorderThickness="1,0,0,0">
+							<c:CustomCheckBox
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								Click="HeaderCheckBox_Click"
+								IsChecked="{Binding HeaderCheckState, Mode=OneWay}"
+								IsThreeState="True"
+								ToolTip="{l:Loc Columns_HeaderVisible}"/>
+						</Border>
+
+						<Border
+							Grid.Column="2"
+							Padding="10,0"
+							BorderBrush="{DynamicResource Brush.Border.Subtle}"
+							BorderThickness="1,0,0,0">
+							<TextBlock
+								VerticalAlignment="Center"
+								FontWeight="SemiBold"
+								Foreground="{DynamicResource Brush.Text.Secondary}"
+								Text="{l:Loc Columns_HeaderName}"/>
+						</Border>
+
+						<Border
+							Grid.Column="3"
+							Padding="10,0"
+							BorderBrush="{DynamicResource Brush.Border.Subtle}"
+							BorderThickness="1,0,0,0">
+							<TextBlock
+								VerticalAlignment="Center"
+								FontWeight="SemiBold"
+								Foreground="{DynamicResource Brush.Text.Secondary}"
+								Text="{l:Loc Columns_HeaderAlignment}"/>
+						</Border>
+					</Grid>
 				</Border>
 
-				<ScrollViewer Padding="6" PanningMode="VerticalOnly" Stylus.IsFlicksEnabled="False">
-					<ItemsControl
-						dd:DragDrop.DropTargetScrollViewer="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
-						dd:DragDrop.IsDragSource="True"
-						dd:DragDrop.IsDropTarget="True"
-						dd:DragDrop.MinimumHorizontalDragDistance="10"
-						dd:DragDrop.MinimumVerticalDragDistance="10"
-						IsTabStop="False"
-						ItemsSource="{Binding Columns}">
+				<!--  虚拟化多选行列表  -->
+				<ListBox
+					x:Name="ColumnsListBox"
+					Grid.Row="1"
+					Padding="0"
+					dd:DragDrop.IsDragSource="{Binding CanDragReorder}"
+					dd:DragDrop.IsDropTarget="{Binding CanDragReorder}"
+					dd:DragDrop.MinimumHorizontalDragDistance="10"
+					dd:DragDrop.MinimumVerticalDragDistance="10"
+					Background="Transparent"
+					BorderThickness="0"
+					ItemsSource="{Binding DisplayedColumns}"
+					PreviewKeyDown="ColumnsListBox_PreviewKeyDown"
+					ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+					ScrollViewer.PanningMode="VerticalOnly"
+					ScrollViewer.VerticalScrollBarVisibility="Visible"
+					SelectionChanged="ColumnsListBox_SelectionChanged"
+					SelectionMode="Extended"
+					Stylus.IsFlicksEnabled="False"
+					VirtualizingPanel.IsVirtualizing="True"
+					VirtualizingPanel.ScrollUnit="Item"
+					VirtualizingPanel.VirtualizationMode="Recycling">
 
-						<ItemsControl.ItemsPanel>
-							<ItemsPanelTemplate>
-								<VirtualizingStackPanel/>
-							</ItemsPanelTemplate>
-						</ItemsControl.ItemsPanel>
+					<ListBox.ContextMenu>
+						<ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+							<MenuItem
+								Command="{Binding BatchShowCommand}"
+								Header="{l:Loc Columns_BatchShow}"
+								Icon="{icons:Icon Eye_Regular}"/>
+							<MenuItem
+								Command="{Binding BatchHideCommand}"
+								Header="{l:Loc Columns_BatchHide}"
+								Icon="{icons:Icon EyeOff_Regular}"/>
+							<MenuItem
+								Command="{Binding BatchShowOnlyCommand}"
+								Header="{l:Loc Columns_BatchShowOnly}"/>
+							<MenuItem
+								Command="{Binding BatchInvertCommand}"
+								Header="{l:Loc Columns_BatchInvert}"/>
+							<Separator/>
+							<MenuItem
+								Command="{Binding AlignLeftCommand}"
+								Header="{l:Loc Menu_AlignLeft}"
+								Icon="{icons:Icon TextAlignLeft_Regular}"/>
+							<MenuItem
+								Command="{Binding AlignCenterCommand}"
+								Header="{l:Loc Menu_AlignCenter}"
+								Icon="{icons:Icon TextAlignCenter_Regular}"/>
+							<MenuItem
+								Command="{Binding AlignRightCommand}"
+								Header="{l:Loc Menu_AlignRight}"
+								Icon="{icons:Icon TextAlignRight_Regular}"/>
+							<MenuItem
+								Command="{Binding AlignResetCommand}"
+								Header="{l:Loc Menu_AlignReset}"/>
+							<Separator/>
+							<MenuItem
+								Command="{Binding MoveTopCommand}"
+								Header="{l:Loc Columns_MoveTop}"
+								Icon="{icons:Icon ChevronDoubleUp_Regular}"/>
+							<MenuItem
+								Command="{Binding MoveUpCommand}"
+								Header="{l:Loc Columns_MoveUp}"
+								Icon="{icons:Icon ArrowUp_Regular}"/>
+							<MenuItem
+								Command="{Binding MoveDownCommand}"
+								Header="{l:Loc Columns_MoveDown}"
+								Icon="{icons:Icon ArrowDown_Regular}"/>
+							<MenuItem
+								Command="{Binding MoveBottomCommand}"
+								Header="{l:Loc Columns_MoveBottom}"
+								Icon="{icons:Icon ChevronDoubleDown_Regular}"/>
+						</ContextMenu>
+					</ListBox.ContextMenu>
 
-						<ItemsControl.ItemTemplate>
-							<DataTemplate>
-								<Border Background="Transparent">
-									<Button
-										x:Name="RowButton"
-										Margin="0,0,0,4"
-										Padding="0"
-										HorizontalContentAlignment="Stretch"
-										Background="{DynamicResource Brush.Card.Background}"
-										BorderBrush="{DynamicResource Brush.Border.Subtle}"
-										BorderThickness="1"
-										Command="{StaticResource RowButtonCommand}"
-										CommandParameter="{Binding}"
-										Cursor="Hand"
-										FocusVisualStyle="{x:Null}">
-										<Button.Template>
-											<ControlTemplate TargetType="Button">
-												<Border
-													x:Name="Bd"
-													Margin="{TemplateBinding Margin}"
-													Background="{TemplateBinding Background}"
-													BorderBrush="{TemplateBinding BorderBrush}"
-													BorderThickness="{TemplateBinding BorderThickness}"
-													CornerRadius="4"
-													SnapsToDevicePixels="True">
-													<ContentPresenter/>
-												</Border>
-												<ControlTemplate.Triggers>
-													<Trigger Property="IsMouseOver" Value="True">
-														<Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
-														<Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
-													</Trigger>
-													<Trigger Property="IsPressed" Value="True">
-														<Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Surface.Pressed}"/>
-													</Trigger>
-												</ControlTemplate.Triggers>
-											</ControlTemplate>
-										</Button.Template>
+					<ListBox.ItemContainerStyle>
+						<Style TargetType="{x:Type ListBoxItem}">
+							<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+							<Setter Property="VerticalContentAlignment" Value="Stretch"/>
+							<Setter Property="Padding" Value="0"/>
+							<Setter Property="Margin" Value="0"/>
+							<Setter Property="MinHeight" Value="32"/>
+							<Setter Property="Background" Value="Transparent"/>
+							<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+							<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+							<Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+							<EventSetter Event="PreviewMouseLeftButtonDown" Handler="ListBoxItem_PreviewMouseLeftButtonDown"/>
+							<EventSetter Event="PreviewMouseRightButtonDown" Handler="ListBoxItem_PreviewMouseRightButtonDown"/>
+							<Setter Property="Template">
+								<Setter.Value>
+									<ControlTemplate TargetType="{x:Type ListBoxItem}">
+										<Border
+											x:Name="RowBorder"
+											Background="{TemplateBinding Background}"
+											BorderBrush="{DynamicResource Brush.Border.Subtle}"
+											BorderThickness="0,0,0,1"
+											SnapsToDevicePixels="True">
+											<ContentPresenter/>
+										</Border>
+										<ControlTemplate.Triggers>
+											<Trigger Property="IsMouseOver" Value="True">
+												<Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+											</Trigger>
+											<Trigger Property="IsSelected" Value="True">
+												<Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource Brush.Surface.Checked}"/>
+											</Trigger>
+										</ControlTemplate.Triggers>
+									</ControlTemplate>
+								</Setter.Value>
+							</Setter>
+						</Style>
+					</ListBox.ItemContainerStyle>
 
-										<DockPanel>
-											<Border
-												x:Name="LeftBorder"
-												Width="32"
-												MinHeight="28"
-												VerticalAlignment="Stretch"
-												Background="{DynamicResource Brush.Surface.StatusBarStrong}"
-												CornerRadius="3,0,0,3"
-												SnapsToDevicePixels="True"
-												UseLayoutRounding="True">
-												<TextBlock
-													HorizontalAlignment="Center"
-													VerticalAlignment="Center"
-													Foreground="{DynamicResource Brush.Text.Secondary}">
-													<TextBlock.Text>
-														<MultiBinding Converter="{StaticResource IListToIndexConverter}">
-															<Binding Path="Data.Columns" Source="{StaticResource ViewModel}"/>
-															<Binding/>
-														</MultiBinding>
-													</TextBlock.Text>
-												</TextBlock>
-											</Border>
+					<ListBox.ItemTemplate>
+						<DataTemplate DataType="{x:Type local:ColumnConfigItem}">
+							<Grid MinHeight="32">
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="52"/>
+									<ColumnDefinition Width="52"/>
+									<ColumnDefinition Width="*"/>
+									<ColumnDefinition Width="120"/>
+								</Grid.ColumnDefinitions>
 
-											<Border Padding="8,4">
-												<c:CustomCheckBox
-													x:Name="RowCheckBox"
-													VerticalAlignment="Center"
-													IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
-													IsTabStop="False">
-													<TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-												</c:CustomCheckBox>
-											</Border>
-										</DockPanel>
-									</Button>
+								<!--  序号  -->
+								<TextBlock
+									Grid.Column="0"
+									HorizontalAlignment="Center"
+									VerticalAlignment="Center"
+									Foreground="{DynamicResource Brush.Text.Tertiary}"
+									Text="{Binding DisplayOrder}"/>
+
+								<!--  显示勾选  -->
+								<Border
+									Grid.Column="1"
+									BorderBrush="{DynamicResource Brush.Border.Subtle}"
+									BorderThickness="1,0,0,0">
+									<c:CustomCheckBox
+										HorizontalAlignment="Center"
+										VerticalAlignment="Center"
+										IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+										IsTabStop="False"/>
 								</Border>
-							</DataTemplate>
-						</ItemsControl.ItemTemplate>
-					</ItemsControl>
-				</ScrollViewer>
 
-			</DockPanel>
+								<!--  列名称（TextBlock 原生承载，防止含 _ 列名吞字）  -->
+								<Border
+									Grid.Column="2"
+									Padding="8,0"
+									BorderBrush="{DynamicResource Brush.Border.Subtle}"
+									BorderThickness="1,0,0,0">
+									<DockPanel>
+										<icons:IconView
+											Margin="0,0,6,0"
+											VerticalAlignment="Center"
+											DockPanel.Dock="Left"
+											FontSize="14"
+											Foreground="{DynamicResource Brush.Text.Muted}"
+											Icon="ReOrderDotsVertical_Regular"
+											Visibility="{Binding DataContext.CanDragReorder, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource Boolean2VisibilityConverter}}"/>
+										<TextBlock
+											VerticalAlignment="Center"
+											Text="{Binding Name}"
+											TextTrimming="CharacterEllipsis"
+											ToolTip="{Binding Name}"/>
+									</DockPanel>
+								</Border>
+
+								<!--  对齐方式下拉框（左 / 中 / 右）  -->
+								<Border
+									Grid.Column="3"
+									Padding="6,3"
+									BorderBrush="{DynamicResource Brush.Border.Subtle}"
+									BorderThickness="1,0,0,0">
+									<ComboBox
+										Height="26"
+										VerticalAlignment="Center"
+										IsTabStop="False"
+										ItemTemplate="{StaticResource LocEnumItemTemplate}"
+										ItemsSource="{x:Static local:ManageColumnsDialogViewModel.AlignmentOptions}"
+										SelectedItem="{Binding Alignment, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+								</Border>
+							</Grid>
+						</DataTemplate>
+					</ListBox.ItemTemplate>
+				</ListBox>
+			</Grid>
 		</Border>
+
+		<!--  底部辅助提示与选中计数  -->
+		<DockPanel Grid.Row="2" Margin="2,6,2,2">
+			<TextBlock
+				DockPanel.Dock="Right"
+				FontSize="12"
+				Foreground="{DynamicResource Brush.Text.Secondary}"
+				Text="{Binding SummaryText}"/>
+			<TextBlock
+				FontSize="12"
+				Foreground="{DynamicResource Brush.Text.Muted}"
+				Text="{l:Loc Columns_TipMultiSelect}"
+				TextTrimming="CharacterEllipsis"/>
+		</DockPanel>
 	</Grid>
 
 </UserControl>

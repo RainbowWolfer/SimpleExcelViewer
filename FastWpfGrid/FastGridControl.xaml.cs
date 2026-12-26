@@ -33,6 +33,7 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 
 	public FastGridControl() {
 		InitializeComponent();
+		SyncImageGridBackground();
 		ApplySystemFont();
 		RecalculateDefaultCellSize();
 		_dragTimer = new DispatcherTimer(DispatcherPriority.Normal) {
@@ -153,7 +154,9 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		_columnSizes.Resize(realIndex, ColumnWidthFromContent(modelColumn, content));
 		RememberColumnWidth(modelColumn, LogicalPixels(_columnSizes.GetSizeByModelIndex(modelColumn)));
 		AdjustScrollbars();
-		InvalidateAll();
+		_isInvalidatedAll = true;
+		_isInvalidated = true;
+		RenderGrid();
 	}
 
 	private int MeasureWidestRow(Func<int, FastGridCell> cellForModelRow) {
@@ -272,10 +275,22 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		}
 	}
 
+	private static double ComputeEffectiveViewportSize(double naturalViewport, double maximum, double controlSpanLogical, double minThumbLogical = 44.0) {
+		double clampedNatural = Math.Max(1.0, naturalViewport);
+		if (maximum <= 0 || double.IsNaN(controlSpanLogical) || controlSpanLogical <= 0) {
+			return clampedNatural;
+		}
+
+		// 扣除两端各 16 DIP 的箭头按钮后，反推保证 WPF Track 分配不小于 minThumbLogical 滑块长度所需的最小 ViewportSize
+		double trackSpan = Math.Max(minThumbLogical + 16.0, controlSpanLogical - 32.0);
+		double minViewport = (maximum * minThumbLogical) / (trackSpan - minThumbLogical);
+		return Math.Max(clampedNatural, minViewport);
+	}
+
 	private void AdjustScrollbars() {
 		Hscroll.Minimum = 0;
 		Hscroll.Maximum = GetScrollMaximum(_columnSizes, GridScrollAreaWidth);
-		Hscroll.ViewportSize = VisibleColumnCount;
+		Hscroll.ViewportSize = ComputeEffectiveViewportSize(VisibleColumnCount, Hscroll.Maximum, ActualWidth);
 		Hscroll.SmallChange = 1;
 		Hscroll.LargeChange = 3;
 		Hscroll.Visibility = Hscroll.Maximum > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -286,7 +301,7 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		} else {
 			Vscroll.Maximum = GetScrollMaximum(_rowSizes, GridScrollAreaHeight);
 		}
-		Vscroll.ViewportSize = VisibleRowCount;
+		Vscroll.ViewportSize = ComputeEffectiveViewportSize(VisibleRowCount, Vscroll.Maximum, ActualHeight);
 		Vscroll.SmallChange = 1;
 		Vscroll.LargeChange = 10;
 		Vscroll.Visibility = Vscroll.Maximum > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -745,9 +760,11 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 		if (pixelWidth > 0 && pixelHeight > 0) {
 			if (_drawBuffer == null) {
 				_drawBuffer = BitmapFactory.New(pixelWidth, pixelHeight);
+				_drawBuffer.Clear(BackgroundColor);
 			} else if (_drawBuffer.PixelWidth != pixelWidth || _drawBuffer.PixelHeight != pixelHeight) {
 				WriteableBitmap oldBuffer = _drawBuffer;
-				_drawBuffer = oldBuffer.Crop(0, 0, pixelWidth, pixelHeight);
+				_drawBuffer = BitmapFactory.New(pixelWidth, pixelHeight);
+				_drawBuffer.Clear(BackgroundColor);
 				FreezeBuffer(oldBuffer);
 			}
 		} else {
@@ -766,7 +783,9 @@ public partial class FastGridControl : UserControl, IFastGridView, IDisposable {
 			ApplyLayout();
 		}
 		AdjustScrollbars();
-		InvalidateAll();
+		_isInvalidatedAll = true;
+		_isInvalidated = true;
+		RenderGrid();
 
 		static int WholeDevicePixels(double dips, double scale) {
 			if (scale <= 0 || dips <= 0) {

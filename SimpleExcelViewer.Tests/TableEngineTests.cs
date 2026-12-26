@@ -7,6 +7,7 @@ using SimpleExcelViewer.Models;
 using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.Services;
 using SimpleExcelViewer.ViewModels;
+using SimpleExcelViewer.Views.Dialogs;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -310,6 +311,8 @@ public sealed class TableEngineTests : IDisposable {
 					FollowTail = true,
 					FirstVisibleRow = 420,
 					ColumnWidths = new Dictionary<int, int> { [0] = 160, [3] = 280 },
+					VisibleColumns = [2, 0, 3],
+					ColumnAlignments = new Dictionary<int, ColumnTextAlignment> { [0] = ColumnTextAlignment.Center, [2] = ColumnTextAlignment.Left },
 				},
 			],
 		};
@@ -318,6 +321,8 @@ public sealed class TableEngineTests : IDisposable {
 		Assert.NotNull(parsedSession);
 		Assert.Equal(1, parsedSession!.SelectedIndex);
 		Assert.Equal(280, parsedSession.Tabs[0].ColumnWidths![3]);
+		Assert.Equal([2, 0, 3], parsedSession.Tabs[0].VisibleColumns);
+		Assert.Equal(ColumnTextAlignment.Center, parsedSession.Tabs[0].ColumnAlignments![0]);
 
 		// 3. List<RecentFileItemModel>
 		DateTime ts = new(2026, 12, 25, 23, 0, 0, DateTimeKind.Local);
@@ -600,5 +605,74 @@ public sealed class TableEngineTests : IDisposable {
 		Assert.True(RW.Icons.IconLibrary.IsColored(RW.Icons.IconNameEnum.ErrorCircle_Color));
 		IReadOnlyList<RW.Icons.ColoredPathLayer> layers = RW.Icons.IconLibrary.GetColoredLayers(RW.Icons.IconNameEnum.ErrorCircle_Color);
 		Assert.NotEmpty(layers);
+	}
+
+	[Fact]
+	public async Task ManageColumnsMultiSelectBatchAndAlignmentOverrides_WorkEndToEnd() {
+		string csv = "time,motor_name,torque_1,torque_2\r\n0.01,MotorA,12.5,14.0\r\n0.02,MotorB,13.1,15.2\r\n";
+		string path = WriteFile("signals.csv", csv, new UTF8Encoding(false));
+		using ITableBook book = await LoadFullyAsync(path);
+		TableModel model = new(book.Sheets[0]);
+
+		// 默认推断：数值列右对齐，文本列左对齐
+		Assert.Equal(ColumnTextAlignment.Right, model.GetEffectiveColumnAlignment(0));
+		Assert.Equal(ColumnTextAlignment.Left, model.GetEffectiveColumnAlignment(1));
+		Assert.Equal(ColumnTextAlignment.Right, model.GetEffectiveColumnAlignment(2));
+
+		ManageColumnsDialogParameter param = new(model);
+		ManageColumnsDialogViewModel vm = new();
+		vm.InitializeDialogCommands();
+		vm.InitializeContext(new object(), param);
+
+		Assert.Equal(4, vm.DisplayedColumns.Count);
+
+		// 1. 多选两行并通过行内属性联动批量将对齐改为 Center
+		vm.DisplayedColumns[2].IsSelected = true;
+		vm.DisplayedColumns[3].IsSelected = true;
+		vm.DisplayedColumns[2].Alignment = ColumnTextAlignment.Center;
+		Assert.Equal(ColumnTextAlignment.Center, vm.DisplayedColumns[3].Alignment);
+
+		// 2. 搜索筛选 "torque" 后执行「移至顶部」与「仅显示所选列」
+		vm.SearchText = "torque";
+		Assert.Equal(2, vm.DisplayedColumns.Count);
+		Assert.False(vm.CanDragReorder);
+		vm.DisplayedColumns[0].IsSelected = true;
+		vm.DisplayedColumns[1].IsSelected = true;
+		vm.MoveTopCommand.Execute(null);
+		vm.BatchShowOnlyCommand.Execute(null);
+		vm.ClearSearchCommand.Execute(null);
+
+		Assert.Equal(4, vm.DisplayedColumns.Count);
+		Assert.Equal([2, 3, 0, 1], vm.DisplayedColumns.Select(c => c.DataIndex).ToArray());
+		Assert.Equal([true, true, false, false], vm.DisplayedColumns.Select(c => c.IsChecked).ToArray());
+
+		// 3. 全部取消勾选时校验拦截
+		vm.ToggleAllDisplayedVisibility(); // 部分勾选 -> 全选
+		Assert.Equal(true, vm.HeaderCheckState);
+		vm.ToggleAllDisplayedVisibility(); // 全选 -> 全不选
+		Assert.Equal(false, vm.HeaderCheckState);
+		DialogCommand confirmCmd = vm.DialogCommands[0];
+		DialogCommandResult blocked = vm.HandleDialogCommand(confirmCmd)!;
+		Assert.False(blocked.CloseWindow);
+
+		// 4. 恢复勾选前两列并确认提交到 TableModel
+		vm.DisplayedColumns[0].IsChecked = true;
+		vm.DisplayedColumns[1].IsChecked = true;
+		DialogCommandResult accepted = vm.HandleDialogCommand(confirmCmd)!;
+		Assert.True(accepted.CloseWindow);
+		Assert.Equal(true, accepted.DialogResultFlag);
+
+		model.ApplyColumnConfiguration(param.VisibleColumns, param.AlignmentOverrides);
+		Assert.Equal([2, 3], model.CurrentColumnMap.ToArray());
+		Assert.Equal(ColumnTextAlignment.Center, model.GetEffectiveColumnAlignment(2));
+		Assert.Equal(ColumnTextAlignment.Center, model.GetEffectiveColumnAlignment(3));
+		Assert.Equal([2, 3], model.CaptureVisibleColumnsForSession());
+		Assert.Equal(ColumnTextAlignment.Center, model.CaptureColumnAlignmentsForSession()![2]);
+
+		// 5. ResetColumns 恢复全部默认列与自动对齐推断
+		model.ResetColumns();
+		Assert.Null(model.CaptureVisibleColumnsForSession());
+		Assert.Null(model.CaptureColumnAlignmentsForSession());
+		Assert.Equal(ColumnTextAlignment.Right, model.GetEffectiveColumnAlignment(2));
 	}
 }

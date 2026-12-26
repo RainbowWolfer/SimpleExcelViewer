@@ -251,7 +251,19 @@ public partial class FastGridControl
 	{
 		if (d is FastGridControl view)
 		{
+			view.SyncImageGridBackground();
 			view.InvalidateAll();
+		}
+	}
+
+	private void SyncImageGridBackground()
+	{
+		SolidColorBrush brush = new(BackgroundColor);
+		brush.Freeze();
+		Background = brush;
+		if (ImageGrid != null)
+		{
+			ImageGrid.Background = brush;
 		}
 	}
 }

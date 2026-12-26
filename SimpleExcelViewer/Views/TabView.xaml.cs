@@ -288,7 +288,7 @@ internal class TabViewModel : BindableBase {
 		if (CanUseTable()) {
 			ManageColumnsDialogParameter parameter = new(Parameter.TableModel!);
 			if (DialogService.ShowOKCancel<ManageColumnsDialog>(this, parameter)) {
-				parameter.TableModel.UpdateColumns(parameter.Result);
+				parameter.TableModel.ApplyColumnConfiguration(parameter.VisibleColumns, parameter.AlignmentOverrides);
 			}
 		}
 	}

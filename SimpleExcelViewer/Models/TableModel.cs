@@ -49,7 +49,9 @@ public class TableModel : FastGridModelBase, IDisposable {
 	private int _knownDataColumnCount;
 	private int[]? _rowMap;
 	private int[]? _inverseRowMap;
-	private byte[] _columnAlignment = [];
+	private byte[] _inferredAlignment = [];
+	private byte[] _effectiveAlignmentCache = [];
+	private readonly Dictionary<int, ColumnTextAlignment> _alignmentOverrides = [];
 
 	private bool isTransposed;
 	private ColumnHeaderType columnHeaderType;
@@ -163,11 +165,15 @@ public class TableModel : FastGridModelBase, IDisposable {
 		: $"{_visibleColumnMap.Count:N0} / {Data.ColumnCount:N0}";
 
 	public void ResetColumns() {
+		_alignmentOverrides.Clear();
+		_effectiveAlignmentCache = [];
 		_knownDataColumnCount = Data.ColumnCount;
 		_visibleColumnMap = [.. Enumerable.Range(0, _knownDataColumnCount)];
 		SetColumnArrange(hidden: [], frozen: []);
 		SetRowArrange(hidden: [], frozen: []);
+		Layout.ColumnWidths.Clear();
 		RefreshDimensions();
+		AutoColumnWidth();
 		InvalidateAll();
 	}
 
@@ -175,12 +181,106 @@ public class TableModel : FastGridModelBase, IDisposable {
 		if (orderedVisibleIndices is null) {
 			return;
 		}
-		_visibleColumnMap = [.. orderedVisibleIndices];
-		SetColumnArrange(hidden: [], frozen: []);
-		Layout.ColumnWidths.Clear();
-		RefreshDimensions();
-		AutoColumnWidth();
+		ApplyColumnConfiguration([.. orderedVisibleIndices], null, replaceAlignments: false, autoFitWidths: true);
+	}
+
+	public void ApplyColumnConfiguration(
+		IReadOnlyList<int>? orderedVisibleIndices,
+		IReadOnlyDictionary<int, ColumnTextAlignment>? alignmentOverrides,
+		bool replaceAlignments = true,
+		bool autoFitWidths = true
+	) {
+		if (replaceAlignments) {
+			_alignmentOverrides.Clear();
+			if (alignmentOverrides is not null) {
+				foreach (KeyValuePair<int, ColumnTextAlignment> kv in alignmentOverrides) {
+					if (kv.Key >= 0 && kv.Key < Data.ColumnCount) {
+						_alignmentOverrides[kv.Key] = kv.Value;
+					}
+				}
+			}
+			_effectiveAlignmentCache = [];
+		} else if (alignmentOverrides is { Count: > 0 }) {
+			foreach (KeyValuePair<int, ColumnTextAlignment> kv in alignmentOverrides) {
+				if (kv.Key >= 0 && kv.Key < Data.ColumnCount) {
+					_alignmentOverrides[kv.Key] = kv.Value;
+				}
+			}
+			_effectiveAlignmentCache = [];
+		}
+
+		bool columnsChanged = false;
+		if (orderedVisibleIndices is not null) {
+			List<int> valid = new(orderedVisibleIndices.Count);
+			HashSet<int> seen = [];
+			for (int i = 0; i < orderedVisibleIndices.Count; i++) {
+				int idx = orderedVisibleIndices[i];
+				if (idx >= 0 && idx < Data.ColumnCount && seen.Add(idx)) {
+					valid.Add(idx);
+				}
+			}
+			if (valid.Count > 0 && !_visibleColumnMap.SequenceEqual(valid)) {
+				_visibleColumnMap = valid;
+				columnsChanged = true;
+			}
+		}
+
+		if (columnsChanged) {
+			SetColumnArrange(hidden: [], frozen: []);
+			Layout.ColumnWidths.Clear();
+			RefreshDimensions();
+			if (autoFitWidths) {
+				AutoColumnWidth();
+			}
+		}
 		InvalidateAll();
+	}
+
+	public bool HasColumnAlignmentOverride(int dataCol) => _alignmentOverrides.ContainsKey(dataCol);
+
+	public IReadOnlyDictionary<int, ColumnTextAlignment> AlignmentOverrides => _alignmentOverrides;
+
+	public void SetColumnAlignment(IEnumerable<int> dataColumns, ColumnTextAlignment? alignment) {
+		bool changed = false;
+		foreach (int col in dataColumns) {
+			if (col < 0 || col >= Data.ColumnCount) {
+				continue;
+			}
+			if (alignment is ColumnTextAlignment target) {
+				if (!_alignmentOverrides.TryGetValue(col, out ColumnTextAlignment existing) || existing != target) {
+					_alignmentOverrides[col] = target;
+					changed = true;
+				}
+			} else if (_alignmentOverrides.Remove(col)) {
+				changed = true;
+			}
+		}
+
+		if (changed) {
+			_effectiveAlignmentCache = [];
+			InvalidateAll();
+		}
+	}
+
+	public List<int>? CaptureVisibleColumnsForSession() {
+		int total = Data.ColumnCount;
+		if (_visibleColumnMap.Count == total) {
+			bool isDefault = true;
+			for (int i = 0; i < total; i++) {
+				if (_visibleColumnMap[i] != i) {
+					isDefault = false;
+					break;
+				}
+			}
+			if (isDefault) {
+				return null;
+			}
+		}
+		return [.. _visibleColumnMap];
+	}
+
+	public Dictionary<int, ColumnTextAlignment>? CaptureColumnAlignmentsForSession() {
+		return _alignmentOverrides.Count == 0 ? null : new Dictionary<int, ColumnTextAlignment>(_alignmentOverrides);
 	}
 
 	/// <summary>
@@ -408,12 +508,12 @@ public class TableModel : FastGridModelBase, IDisposable {
 	}
 
 	/// <summary>
-	/// 列对齐推断：采样前 200 行，≥ 80% 非空值为数字的列右对齐，其余左对齐（结果缓存，渲染期零开销）。
+	/// 列默认对齐推断：采样前 200 行，≥ 80% 非空值为数字的列默认右对齐，其余左对齐。
 	/// </summary>
-	private RenderTextAlignment GetColumnAlignment(int dataCol) {
-		byte[] cache = _columnAlignment;
-		if ((uint)dataCol < (uint)cache.Length && cache[dataCol] != 0) {
-			return cache[dataCol] == 2 ? RenderTextAlignment.Right : RenderTextAlignment.Left;
+	public ColumnTextAlignment InferDefaultColumnAlignment(int dataCol) {
+		byte[] inferred = _inferredAlignment;
+		if ((uint)dataCol < (uint)inferred.Length && inferred[dataCol] != 0) {
+			return inferred[dataCol] == 2 ? ColumnTextAlignment.Right : ColumnTextAlignment.Left;
 		}
 
 		int rows = Math.Min(Data.RowCount, AlignmentSampleRows);
@@ -429,14 +529,61 @@ public class TableModel : FastGridModelBase, IDisposable {
 			}
 		}
 		bool isNumeric = nonEmpty > 0 && numeric >= nonEmpty * 0.8;
-		if (sampleIsFinal) {
+		if (sampleIsFinal && dataCol >= 0) {
+			if (dataCol >= inferred.Length) {
+				Array.Resize(ref inferred, Math.Max(dataCol + 1, Data.ColumnCount));
+				_inferredAlignment = inferred;
+			}
+			inferred[dataCol] = isNumeric ? (byte)2 : (byte)1;
+		}
+		return isNumeric ? ColumnTextAlignment.Right : ColumnTextAlignment.Left;
+	}
+
+	public ColumnTextAlignment GetEffectiveColumnAlignment(int dataCol) {
+		if (_alignmentOverrides.TryGetValue(dataCol, out ColumnTextAlignment custom)) {
+			return custom;
+		}
+		return InferDefaultColumnAlignment(dataCol);
+	}
+
+	/// <summary>
+	/// 渲染热路径 O(1) 列对齐查询（一维紧凑 byte[] 缓存，零字典查找、零堆分配）。
+	/// </summary>
+	private RenderTextAlignment GetColumnAlignment(int dataCol) {
+		byte[] cache = _effectiveAlignmentCache;
+		if ((uint)dataCol < (uint)cache.Length) {
+			byte cached = cache[dataCol];
+			if (cached != 0) {
+				return cached switch {
+					2 => RenderTextAlignment.Center,
+					3 => RenderTextAlignment.Right,
+					_ => RenderTextAlignment.Left,
+				};
+			}
+		}
+
+		ColumnTextAlignment effective;
+		bool canCache;
+		if (_alignmentOverrides.TryGetValue(dataCol, out ColumnTextAlignment custom)) {
+			effective = custom;
+			canCache = true;
+		} else {
+			effective = InferDefaultColumnAlignment(dataCol);
+			canCache = Data.RowCount >= AlignmentSampleRows || !Data.IsLoading;
+		}
+
+		if (canCache && dataCol >= 0) {
 			if (dataCol >= cache.Length) {
 				Array.Resize(ref cache, Math.Max(dataCol + 1, Data.ColumnCount));
-				_columnAlignment = cache;
+				_effectiveAlignmentCache = cache;
 			}
-			cache[dataCol] = isNumeric ? (byte)2 : (byte)1;
+			cache[dataCol] = effective switch {
+				ColumnTextAlignment.Center => 2,
+				ColumnTextAlignment.Right => 3,
+				_ => 1,
+			};
 		}
-		return isNumeric ? RenderTextAlignment.Right : RenderTextAlignment.Left;
+		return effective.ToRenderAlignment();
 	}
 
 	public override FastGridCell GetColumnHeader(IFastGridView view, int column) {
@@ -538,8 +685,13 @@ public class TableModel : FastGridModelBase, IDisposable {
 			string.Join(", ", names).CopyToClipboard();
 		}));
 
-		if (!isTransposed && clickedAxisIndex is int colIdx && (uint)colIdx < (uint)_visibleColumnMap.Count) {
+		int[] targetDataCols = ResolveTargetDataColumns(selectionRect, clickedAxisIndex);
+		if (targetDataCols.Length > 0) {
 			items.Add(null);
+			items.Add(BuildAlignmentSubmenu(targetDataCols));
+		}
+
+		if (!isTransposed && clickedAxisIndex is int colIdx && (uint)colIdx < (uint)_visibleColumnMap.Count) {
 			items.Add(Item("Menu_FreezeColumns", () => {
 				HashSet<int> frozen = [];
 				for (int c = 0; c <= colIdx; c++) {
@@ -552,14 +704,15 @@ public class TableModel : FastGridModelBase, IDisposable {
 				items.Add(Item("Menu_UnfreezeColumns", () => SetColumnArrange(hidden: [], frozen: [])));
 			}
 
-			if (_visibleColumnMap.Count > 1) {
+			if (_visibleColumnMap.Count > targetDataCols.Length && targetDataCols.Length > 0) {
 				items.Add(Item("Menu_HideColumn", () => {
-					_visibleColumnMap.RemoveAt(colIdx);
+					HashSet<int> toHide = [.. targetDataCols];
+					_visibleColumnMap.RemoveAll(toHide.Contains);
 					SetColumnArrange(hidden: [], frozen: []);
 					Layout.ColumnWidths.Clear();
 					RefreshDimensions();
 					InvalidateAll();
-				}));
+				}, IconNameEnum.EyeOff_Regular));
 			}
 		}
 
@@ -567,6 +720,42 @@ public class TableModel : FastGridModelBase, IDisposable {
 		items.Add(Item("Menu_CopySelectionTsv", () => grid.CopyCurrentCells(false), enabled: selectionRect != null));
 		items.Add(BuildCopyAsMenu(selectionRect != null));
 		return items;
+	}
+
+	private int[] ResolveTargetDataColumns(SelectionRect? selectionRect, int? clickedAxisIndex) {
+		if (selectionRect != null) {
+			int from = Math.Max(0, isTransposed ? selectionRect.RectFrom.Row : selectionRect.RectFrom.Column);
+			int to = Math.Min(_visibleColumnMap.Count - 1, isTransposed ? selectionRect.RectTo.Row : selectionRect.RectTo.Column);
+			if (to >= from && (clickedAxisIndex is null || (clickedAxisIndex.Value >= from && clickedAxisIndex.Value <= to))) {
+				int[] selected = new int[to - from + 1];
+				for (int i = from; i <= to; i++) {
+					selected[i - from] = _visibleColumnMap[i];
+				}
+				return selected;
+			}
+		}
+		if (clickedAxisIndex is int idx && (uint)idx < (uint)_visibleColumnMap.Count) {
+			return [_visibleColumnMap[idx]];
+		}
+		return [];
+	}
+
+	private ContextMenuModelItem BuildAlignmentSubmenu(int[] targetDataCols) {
+		bool hasOverride = false;
+		for (int i = 0; i < targetDataCols.Length; i++) {
+			if (HasColumnAlignmentOverride(targetDataCols[i])) {
+				hasOverride = true;
+				break;
+			}
+		}
+
+		List<ContextMenuModelItem> children = [
+			Item("Menu_AlignLeft", () => SetColumnAlignment(targetDataCols, ColumnTextAlignment.Left), IconNameEnum.TextAlignLeft_Regular),
+			Item("Menu_AlignCenter", () => SetColumnAlignment(targetDataCols, ColumnTextAlignment.Center), IconNameEnum.TextAlignCenter_Regular),
+			Item("Menu_AlignRight", () => SetColumnAlignment(targetDataCols, ColumnTextAlignment.Right), IconNameEnum.TextAlignRight_Regular),
+			Item("Menu_AlignReset", () => SetColumnAlignment(targetDataCols, null), enabled: hasOverride),
+		];
+		return new ContextMenuModelItem(L.Get("Menu_ColumnAlignment"), Icon(IconNameEnum.TextAlignLeft_Regular), children);
 	}
 
 	private List<ContextMenuModelItem?> BuildRowAxisContextMenuItems(IFastGridView grid, int? clickedRowIndex) {

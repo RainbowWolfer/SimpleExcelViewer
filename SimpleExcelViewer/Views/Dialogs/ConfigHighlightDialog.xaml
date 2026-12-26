@@ -10,8 +10,11 @@
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:wpf="RW.Common.WPF"
+	Padding="6,6,6,2"
 	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:ConfigHighlightDialogViewModel}"
+	d:DesignHeight="420"
+	d:DesignWidth="660"
 	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 
@@ -20,9 +23,13 @@
 		<wpf:CommandProxy x:Key="RemoveCommand" Command="{Binding RemoveCommand}"/>
 
 		<Style x:Key="ColorButtonStyle" TargetType="Button">
+			<Setter Property="Width" Value="22"/>
+			<Setter Property="Height" Value="22"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
 			<Setter Property="BorderThickness" Value="1"/>
-			<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}"/>
 			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
 			<Setter Property="Template">
 				<Setter.Value>
 					<ControlTemplate TargetType="Button">
@@ -31,20 +38,16 @@
 							Background="{TemplateBinding Background}"
 							BorderBrush="{TemplateBinding BorderBrush}"
 							BorderThickness="{TemplateBinding BorderThickness}"
-							CornerRadius="3">
-							<ContentPresenter
-								Margin="{TemplateBinding Padding}"
-								HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-								VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-								RecognizesAccessKey="True"/>
-						</Border>
+							CornerRadius="4"
+							SnapsToDevicePixels="True"/>
 
 						<ControlTemplate.Triggers>
 							<Trigger Property="IsMouseOver" Value="True">
+								<Setter TargetName="PART_Border" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
 								<Setter TargetName="PART_Border" Property="BorderThickness" Value="2"/>
 							</Trigger>
 							<Trigger Property="IsPressed" Value="True">
-								<Setter TargetName="PART_Border" Property="Opacity" Value="0.6"/>
+								<Setter TargetName="PART_Border" Property="Opacity" Value="0.7"/>
 							</Trigger>
 							<Trigger Property="IsEnabled" Value="False">
 								<Setter TargetName="PART_Border" Property="Opacity" Value="0.3"/>
@@ -56,14 +59,165 @@
 		</Style>
 	</UserControl.Resources>
 
-	<Grid Width="620" Height="400">
+	<Grid>
 		<DockPanel>
 
-			<Border DockPanel.Dock="Top">
-				<Button Command="{Binding AddCommand}" Content="{l:Loc Highlight_AddRule}"/>
-			</Border>
+			<!--  顶部工具栏：左侧紧凑添加按钮 + 顺序提示，右侧语法说明浮层按钮  -->
+			<DockPanel Margin="0,0,0,8" DockPanel.Dock="Top">
+				<Button
+					x:Name="HelpButton"
+					Height="30"
+					Padding="10,0"
+					DockPanel.Dock="Right">
+					<StackPanel Orientation="Horizontal">
+						<icons:IconView
+							Margin="0,0,6,0"
+							VerticalAlignment="Center"
+							FontSize="14"
+							Foreground="{DynamicResource Brush.Accent.Text}"
+							Icon="QuestionCircle_Regular"/>
+						<TextBlock VerticalAlignment="Center" Text="{l:Loc Highlight_HelpButton}"/>
+					</StackPanel>
+				</Button>
 
-			<Border Margin="0,6,0,0">
+				<wpf:ButtonPopup
+					x:Name="HelpPopup"
+					Placement="Custom"
+					SourceButton="{Binding ElementName=HelpButton}">
+					<Border
+						Width="420"
+						Padding="14,12"
+						Style="{StaticResource PopupBorder}">
+						<StackPanel>
+							<TextBlock
+								FontSize="14"
+								FontWeight="SemiBold"
+								Foreground="{DynamicResource Brush.Text.Primary}"
+								Text="{l:Loc Highlight_HelpTitle}"/>
+							<TextBlock
+								Margin="0,6,0,10"
+								FontSize="12"
+								Foreground="{DynamicResource Brush.Text.Secondary}"
+								Text="{l:Loc Highlight_HelpDesc}"
+								TextWrapping="Wrap"/>
+
+							<Border
+								Padding="10,8"
+								Background="{DynamicResource Brush.Surface.Input}"
+								BorderBrush="{DynamicResource Brush.Border.Subtle}"
+								BorderThickness="1"
+								CornerRadius="4">
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="150"/>
+										<ColumnDefinition Width="*"/>
+									</Grid.ColumnDefinitions>
+									<Grid.RowDefinitions>
+										<RowDefinition Height="Auto"/>
+										<RowDefinition Height="Auto"/>
+										<RowDefinition Height="Auto"/>
+										<RowDefinition Height="Auto"/>
+									</Grid.RowDefinitions>
+
+									<TextBlock
+										Grid.Row="0"
+										Grid.Column="0"
+										Margin="0,2"
+										FontFamily="Cascadia Mono, Consolas"
+										FontSize="12"
+										Foreground="{DynamicResource Brush.Accent.Text}"
+										Text="ERROR|FAIL|异常"/>
+									<TextBlock
+										Grid.Row="0"
+										Grid.Column="1"
+										Margin="8,2,0,2"
+										FontSize="12"
+										Foreground="{DynamicResource Brush.Text.Secondary}"
+										Text="{l:Loc Highlight_HelpEx1}"/>
+
+									<TextBlock
+										Grid.Row="1"
+										Grid.Column="0"
+										Margin="0,2"
+										FontFamily="Cascadia Mono, Consolas"
+										FontSize="12"
+										Foreground="{DynamicResource Brush.Accent.Text}"
+										Text="(?i)warn|timeout"/>
+									<TextBlock
+										Grid.Row="1"
+										Grid.Column="1"
+										Margin="8,2,0,2"
+										FontSize="12"
+										Foreground="{DynamicResource Brush.Text.Secondary}"
+										Text="{l:Loc Highlight_HelpEx2}"/>
+
+									<TextBlock
+										Grid.Row="2"
+										Grid.Column="0"
+										Margin="0,2"
+										FontFamily="Cascadia Mono, Consolas"
+										FontSize="12"
+										Foreground="{DynamicResource Brush.Accent.Text}"
+										Text="^-\d+(\.\d+)?$"/>
+									<TextBlock
+										Grid.Row="2"
+										Grid.Column="1"
+										Margin="8,2,0,2"
+										FontSize="12"
+										Foreground="{DynamicResource Brush.Text.Secondary}"
+										Text="{l:Loc Highlight_HelpEx3}"/>
+
+									<TextBlock
+										Grid.Row="3"
+										Grid.Column="0"
+										Margin="0,2"
+										FontFamily="Cascadia Mono, Consolas"
+										FontSize="12"
+										Foreground="{DynamicResource Brush.Accent.Text}"
+										Text="^0$"/>
+									<TextBlock
+										Grid.Row="3"
+										Grid.Column="1"
+										Margin="8,2,0,2"
+										FontSize="12"
+										Foreground="{DynamicResource Brush.Text.Secondary}"
+										Text="{l:Loc Highlight_HelpEx4}"/>
+								</Grid>
+							</Border>
+						</StackPanel>
+					</Border>
+				</wpf:ButtonPopup>
+
+				<StackPanel Orientation="Horizontal">
+					<Button
+						Height="30"
+						Padding="12,0"
+						Command="{Binding AddCommand}">
+						<StackPanel Orientation="Horizontal">
+							<icons:IconView
+								Margin="0,0,6,0"
+								VerticalAlignment="Center"
+								FontSize="14"
+								Icon="Add_Regular"/>
+							<TextBlock VerticalAlignment="Center" Text="{l:Loc Highlight_AddRule}"/>
+						</StackPanel>
+					</Button>
+					<TextBlock
+						Margin="12,0,8,0"
+						VerticalAlignment="Center"
+						FontSize="12"
+						Foreground="{DynamicResource Brush.Text.Muted}"
+						Text="{l:Loc Highlight_OrderHint}"
+						TextTrimming="CharacterEllipsis"/>
+				</StackPanel>
+			</DockPanel>
+
+			<!--  规则列表区  -->
+			<Border
+				Background="{DynamicResource Brush.Surface}"
+				BorderBrush="{DynamicResource Brush.Border.Default}"
+				BorderThickness="1"
+				CornerRadius="4">
 				<Grid>
 					<TextBlock
 						Margin="24"
@@ -76,89 +230,139 @@
 						TextAlignment="Center"
 						TextWrapping="Wrap"
 						Visibility="{Binding RegexConfigItems.Count, Converter={StaticResource IListToVisibilityReConverter}}"/>
-					<ScrollViewer Padding="0,0,4,0" PanningMode="VerticalOnly" Stylus.IsFlicksEnabled="False">
-					<ItemsControl
-						d:ItemsSource="{d:SampleData ItemCount=15}"
-						dd:DragDrop.DropTargetScrollViewer="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
-						dd:DragDrop.IsDragSource="True"
-						dd:DragDrop.IsDropTarget="True"
-						dd:DragDrop.MinimumHorizontalDragDistance="10"
-						dd:DragDrop.MinimumVerticalDragDistance="10"
-						ItemsSource="{Binding RegexConfigItems}">
-						<ItemsControl.ItemsPanel>
-							<ItemsPanelTemplate>
-								<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="4"/>
-							</ItemsPanelTemplate>
-						</ItemsControl.ItemsPanel>
 
-						<ItemsControl.ItemTemplate>
-							<DataTemplate>
-								<Border>
-									<Grid>
-										<Grid.ColumnDefinitions>
-											<ColumnDefinition Width="auto"/>
-											<ColumnDefinition Width="auto"/>
-											<ColumnDefinition Width="*"/>
-											<ColumnDefinition Width="auto"/>
-										</Grid.ColumnDefinitions>
+					<ScrollViewer
+						Padding="6"
+						PanningMode="VerticalOnly"
+						Stylus.IsFlicksEnabled="False"
+						VerticalScrollBarVisibility="Auto">
+						<ItemsControl
+							d:ItemsSource="{d:SampleData ItemCount=4}"
+							dd:DragDrop.DropTargetScrollViewer="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+							dd:DragDrop.IsDragSource="True"
+							dd:DragDrop.IsDropTarget="True"
+							dd:DragDrop.MinimumHorizontalDragDistance="10"
+							dd:DragDrop.MinimumVerticalDragDistance="10"
+							ItemsSource="{Binding RegexConfigItems}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="6"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
 
-										<Border
-											Grid.Column="0"
-											Width="32"
-											Background="{DynamicResource Brush.Surface.StatusBarStrong}"
-											CornerRadius="3"
-											ToolTip="{l:Loc Highlight_Priority}">
-											<TextBlock VerticalAlignment="Center" TextAlignment="Center">
-												<TextBlock.Text>
-													<MultiBinding Converter="{StaticResource IListToIndexConverter}">
-														<Binding Path="Data.RegexConfigItems" Source="{StaticResource ViewModel}"/>
-														<Binding/>
-													</MultiBinding>
-												</TextBlock.Text>
-											</TextBlock>
-										</Border>
+							<ItemsControl.ItemTemplate>
+								<DataTemplate>
+									<Border
+										Padding="4"
+										Background="{DynamicResource Brush.Card.Background}"
+										BorderBrush="{DynamicResource Brush.Border.Subtle}"
+										BorderThickness="1"
+										CornerRadius="4"
+										SnapsToDevicePixels="True">
+										<Grid MinHeight="30">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="Auto"/>
+												<ColumnDefinition Width="Auto"/>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
 
-										<Border Grid.Column="1" Margin="6,0,0,0">
-											<wpf:SpacingStackPanel HorizontalSpacing="4" Orientation="Horizontal">
+											<!--  序号与拖拽把柄  -->
+											<Border
+												Grid.Column="0"
+												Width="32"
+												Height="30"
+												VerticalAlignment="Center"
+												Background="{DynamicResource Brush.Surface.StatusBarStrong}"
+												CornerRadius="3"
+												Cursor="SizeAll"
+												ToolTip="{l:Loc Highlight_Priority}">
+												<TextBlock
+													HorizontalAlignment="Center"
+													VerticalAlignment="Center"
+													Foreground="{DynamicResource Brush.Text.Secondary}">
+													<TextBlock.Text>
+														<MultiBinding Converter="{StaticResource IListToIndexConverter}">
+															<Binding Path="Data.RegexConfigItems" Source="{StaticResource ViewModel}"/>
+															<Binding/>
+														</MultiBinding>
+													</TextBlock.Text>
+												</TextBlock>
+											</Border>
+
+											<!--  底色 / 字色配置（严格共享水平中轴线）  -->
+											<StackPanel
+												Grid.Column="1"
+												Margin="10,0,4,0"
+												VerticalAlignment="Center"
+												Orientation="Horizontal">
 												<CheckBox
 													VerticalAlignment="Center"
 													Content="{l:Loc Highlight_Back}"
 													IsChecked="{Binding EnableBackColor}"/>
 												<Button
 													x:Name="BackColorButton"
-													Width="24"
-													Height="24"
-													d:Background="Red"
+													Margin="6,0,0,0"
+													d:Background="#3B2563"
 													Background="{Binding BackColor.Color, Converter={StaticResource ColorToBrushConverter}}"
 													IsEnabled="{Binding EnableBackColor}"
 													Style="{StaticResource ColorButtonStyle}"/>
 												<CheckBox
-													Margin="8,0,0,0"
+													Margin="12,0,0,0"
 													VerticalAlignment="Center"
 													Content="{l:Loc Highlight_Text}"
 													IsChecked="{Binding EnableTextColor}"/>
 												<Button
 													x:Name="TextColorButton"
-													Width="24"
-													Height="24"
-													d:Background="Black"
+													Margin="6,0,0,0"
+													d:Background="#FFFFFF"
 													Background="{Binding TextColor.Color, Converter={StaticResource ColorToBrushConverter}}"
 													IsEnabled="{Binding EnableTextColor}"
 													Style="{StaticResource ColorButtonStyle}"/>
-											</wpf:SpacingStackPanel>
-										</Border>
+											</StackPanel>
 
-										<TextBox
-											Grid.Column="2"
-											Height="28"
-											Margin="6,0"
-											VerticalContentAlignment="Center"
-											Text="{Binding Regex, UpdateSourceTrigger=PropertyChanged}"/>
+											<!--  正则输入框 + 占位提示  -->
+											<Grid
+												Grid.Column="2"
+												Height="30"
+												Margin="8,0,4,0"
+												VerticalAlignment="Center">
+												<TextBox
+													x:Name="RegexTextBox"
+													Height="30"
+													Padding="8,0"
+													VerticalContentAlignment="Center"
+													FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+													Text="{Binding Regex, UpdateSourceTrigger=PropertyChanged}"/>
+												<TextBlock
+													Margin="10,0,8,0"
+													VerticalAlignment="Center"
+													Foreground="{DynamicResource Brush.Text.Muted}"
+													IsHitTestVisible="False"
+													Text="{l:Loc Highlight_RegexPlaceholder}"
+													TextTrimming="CharacterEllipsis">
+													<TextBlock.Style>
+														<Style TargetType="TextBlock">
+															<Setter Property="Visibility" Value="Collapsed"/>
+															<Style.Triggers>
+																<DataTrigger Binding="{Binding Text, ElementName=RegexTextBox}" Value="">
+																	<Setter Property="Visibility" Value="Visible"/>
+																</DataTrigger>
+																<DataTrigger Binding="{Binding Text, ElementName=RegexTextBox}" Value="{x:Null}">
+																	<Setter Property="Visibility" Value="Visible"/>
+																</DataTrigger>
+															</Style.Triggers>
+														</Style>
+													</TextBlock.Style>
+												</TextBlock>
+											</Grid>
 
-										<Border Grid.Column="3">
+											<!--  删除按钮  -->
 											<Button
+												Grid.Column="3"
 												Width="28"
 												Height="28"
+												VerticalAlignment="Center"
 												Command="{StaticResource RemoveCommand}"
 												CommandParameter="{Binding}"
 												Style="{StaticResource TabCloseButtonStyle}"
@@ -168,25 +372,24 @@
 													Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}"
 													Icon="Dismiss_Regular"/>
 											</Button>
-										</Border>
 
-										<wpf:ButtonPopup SourceButton="{Binding ElementName=BackColorButton}" VerticalOffset="2">
-											<Border Style="{StaticResource PopupBorder}">
-												<controls:ColorConfigControl ColorEditItem="{Binding BackColor}"/>
-											</Border>
-										</wpf:ButtonPopup>
+											<wpf:ButtonPopup SourceButton="{Binding ElementName=BackColorButton}" VerticalOffset="4">
+												<Border Style="{StaticResource PopupBorder}">
+													<controls:ColorConfigControl ColorEditItem="{Binding BackColor}"/>
+												</Border>
+											</wpf:ButtonPopup>
 
-										<wpf:ButtonPopup SourceButton="{Binding ElementName=TextColorButton}" VerticalOffset="2">
-											<Border Style="{StaticResource PopupBorder}">
-												<controls:ColorConfigControl ColorEditItem="{Binding TextColor}"/>
-											</Border>
-										</wpf:ButtonPopup>
-									</Grid>
-								</Border>
-							</DataTemplate>
-						</ItemsControl.ItemTemplate>
-					</ItemsControl>
-				</ScrollViewer>
+											<wpf:ButtonPopup SourceButton="{Binding ElementName=TextColorButton}" VerticalOffset="4">
+												<Border Style="{StaticResource PopupBorder}">
+													<controls:ColorConfigControl ColorEditItem="{Binding TextColor}"/>
+												</Border>
+											</wpf:ButtonPopup>
+										</Grid>
+									</Border>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</ScrollViewer>
 				</Grid>
 			</Border>
 

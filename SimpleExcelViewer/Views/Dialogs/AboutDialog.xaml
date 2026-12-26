@@ -46,7 +46,11 @@
 		<Border Margin="2,0">
 			<StackPanel>
 				<TextBlock Text="By RainbowWolfer (R.Wolfer)"/>
-				<c:HyperLink DisplayText="GitHub" Link="{x:Static root:AppConfig.GithubURL}"/>
+				<StackPanel Margin="0,2,0,0" Orientation="Horizontal">
+					<c:HyperLink DisplayText="GitHub" Link="{x:Static root:AppConfig.GithubURL}"/>
+					<TextBlock Margin="8,0" Foreground="{DynamicResource Brush.Text.Muted}" Text="·"/>
+					<c:HyperLink DisplayText="{l:Loc SourceCode_Github}" Link="{x:Static root:AppConfig.ProjectRepositoryURL}"/>
+				</StackPanel>
 			</StackPanel>
 		</Border>
 

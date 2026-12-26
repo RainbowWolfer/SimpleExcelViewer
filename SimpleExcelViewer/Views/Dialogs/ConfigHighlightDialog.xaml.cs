@@ -6,21 +6,44 @@ using SimpleExcelViewer.ViewModels;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Text.RegularExpressions;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 
 namespace SimpleExcelViewer.Views.Dialogs;
 
 public partial class ConfigHighlightDialog : UserControl {
 	public ConfigHighlightDialog() {
 		InitializeComponent();
+		HelpPopup.CustomPopupPlacementCallback = PlaceHelpPopupBelowRightAligned;
 		DataContext = new ConfigHighlightDialogViewModel();
+	}
+
+	private static CustomPopupPlacement[] PlaceHelpPopupBelowRightAligned(Size popupSize, Size targetSize, Point offset) {
+		double verticalGap = Math.Max(4.0, Math.Round(targetSize.Height * (4.0 / 30.0)));
+		Point rightAligned = new(targetSize.Width - popupSize.Width, targetSize.Height + verticalGap);
+		Point leftAligned = new(0, targetSize.Height + verticalGap);
+		return [
+			new CustomPopupPlacement(rightAligned, PopupPrimaryAxis.Horizontal),
+			new CustomPopupPlacement(leftAligned, PopupPrimaryAxis.Horizontal),
+		];
 	}
 }
 
 internal class ConfigHighlightDialogViewModel : DialogViewModelOkCancel<object> {
 	private readonly IRegexConfigService regexConfigService = RegexConfigService.Instance;
 
+	public override DialogWindowParameter DialogWindowParameter => DialogWindowParameter.Resizable;
+
 	public ObservableCollection<RegexConfigItem> RegexConfigItems { get; } = [];
+
+	public override void OnWindowInitialized(Window window) {
+		base.OnWindowInitialized(window);
+		window.Width = 680;
+		window.Height = 460;
+		window.MinWidth = 560;
+		window.MinHeight = 320;
+	}
 
 
 	protected override void OnInitialized() {

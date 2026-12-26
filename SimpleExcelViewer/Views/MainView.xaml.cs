@@ -535,15 +535,6 @@ internal class MainViewModel : BindableBase {
 	private DelegateCommand? openSourceLibrariesCommand;
 	public IDelegateCommand OpenSourceLibrariesCommand => openSourceLibrariesCommand ??= new(() => _ = DialogService.ShowDialog<LibrariesDialog>(this));
 
-	private DelegateCommand? sourceCodeCommand;
-	public IDelegateCommand SourceCodeCommand => sourceCodeCommand ??= new(() => {
-		try {
-			Process.Start(new ProcessStartInfo(AppConfig.ProjectRepositoryURL) { UseShellExecute = true });
-		} catch (Exception ex) {
-			DebugLog.LogHandledException(ex, nameof(MainViewModel));
-		}
-	});
-
 	private DelegateCommand? aboutCommand;
 	public IDelegateCommand AboutCommand => aboutCommand ??= new(() => _ = DialogService.ShowDialog<AboutDialog>(this, new AboutDialogParameter()));
 }

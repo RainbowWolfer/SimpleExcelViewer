@@ -39,7 +39,7 @@ internal class ConfigHighlightDialogViewModel : DialogViewModelOkCancel<object> 
 
 	public override void OnWindowInitialized(Window window) {
 		base.OnWindowInitialized(window);
-		window.Width = 680;
+		window.Width = 780;
 		window.Height = 460;
 		window.MinWidth = 560;
 		window.MinHeight = 320;

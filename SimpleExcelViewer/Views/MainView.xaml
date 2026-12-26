@@ -47,12 +47,11 @@
 			<Setter Property="Template">
 				<Setter.Value>
 					<ControlTemplate TargetType="Button">
-						<Border
-							x:Name="PART_Border"
+						<Border x:Name="PART_Border"
 							Padding="{TemplateBinding Padding}"
-							Background="{TemplateBinding Background}"
-							BorderBrush="{DynamicResource Brush.Border.Subtle}"
 							BorderThickness="1"
+							BorderBrush="{DynamicResource Brush.Border.Subtle}"
+							Background="{TemplateBinding Background}"
 							CornerRadius="6">
 							<ContentPresenter/>
 						</Border>
@@ -70,7 +69,7 @@
 			</Setter>
 		</Style>
 
-		<!--  2A：现代卡片文件页签样式，激活页签去掉下边线与下方工具栏无缝融为一体，右侧紧贴 "+" 打开按钮  -->
+		<!-- 2A：现代卡片文件页签样式，激活页签去掉下边线与下方工具栏无缝融为一体，右侧紧贴 "+" 打开按钮 -->
 		<Style x:Key="ModernCardTabControlStyle" TargetType="TabControl">
 			<Setter Property="Padding" Value="0"/>
 			<Setter Property="BorderThickness" Value="0"/>
@@ -78,17 +77,14 @@
 			<Setter Property="Template">
 				<Setter.Value>
 					<ControlTemplate TargetType="TabControl">
-						<Grid
-							ClipToBounds="True"
-							KeyboardNavigation.TabNavigation="Local"
-							SnapsToDevicePixels="True">
+						<Grid ClipToBounds="True" KeyboardNavigation.TabNavigation="Local" SnapsToDevicePixels="True">
 							<Grid.RowDefinitions>
 								<RowDefinition Height="Auto"/>
 								<RowDefinition Height="*"/>
 							</Grid.RowDefinitions>
 
 							<Grid Grid.Row="0" Background="{DynamicResource Brush.Surface.TabStrip}">
-								<!--  标签栏底部分隔线  -->
+								<!-- 标签栏底部分隔线 -->
 								<Border
 									Height="1"
 									VerticalAlignment="Bottom"
@@ -102,19 +98,18 @@
 										Stylus.IsFlicksEnabled="False"
 										VerticalScrollBarVisibility="Disabled">
 										<StackPanel Orientation="Horizontal">
-											<TabPanel
-												x:Name="HeaderPanel"
+											<TabPanel x:Name="HeaderPanel"
 												Margin="0"
+												Panel.ZIndex="1"
 												IsItemsHost="True"
-												KeyboardNavigation.TabIndex="1"
-												Panel.ZIndex="1"/>
+												KeyboardNavigation.TabIndex="1"/>
 											<Button
+												Style="{StaticResource IconActionButtonStyle}"
 												Width="26"
 												Height="26"
 												Margin="2,0,0,3"
 												VerticalAlignment="Bottom"
 												Command="{Binding Data.OpenCommand, Source={StaticResource ViewModel}}"
-												Style="{StaticResource IconActionButtonStyle}"
 												ToolTip="{l:Loc Tip_NewTab}">
 												<icons:IconView FontSize="14" Icon="Add_Regular"/>
 											</Button>
@@ -123,15 +118,13 @@
 								</DockPanel>
 							</Grid>
 
-							<Border
-								x:Name="ContentPanel"
+							<Border x:Name="ContentPanel"
 								Grid.Row="1"
 								Background="{DynamicResource Brush.Surface}"
 								KeyboardNavigation.DirectionalNavigation="Contained"
 								KeyboardNavigation.TabIndex="2"
 								KeyboardNavigation.TabNavigation="Local">
-								<ContentPresenter
-									x:Name="PART_SelectedContentHost"
+								<ContentPresenter x:Name="PART_SelectedContentHost"
 									Margin="0"
 									ContentSource="SelectedContent"
 									SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
@@ -151,19 +144,16 @@
 			<RowDefinition Height="auto"/>
 		</Grid.RowDefinitions>
 
-		<!--  顶部菜单栏 + 右侧一键主题切换按钮  -->
-		<Border
-			Background="{DynamicResource Brush.Surface.TabStrip}"
-			BorderBrush="{DynamicResource Brush.Border.Subtle}"
-			BorderThickness="0,0,0,1">
+		<!-- 顶部菜单栏 + 右侧一键主题切换按钮 -->
+		<Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border.Subtle}" Background="{DynamicResource Brush.Surface.TabStrip}">
 			<DockPanel>
 				<Button
+					Style="{StaticResource IconActionButtonStyle}"
 					Width="28"
 					Height="24"
 					Margin="0,0,4,0"
 					Command="{Binding QuickToggleThemeCommand}"
 					DockPanel.Dock="Right"
-					Style="{StaticResource IconActionButtonStyle}"
 					ToolTip="{l:Loc Tip_ToggleTheme}">
 					<icons:IconView FontSize="14" Icon="DarkTheme_Regular"/>
 				</Button>
@@ -180,21 +170,18 @@
 							Header="{l:Loc Menu_OpenFromClipboard}"
 							Icon="{icons:Icon ClipboardPaste_Regular}"
 							InputGestureText="Ctrl+V"/>
-						<MenuItem
-							Header="{l:Loc Menu_RecentFiles}"
-							Icon="{icons:Icon History_Regular}"
-							IsEnabled="{Binding RecentFilesService.IsEmpty, Converter={StaticResource Boolean2BooleanReConverter}}">
+						<MenuItem Header="{l:Loc Menu_RecentFiles}" Icon="{icons:Icon History_Regular}" IsEnabled="{Binding RecentFilesService.IsEmpty, Converter={StaticResource Boolean2BooleanReConverter}}">
 							<MenuItem.ItemsSource>
 								<CompositeCollection>
 									<CollectionContainer Collection="{Binding Source={StaticResource ViewModel}, Path=Data.RecentFilesService.CollectionView}"/>
 									<Separator/>
 									<MenuItem
+										Style="{StaticResource DefaultMenuItemStyle}"
+										HorizontalContentAlignment="Left"
+										VerticalContentAlignment="Center"
 										Command="{Binding Source={StaticResource ViewModel}, Path=Data.ClearAllRecentFilesCommand}"
 										Header="{l:Loc Menu_ClearRecent}"
-										HorizontalContentAlignment="Left"
-										Icon="{icons:Icon Delete_Regular}"
-										Style="{StaticResource DefaultMenuItemStyle}"
-										VerticalContentAlignment="Center"/>
+										Icon="{icons:Icon Delete_Regular}"/>
 								</CompositeCollection>
 							</MenuItem.ItemsSource>
 							<MenuItem.ItemContainerStyle>
@@ -243,19 +230,10 @@
 							Header="{l:Loc Menu_Close}"
 							Icon="{icons:Icon Dismiss_Regular}"
 							InputGestureText="Ctrl+W"/>
-						<MenuItem
-							Command="{Binding CloseOthersCommand}"
-							CommandParameter="{Binding SelectedItem}"
-							Header="{l:Loc Menu_CloseOthers}"/>
-						<MenuItem
-							Command="{Binding CloseAllCommand}"
-							CommandParameter="{Binding SelectedItem}"
-							Header="{l:Loc Menu_CloseAll}"/>
+						<MenuItem Command="{Binding CloseOthersCommand}" CommandParameter="{Binding SelectedItem}" Header="{l:Loc Menu_CloseOthers}"/>
+						<MenuItem Command="{Binding CloseAllCommand}" CommandParameter="{Binding SelectedItem}" Header="{l:Loc Menu_CloseAll}"/>
 						<Separator/>
-						<MenuItem
-							Command="{Binding ExitCommand}"
-							Header="{l:Loc Menu_Exit}"
-							Icon="{icons:Icon ArrowExit_Regular}"/>
+						<MenuItem Command="{Binding ExitCommand}" Header="{l:Loc Menu_Exit}" Icon="{icons:Icon ArrowExit_Regular}"/>
 					</MenuItem>
 
 					<MenuItem Header="{l:Loc Menu_View}">
@@ -323,31 +301,15 @@
 					</MenuItem>
 
 					<MenuItem Header="{l:Loc Menu_Tools}">
-						<MenuItem
-							Command="{Binding ConfigHighlightCommand}"
-							Header="{l:Loc Menu_HighlightRules}"
-							Icon="{icons:Icon Color_Regular}"/>
+						<MenuItem Command="{Binding ConfigHighlightCommand}" Header="{l:Loc Menu_HighlightRules}" Icon="{icons:Icon Color_Regular}"/>
 						<Separator/>
-						<MenuItem
-							Command="{Binding OpenAppSettingsCommand}"
-							Header="{l:Loc Menu_Settings}"
-							Icon="{icons:Icon Settings_Regular}"/>
+						<MenuItem Command="{Binding OpenAppSettingsCommand}" Header="{l:Loc Menu_Settings}" Icon="{icons:Icon Settings_Regular}"/>
 					</MenuItem>
 
 					<MenuItem Header="{l:Loc Menu_Help}">
-						<MenuItem
-							Command="{Binding OpenSourceLibrariesCommand}"
-							Header="{l:Loc Menu_Libraries}"
-							Icon="{icons:Icon BookOpen_Regular}"/>
-						<MenuItem
-							Command="{Binding SourceCodeCommand}"
-							Header="{l:Loc Menu_SourceCode}"
-							Icon="{icons:Icon Code_Regular}"/>
+						<MenuItem Command="{Binding OpenSourceLibrariesCommand}" Header="{l:Loc Menu_Libraries}" Icon="{icons:Icon BookOpen_Regular}"/>
 						<Separator/>
-						<MenuItem
-							Command="{Binding AboutCommand}"
-							Header="{l:Loc Menu_About}"
-							Icon="{icons:Icon Info_Regular}"/>
+						<MenuItem Command="{Binding AboutCommand}" Header="{l:Loc Menu_About}" Icon="{icons:Icon Info_Regular}"/>
 					</MenuItem>
 				</Menu>
 			</DockPanel>
@@ -357,11 +319,11 @@
 			<Grid>
 				<TabControl
 					d:SelectedIndex="0"
-					HorizontalContentAlignment="Stretch"
-					ItemsSource="{Binding TabItems}"
-					SelectedItem="{Binding SelectedItem}"
 					Style="{StaticResource ModernCardTabControlStyle}"
-					Visibility="{Binding TabItems.Count, Converter={StaticResource IListToVisibilityConverter}}">
+					HorizontalContentAlignment="Stretch"
+					SelectedItem="{Binding SelectedItem}"
+					Visibility="{Binding TabItems.Count, Converter={StaticResource IListToVisibilityConverter}}"
+					ItemsSource="{Binding TabItems}">
 
 					<TabControl.ItemTemplate>
 						<DataTemplate>
@@ -369,27 +331,24 @@
 								<DockPanel>
 									<Border Margin="8,0,0,0" DockPanel.Dock="Right">
 										<Button
+											Style="{StaticResource TabCloseButtonStyle}"
 											Command="{StaticResource CloseCommand}"
 											CommandParameter="{Binding}"
-											Style="{StaticResource TabCloseButtonStyle}"
 											ToolTip="{l:Loc Tip_CloseTab}">
-											<icons:IconView
-												FontSize="12"
-												Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}"
-												Icon="Dismiss_Regular"/>
+											<icons:IconView FontSize="12" Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" Icon="Dismiss_Regular"/>
 										</Button>
 									</Border>
 									<Grid HorizontalAlignment="Left" VerticalAlignment="Center">
 										<ProgressBar
 											Width="auto"
 											Margin="-2,0"
-											Background="Transparent"
-											BorderThickness="0"
-											Maximum="1"
 											Minimum="0"
+											Maximum="1"
+											BorderThickness="0"
+											wpf:ProgressBarExtension.Progress="{Binding BackgroundProgress}"
+											Background="Transparent"
 											Opacity="0.35"
-											Visibility="{Binding IsBackgroundIndexing, Converter={StaticResource Boolean2VisibilityConverter}}"
-											wpf:ProgressBarExtension.Progress="{Binding BackgroundProgress}"/>
+											Visibility="{Binding IsBackgroundIndexing, Converter={StaticResource Boolean2VisibilityConverter}}"/>
 										<StackPanel Orientation="Horizontal">
 											<icons:IconView
 												Margin="0,0,6,0"
@@ -403,10 +362,7 @@
 													</MultiBinding>
 												</icons:IconView.Foreground>
 											</icons:IconView>
-											<TextBlock
-												d:Text="data.csv"
-												VerticalAlignment="Center"
-												Text="{Binding FileName}"/>
+											<TextBlock d:Text="data.csv" VerticalAlignment="Center" Text="{Binding FileName}"/>
 										</StackPanel>
 									</Grid>
 								</DockPanel>
@@ -426,16 +382,15 @@
 							<Setter Property="Template">
 								<Setter.Value>
 									<ControlTemplate TargetType="TabItem">
-										<Border
-											x:Name="TabBorder"
+										<Border x:Name="TabBorder"
 											Margin="{TemplateBinding Margin}"
 											Padding="{TemplateBinding Padding}"
-											Background="{DynamicResource Brush.Surface.TabInactive}"
-											BorderBrush="{DynamicResource Brush.Border.Subtle}"
 											BorderThickness="1,1,1,0"
+											BorderBrush="{DynamicResource Brush.Border.Subtle}"
+											Background="{DynamicResource Brush.Surface.TabInactive}"
 											CornerRadius="6,6,0,0"
 											SnapsToDevicePixels="True">
-											<ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+											<ContentPresenter VerticalAlignment="Center" ContentSource="Header"/>
 										</Border>
 										<ControlTemplate.Triggers>
 											<Trigger Property="IsMouseOver" Value="True">
@@ -443,7 +398,7 @@
 												<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
 											</Trigger>
 											<Trigger Property="IsSelected" Value="True">
-												<!--  Margin 底部 -1 覆盖标签栏底线，直接与下方 Toolbar 无缝连成同一平面  -->
+												<!-- Margin 底部 -1 覆盖标签栏底线，直接与下方 Toolbar 无缝连成同一平面 -->
 												<Setter TargetName="TabBorder" Property="Margin" Value="0,0,3,-1"/>
 												<Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Brush.Surface.Toolbar}"/>
 												<Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}"/>
@@ -463,10 +418,7 @@
 											CommandParameter="{Binding}"
 											Header="{l:Loc Menu_CopyFileName}"
 											Icon="{icons:Icon Copy_Regular}"/>
-										<MenuItem
-											Command="{Binding Source={StaticResource ViewModel}, Path=Data.CopyFilePathCommand}"
-											CommandParameter="{Binding}"
-											Header="{l:Loc Menu_CopyFilePath}"/>
+										<MenuItem Command="{Binding Source={StaticResource ViewModel}, Path=Data.CopyFilePathCommand}" CommandParameter="{Binding}" Header="{l:Loc Menu_CopyFilePath}"/>
 										<MenuItem
 											Command="{Binding Source={StaticResource ViewModel}, Path=Data.OpenInFileExplorerCommand}"
 											CommandParameter="{Binding}"
@@ -490,14 +442,8 @@
 											CommandParameter="{Binding}"
 											Header="{l:Loc Menu_Close}"
 											Icon="{icons:Icon Dismiss_Regular}"/>
-										<MenuItem
-											Command="{Binding Source={StaticResource ViewModel}, Path=Data.CloseOthersCommand}"
-											CommandParameter="{Binding}"
-											Header="{l:Loc Menu_CloseOthers}"/>
-										<MenuItem
-											Command="{Binding Source={StaticResource ViewModel}, Path=Data.CloseAllCommand}"
-											CommandParameter="{Binding}"
-											Header="{l:Loc Menu_CloseAll}"/>
+										<MenuItem Command="{Binding Source={StaticResource ViewModel}, Path=Data.CloseOthersCommand}" CommandParameter="{Binding}" Header="{l:Loc Menu_CloseOthers}"/>
+										<MenuItem Command="{Binding Source={StaticResource ViewModel}, Path=Data.CloseAllCommand}" CommandParameter="{Binding}" Header="{l:Loc Menu_CloseAll}"/>
 									</ContextMenu>
 								</Setter.Value>
 							</Setter>
@@ -511,18 +457,16 @@
 					</TabControl.ContentTemplate>
 				</TabControl>
 
-				<!--  空白启动页：自适应网格排版（无最近文件时居中，有最近文件时上方头部 + 下方随窗口高度自然伸展，绝不在卡片正中间死板截断）  -->
+				<!-- 空白启动页：自适应网格排版（无最近文件时居中，有最近文件时上方头部 + 下方随窗口高度自然伸展，绝不在卡片正中间死板截断） -->
 				<Grid Visibility="{Binding TabItems.Count, Converter={StaticResource IListToVisibilityReConverter}}">
-					<!--  无最近文件时的居中简洁欢迎页  -->
+					<!-- 无最近文件时的居中简洁欢迎页 -->
 					<StackPanel
 						MaxWidth="560"
 						Margin="24"
 						HorizontalAlignment="Center"
 						VerticalAlignment="Center"
 						Visibility="{Binding RecentFilesService.IsEmpty, Converter={StaticResource Boolean2VisibilityConverter}}">
-						<c:AppLogoControl
-							HorizontalAlignment="Center"
-							Size="56"/>
+						<c:AppLogoControl HorizontalAlignment="Center" Size="56"/>
 						<TextBlock
 							Margin="0,12,0,6"
 							HorizontalAlignment="Center"
@@ -554,7 +498,7 @@
 						</Button>
 					</StackPanel>
 
-					<!--  含最近文件时的上下分区布局：上方紧凑引导头 + 下方自适应高度列表  -->
+					<!-- 含最近文件时的上下分区布局：上方紧凑引导头 + 下方自适应高度列表 -->
 					<Grid
 						MaxWidth="680"
 						Margin="24,28,24,20"
@@ -615,12 +559,12 @@
 
 						<DockPanel Grid.Row="1" Margin="2,0,6,8">
 							<Button
-								Padding="8,2"
+								Style="{StaticResource ToolbarButtonStyle}"
 								MinHeight="24"
+								Padding="8,2"
 								Command="{Binding ClearAllRecentFilesCommand}"
 								DockPanel.Dock="Right"
-								FontSize="12"
-								Style="{StaticResource ToolbarButtonStyle}">
+								FontSize="12">
 								<StackPanel Orientation="Horizontal">
 									<icons:IconView
 										Margin="0,0,4,0"
@@ -649,9 +593,9 @@
 								<ItemsControl.ItemTemplate>
 									<DataTemplate>
 										<Button
+											Style="{StaticResource RecentFileCardStyle}"
 											Command="{Binding Source={StaticResource ViewModel}, Path=Data.OpenFileCommand}"
 											CommandParameter="{Binding}"
-											Style="{StaticResource RecentFileCardStyle}"
 											ToolTip="{Binding FilePath}">
 											<DockPanel>
 												<TextBlock
@@ -696,13 +640,12 @@
 					</Grid>
 				</Grid>
 
-				<!--  拖入文件时的高亮投放区  -->
-				<Border
-					x:Name="DropOverlay"
+				<!-- 拖入文件时的高亮投放区 -->
+				<Border x:Name="DropOverlay"
 					Margin="8"
-					Background="{DynamicResource Brush.DropOverlay.Background}"
-					BorderBrush="{DynamicResource Brush.Accent}"
 					BorderThickness="2"
+					BorderBrush="{DynamicResource Brush.Accent}"
+					Background="{DynamicResource Brush.DropOverlay.Background}"
 					CornerRadius="8"
 					IsHitTestVisible="False"
 					Visibility="Collapsed">
@@ -730,20 +673,14 @@
 			SnapsToDevicePixels="True"
 			UseLayoutRounding="True"/>
 
-		<!--  5：VS Code 式专业三段状态栏（左侧文件路径点击复制/右键定位；右侧选区统计 + 行列规格 + 可点击编码分隔符 + 内存占用；移除冗余版本号）  -->
+		<!-- 5：VS Code 式专业三段状态栏（左侧文件路径点击复制/右键定位；右侧选区统计 + 行列规格 + 可点击编码分隔符 + 内存占用；移除冗余版本号） -->
 		<Border Grid.Row="3" Background="{DynamicResource Brush.Surface.StatusBar}">
 			<DockPanel LastChildFill="True">
-				<!--  右侧状态段组  -->
-				<StackPanel
-					VerticalAlignment="Center"
-					DockPanel.Dock="Right"
-					Orientation="Horizontal">
+				<!-- 右侧状态段组 -->
+				<StackPanel VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal">
 
-					<!--  选区统计 & 选区行列维度  -->
-					<StackPanel
-						VerticalAlignment="Center"
-						Orientation="Horizontal"
-						Visibility="{Binding SelectedItem, Converter={StaticResource Object2VisibilityConverter}}">
+					<!-- 选区统计 & 选区行列维度 -->
+					<StackPanel VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding SelectedItem, Converter={StaticResource Object2VisibilityConverter}}">
 						<TextBlock
 							Margin="8,0"
 							VerticalAlignment="Center"
@@ -755,9 +692,9 @@
 						<TextBlock
 							Margin="4,0,8,0"
 							VerticalAlignment="Center"
+							wpf:ToolTipExtension.FastToolTip="True"
 							FontSize="12"
 							Foreground="{DynamicResource Brush.Text.Tertiary}"
-							wpf:ToolTipExtension.FastToolTip="True"
 							Text="{Binding SelectedItem.TableModel.SelectionRect, Converter={StaticResource SelectionRectDisplayConverter}}"
 							Visibility="{Binding SelectedItem.TableModel.SelectionRect, Converter={StaticResource Object2VisibilityConverter}}">
 							<TextBlock.ToolTip>
@@ -773,29 +710,28 @@
 							</TextBlock.ToolTip>
 						</TextBlock>
 
-						<!--  行数 × 列数 + 文件大小  -->
+						<!-- 行数 × 列数 + 文件大小 -->
 						<Border Style="{StaticResource StatusDividerStyle}" Visibility="{Binding SelectedItem.TableModel, Converter={StaticResource Object2VisibilityConverter}, FallbackValue=Collapsed}"/>
 						<TextBlock
 							Margin="8,0"
 							VerticalAlignment="Center"
+							wpf:ToolTipExtension.FastToolTip="True"
 							FontSize="12"
 							Foreground="{DynamicResource Brush.Text.Secondary}"
-							wpf:ToolTipExtension.FastToolTip="True"
 							ToolTip="{l:Loc Tip_TableSize}"
 							Visibility="{Binding SelectedItem.TableModel, Converter={StaticResource Object2VisibilityConverter}, FallbackValue=Collapsed}">
 							<Run Text="{Binding SelectedItem.TableModel.ViewRowCountDisplay, Mode=OneWay, FallbackValue=0}"/><Run Text=" × "/><Run Text="{Binding SelectedItem.TableModel.ColumnCountDisplay, Mode=OneWay, FallbackValue=0}"/><Run Foreground="{DynamicResource Brush.Text.Muted}" Text="  ("/><Run Foreground="{DynamicResource Brush.Text.Muted}" Text="{Binding SelectedItem.FileInfo.Length, Converter={StaticResource FileSizeConverter}, Mode=OneWay, FallbackValue=''}"/><Run Foreground="{DynamicResource Brush.Text.Muted}" Text=")"/>
 						</TextBlock>
 
-						<!--  可点击编码 · 分隔符状态段（像 VS Code 点 UTF-8 弹出打开方式菜单）  -->
+						<!-- 可点击编码 · 分隔符状态段（像 VS Code 点 UTF-8 弹出打开方式菜单） -->
 						<Border Style="{StaticResource StatusDividerStyle}" Visibility="{Binding SelectedItem.FileFormatSummary, Converter={StaticResource String2VisibilityConverter}, FallbackValue=Collapsed}"/>
-						<Button
-							x:Name="StatusFormatButton"
+						<Button x:Name="StatusFormatButton"
+							Style="{StaticResource StatusBarSegmentButtonStyle}"
+							wpf:ToolTipExtension.FastToolTip="True"
 							Click="StatusFormatButton_Click"
 							FontSize="12"
-							Style="{StaticResource StatusBarSegmentButtonStyle}"
 							ToolTip="{l:Loc Tip_StatusFormat}"
-							Visibility="{Binding SelectedItem.FileFormatSummary, Converter={StaticResource String2VisibilityConverter}, FallbackValue=Collapsed}"
-							wpf:ToolTipExtension.FastToolTip="True">
+							Visibility="{Binding SelectedItem.FileFormatSummary, Converter={StaticResource String2VisibilityConverter}, FallbackValue=Collapsed}">
 							<TextBlock Text="{Binding SelectedItem.FileFormatSummary, FallbackValue=''}"/>
 						</Button>
 					</StackPanel>
@@ -815,26 +751,26 @@
 						<TextBlock
 							d:Text="102.3 MB"
 							VerticalAlignment="Center"
+							wpf:ToolTipExtension.FastToolTip="True"
 							FontSize="12"
 							Foreground="{DynamicResource Brush.Text.Muted}"
-							wpf:ToolTipExtension.FastToolTip="True"
 							Text="{Binding AppMemoryCounter.InfoText}"
 							ToolTip="{Binding AppMemoryCounter.FullInfoText}"/>
 					</Border>
 				</StackPanel>
 
-				<!--  左侧：文件路径（左键复制，右键菜单） + 警告提示  -->
+				<!-- 左侧：文件路径（左键复制，右键菜单） + 警告提示 -->
 				<Grid>
 					<DockPanel Visibility="{Binding SelectedItem, Converter={StaticResource Object2VisibilityConverter}}">
 						<icons:IconView
 							Margin="8,0,0,0"
 							VerticalAlignment="Center"
+							wpf:ToolTipExtension.FastToolTip="True"
 							DockPanel.Dock="Left"
 							FontSize="14"
 							Icon="ErrorCircle_Color"
 							ToolTip="{Binding SelectedItem.WarningMessage}"
-							Visibility="{Binding SelectedItem.WarningMessage, Converter={StaticResource String2VisibilityConverter}, FallbackValue=Collapsed}"
-							wpf:ToolTipExtension.FastToolTip="True"/>
+							Visibility="{Binding SelectedItem.WarningMessage, Converter={StaticResource String2VisibilityConverter}, FallbackValue=Collapsed}"/>
 
 						<TextBlock
 							Margin="8,0,4,0"
@@ -846,32 +782,21 @@
 							Visibility="{Binding SelectedItem.IsBackgroundIndexing, Converter={StaticResource Boolean2VisibilityReConverter}, FallbackValue=Collapsed}"/>
 
 						<Button
+							Style="{StaticResource StatusBarSegmentButtonStyle}"
 							HorizontalAlignment="Left"
+							wpf:ToolTipExtension.FastToolTip="True"
 							Command="{Binding CopyFilePathCommand}"
 							CommandParameter="{Binding SelectedItem}"
 							FontSize="12"
-							Style="{StaticResource StatusBarSegmentButtonStyle}"
-							ToolTip="{l:Loc Tip_StatusPath}"
-							wpf:ToolTipExtension.FastToolTip="True">
+							ToolTip="{l:Loc Tip_StatusPath}">
 							<Button.ContextMenu>
 								<ContextMenu>
-									<MenuItem
-										Command="{Binding CopyFilePathCommand}"
-										CommandParameter="{Binding SelectedItem}"
-										Header="{l:Loc Menu_CopyFilePath}"/>
-									<MenuItem
-										Command="{Binding CopyFileNameCommand}"
-										CommandParameter="{Binding SelectedItem}"
-										Header="{l:Loc Menu_CopyFileName}"/>
-									<MenuItem
-										Command="{Binding OpenInFileExplorerCommand}"
-										CommandParameter="{Binding SelectedItem}"
-										Header="{l:Loc Menu_RevealInExplorer}"/>
+									<MenuItem Command="{Binding CopyFilePathCommand}" CommandParameter="{Binding SelectedItem}" Header="{l:Loc Menu_CopyFilePath}"/>
+									<MenuItem Command="{Binding CopyFileNameCommand}" CommandParameter="{Binding SelectedItem}" Header="{l:Loc Menu_CopyFileName}"/>
+									<MenuItem Command="{Binding OpenInFileExplorerCommand}" CommandParameter="{Binding SelectedItem}" Header="{l:Loc Menu_RevealInExplorer}"/>
 								</ContextMenu>
 							</Button.ContextMenu>
-							<TextBlock
-								Text="{Binding SelectedItem.FilePath, FallbackValue=''}"
-								TextTrimming="CharacterEllipsis"/>
+							<TextBlock Text="{Binding SelectedItem.FilePath, FallbackValue=''}" TextTrimming="CharacterEllipsis"/>
 						</Button>
 					</DockPanel>
 

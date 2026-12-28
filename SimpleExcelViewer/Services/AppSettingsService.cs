@@ -65,15 +65,15 @@ public sealed class AppSettingsModel {
 	/// <summary>启动时恢复上次打开的标签页（未选中的标签页在切换到它时才真正加载）。</summary>
 	public bool RestoreLastSession { get; set; } = true;
 
-	public bool ConfirmOnClosingApplication { get; set; } = true;
+	public bool ConfirmOnClosingApplication { get; set; }
 
-	public bool ConfirmOnClosingSingleTab { get; set; } = true;
+	public bool ConfirmOnClosingSingleTab { get; set; }
 
 	public bool ConfirmOnClosingOtherTabs { get; set; } = true;
 
 	public bool ConfirmOnClosingAllTabs { get; set; } = true;
 
-	public bool ConfirmOnCancelLoading { get; set; } = true;
+	public bool ConfirmOnCancelLoading { get; set; }
 
 	public WindowPlacementModel? WindowPlacement { get; set; }
 

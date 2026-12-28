@@ -79,6 +79,7 @@
 							Visibility="{Binding HasSearchText, Converter={StaticResource Boolean2VisibilityReConverter}}"/>
 						<TextBox
 							x:Name="SearchBox"
+							MaxLength="512"
 							Padding="0,2"
 							VerticalContentAlignment="Center"
 							Background="Transparent"

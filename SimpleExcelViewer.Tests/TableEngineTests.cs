@@ -675,4 +675,28 @@ public sealed class TableEngineTests : IDisposable {
 		Assert.Null(model.CaptureColumnAlignmentsForSession());
 		Assert.Equal(ColumnTextAlignment.Right, model.GetEffectiveColumnAlignment(2));
 	}
+
+	[Fact]
+	public void DialogKeyboardSemanticsAndReadOnlyConfirmationDefaults_AreConfiguredCorrectly() {
+		AppSettingsModel defaults = new();
+		Assert.False(defaults.ConfirmOnClosingApplication);
+		Assert.False(defaults.ConfirmOnClosingSingleTab);
+		Assert.False(defaults.ConfirmOnCancelLoading);
+		Assert.True(defaults.ConfirmOnClosingOtherTabs);
+		Assert.True(defaults.ConfirmOnClosingAllTabs);
+
+		LibrariesDialogViewModel okVm = new();
+		okVm.InitializeDialogCommands();
+		Assert.Single(okVm.DialogCommands);
+		Assert.True(okVm.DialogCommands[0].IsDefault);
+		Assert.True(okVm.DialogCommands[0].IsCancel);
+
+		AppSettingsDialogViewModel okCancelVm = new();
+		okCancelVm.InitializeDialogCommands();
+		Assert.Equal(2, okCancelVm.DialogCommands.Count);
+		Assert.True(okCancelVm.DialogCommands[0].IsDefault);
+		Assert.False(okCancelVm.DialogCommands[0].IsCancel);
+		Assert.False(okCancelVm.DialogCommands[1].IsDefault);
+		Assert.True(okCancelVm.DialogCommands[1].IsCancel);
+	}
 }

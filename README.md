@@ -60,16 +60,16 @@ Every file is opened strictly read-only with shared read/write access (`FileShar
 ## Features
 
 - **Instant first-paint and background indexing**
-  - When launched with a file path, the header sample (`512 KB`) is prefetched in parallel with WPF and container startup (`~1 ms` warm / `~16 ms` cold first-paint on a 500k-row CSV).
+  - When launched with a file path, the header sample (`512 KB`) is prefetched in parallel with zero-reflection WPF startup (`~1 ms` warm / `~16 ms` cold first-paint on a 500k-row CSV).
   - Remaining bytes are indexed in the background across all CPU cores using `Parallel.For` and `.NET 10` SIMD `SearchValues<byte>` (`1.4+ GB/s`). You can scroll, select and search immediately, or click **Stop** at any point to browse what is already loaded.
   - Double-clicking another file in File Explorer hands the path over a named pipe to the existing window in milliseconds instead of starting a second process.
-- **64-bit paged memory and zero-allocation bitmap grid**
-  - Raw CSV bytes stay in 32 MB chunks and are indexed by flat 16,384-row `ulong[]` pages (with a sparse overflow table for extra-wide rows), decoding strings only for the cells currently on screen.
+- **Zero-copy memory mapping and zero-allocation bitmap grid**
+  - Large CSV and JSONL files are backed by non-exclusive read-only memory-mapped windows (`> 2 GiB`) and indexed by flat 16,384-row `ulong[]` pages (with a sparse overflow table for extra-wide rows), decoding strings only for the cells currently on screen.
   - `FastWpfGrid` draws directly to a `WriteableBitmap` with ClearType / grayscale glyph caching and value-type `readonly struct FastGridCell`, producing zero per-frame heap allocations while scrolling.
 - **Find, filter, sort and transpose**
   - Multi-core background **Find** (`Ctrl+F`) with CJK/ASCII byte pre-filtering and live `3 / 1,000` match counters.
   - **Row Filter** (`Ctrl+Shift+F`) supporting substring match, exact match and linear-time `NonBacktracking` regular expressions.
-  - Numeric-aware stable **Column Sort**, column hide/reorder dialog, regex highlight rules, and zero-copy $O(1)$ **Transpose**.
+  - Numeric-aware stable **Column Sort**, multi-select column visibility/reorder/alignment dialog, regex highlight rules, and zero-copy $O(1)$ **Transpose**.
 - **Inspection, tailing and export**
   - **Go To** popover (`Ctrl+G`) accepts row numbers (`1200`), Excel addresses (`C1200`) and row/column pairs (`1200:3` or `R1200C3`).
   - **Cell Detail** panel (`F2`) shows full multi-line cell text and automatically pretty-prints JSON objects and arrays.
@@ -110,8 +110,8 @@ Every [release](https://github.com/RainbowWolfer/SimpleExcelViewer/releases/late
 
 1. **x64 or ARM64?** Most PCs are x64 (`Win64`). Pick `ARM64` for Snapdragon laptops and tablets such as Surface Pro 11.
 2. **Installer or Portable?**
-   - **Installer** is a small framework-dependent setup. If the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) is missing, the installer downloads and installs it automatically, puts the app in `C:\Program Files\RainbowWolfer\Simple Excel Viewer\`, adds Start menu shortcuts, and registers **"Open With SimpleExcelViewer"** in the File Explorer right-click menu.
-   - **Portable** is a self-contained single-file `.exe` with the .NET 10 runtime bundled inside. It needs no installation and no admin rights—drop it in any folder or on a USB drive and run it.
+   - **Installer** (`~3.9 MB`) is a compact framework-dependent setup. If the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) is missing, the installer downloads and installs it automatically, puts the app in `C:\Program Files\RainbowWolfer\Simple Excel Viewer\`, adds Start menu shortcuts, and registers **"Open With SimpleExcelViewer"** in the File Explorer right-click menu.
+   - **Portable** is a self-contained single-file `.exe` with the .NET 10 runtime bundled inside. It needs no installation and no admin rights; drop it in any folder or on a USB drive and run it.
 
 | File | Package |
 | --- | --- |

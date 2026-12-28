@@ -106,7 +106,6 @@ public class DialogWindowWrapper : ContentControl {
 				ResultDialogCommand = command;
 				Window.DialogResult = result.DialogResultFlag;
 				Window.Close();
-				DialogViewModel.OnWindowClosed();
 			}
 		}
 	}

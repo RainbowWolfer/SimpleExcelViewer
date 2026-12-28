@@ -159,7 +159,24 @@ public partial class TabView : UserControl {
 
 	private void DetailThumb_DragDelta(object sender, DragDeltaEventArgs e) {
 		if (DataContext is TabViewModel vm) {
-			vm.DetailPanelWidth = Math.Clamp(vm.DetailPanelWidth - e.HorizontalChange, 200, Math.Max(240, ActualWidth - 200));
+			double maxAllowed = Math.Max(220, Math.Min(ActualWidth - 220, ActualWidth * 0.55));
+			vm.DetailPanelWidth = Math.Clamp(vm.DetailPanelWidth - e.HorizontalChange, 200, maxAllowed);
+		}
+	}
+
+	private void TabView_SizeChanged(object sender, SizeChangedEventArgs e) {
+		if (e.WidthChanged && ActualWidth > 420 && DataContext is TabViewModel vm) {
+			double maxAllowed = Math.Max(220, Math.Min(ActualWidth - 220, ActualWidth * 0.55));
+			if (vm.DetailPanelWidth > maxAllowed) {
+				vm.DetailPanelWidth = maxAllowed;
+			}
+		}
+	}
+
+	private void ToolbarScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e) {
+		if (sender is ScrollViewer sv && sv.ScrollableWidth > 0) {
+			sv.ScrollToHorizontalOffset(sv.HorizontalOffset - e.Delta);
+			e.Handled = true;
 		}
 	}
 }

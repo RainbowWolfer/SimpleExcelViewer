@@ -12,7 +12,7 @@
 	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 
-	<Grid Width="360" Height="240">
+	<Grid Width="440" MaxHeight="320">
 		<ScrollViewer
 			HorizontalScrollBarVisibility="Disabled"
 			PanningMode="VerticalOnly"
@@ -20,7 +20,8 @@
 			VerticalScrollBarVisibility="Auto">
 			<ItemsControl
 				Name="ItemsControl"
-				d:ItemsSource="{d:SampleData ItemCount=5}"
+				d:ItemsSource="{d:SampleData ItemCount=6}"
+				Grid.IsSharedSizeScope="True"
 				ItemsSource="{Binding LibraryRecords}">
 				<ItemsControl.ItemsPanel>
 					<ItemsPanelTemplate>
@@ -30,30 +31,49 @@
 
 				<ItemsControl.ItemTemplate>
 					<DataTemplate>
-						<Grid Margin="0,2">
-							<Grid.ColumnDefinitions>
-								<ColumnDefinition Width="28"/>
-								<ColumnDefinition Width="*"/>
-								<ColumnDefinition Width="100"/>
-								<ColumnDefinition Width="auto"/>
-							</Grid.ColumnDefinitions>
+						<Border
+							Padding="6,6"
+							BorderBrush="{DynamicResource Brush.Border.Subtle}"
+							BorderThickness="0,0,0,1"
+							SnapsToDevicePixels="True">
+							<Grid>
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="26"/>
+									<ColumnDefinition Width="*"/>
+									<ColumnDefinition Width="Auto" SharedSizeGroup="LibVersionCol"/>
+									<ColumnDefinition Width="Auto" SharedSizeGroup="LibLinkCol"/>
+								</Grid.ColumnDefinitions>
 
-							<TextBlock>
-								<TextBlock.Text>
-									<MultiBinding Converter="{StaticResource IListToIndexConverter}">
-										<Binding ElementName="ItemsControl" Path="Items"/>
-										<Binding/>
-									</MultiBinding>
-								</TextBlock.Text>
-							</TextBlock>
+								<TextBlock VerticalAlignment="Center" Foreground="{DynamicResource Brush.Text.Muted}">
+									<TextBlock.Text>
+										<MultiBinding Converter="{StaticResource IListToIndexConverter}">
+											<Binding ElementName="ItemsControl" Path="Items"/>
+											<Binding/>
+										</MultiBinding>
+									</TextBlock.Text>
+								</TextBlock>
 
-							<TextBlock Grid.Column="1" Text="{Binding Name}"/>
-							<TextBlock Grid.Column="2" Text="{Binding Version}"/>
-							<controls:HyperLink
-								Grid.Column="3"
-								DisplayText="{l:Loc Libraries_Source}"
-								Link="{Binding Link}"/>
-						</Grid>
+								<TextBlock
+									Grid.Column="1"
+									VerticalAlignment="Center"
+									Foreground="{DynamicResource Brush.Text.Primary}"
+									Text="{Binding Name}"
+									TextTrimming="CharacterEllipsis"/>
+								<TextBlock
+									Grid.Column="2"
+									Margin="12,0,16,0"
+									VerticalAlignment="Center"
+									FontSize="12"
+									Foreground="{DynamicResource Brush.Text.Secondary}"
+									Text="{Binding Version}"
+									TextWrapping="NoWrap"/>
+								<controls:HyperLink
+									Grid.Column="3"
+									VerticalAlignment="Center"
+									DisplayText="{l:Loc Libraries_Source}"
+									Link="{Binding Link}"/>
+							</Grid>
+						</Border>
 					</DataTemplate>
 				</ItemsControl.ItemTemplate>
 			</ItemsControl>

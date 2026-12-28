@@ -46,6 +46,16 @@ public class DialogCommand : BindableBase {
 		set => SetValue(value);
 	}
 
+	public bool IsDefault {
+		get => GetValue<bool>();
+		set => SetValue(value);
+	}
+
+	public bool IsCancel {
+		get => GetValue<bool>();
+		set => SetValue(value);
+	}
+
 	public DialogCommand() {
 		Tag = null;
 		Content = string.Empty;
@@ -179,7 +189,10 @@ public abstract class DialogViewModelOk<T> : DialogViewModel<T> {
 	protected DialogCommand ConfirmDialogCommand { get; }
 
 	protected DialogViewModelOk() {
-		ConfirmDialogCommand = new DialogCommand(MessageBoxResult.OK, Localization.L.Get("Common_Ok"), ConfirmCommand);
+		ConfirmDialogCommand = new DialogCommand(MessageBoxResult.OK, Localization.L.Get("Common_Ok"), ConfirmCommand) {
+			IsDefault = true,
+			IsCancel = true,
+		};
 	}
 
 	public void RefreshLocalizedCommands() {
@@ -207,8 +220,12 @@ public abstract class DialogViewModelOkCancel<T> : DialogViewModel<T> {
 	protected DialogCommand CancelDialogCommand { get; }
 
 	protected DialogViewModelOkCancel() {
-		ConfirmDialogCommand = new DialogCommand(MessageBoxResult.OK, Localization.L.Get("Common_Confirm"), ConfirmCommand);
-		CancelDialogCommand = new DialogCommand(MessageBoxResult.Cancel, Localization.L.Get("Common_Cancel"), CancelCommand);
+		ConfirmDialogCommand = new DialogCommand(MessageBoxResult.OK, Localization.L.Get("Common_Confirm"), ConfirmCommand) {
+			IsDefault = true,
+		};
+		CancelDialogCommand = new DialogCommand(MessageBoxResult.Cancel, Localization.L.Get("Common_Cancel"), CancelCommand) {
+			IsCancel = true,
+		};
 	}
 
 	public void RefreshLocalizedCommands() {

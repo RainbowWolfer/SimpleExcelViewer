@@ -291,18 +291,18 @@
 							<span data-i18n="en">Instant first-paint &amp; pipe handoff</span>
 							<span data-i18n="zh">并发预读首屏与单实例秒切</span>
 						</h3>
-						<p data-i18n="en">File headers are prefetched while WPF initializes. Opening a second file from File Explorer hands the path over a named pipe to the running window in milliseconds instead of cold-starting a new process.</p>
-						<p data-i18n="zh">启动时文件头部预读与容器初始化同步并行；从资源管理器打开后续文件通过命名管道毫秒级转交现有窗口，免去新进程冷启动。</p>
+						<p data-i18n="en">File headers are prefetched in parallel with zero-reflection startup. Opening a second file from File Explorer hands the path over a named pipe to the running window in milliseconds instead of cold-starting a new process.</p>
+						<p data-i18n="zh">启动时文件头部预读与零反射界面初始化同步并行；从资源管理器打开后续文件通过命名管道毫秒级转交现有窗口，免去新进程冷启动。</p>
 					</li>
 
 					<li class="feature">
 						<h3 class="h-with-icon">
 							<svg class="h-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
-							<span data-i18n="en">64-bit paged memory &amp; bitmap grid</span>
-							<span data-i18n="zh">64 位页式内存与位图光栅网格</span>
+							<span data-i18n="en">Zero-copy memory mapping &amp; bitmap grid</span>
+							<span data-i18n="zh">零拷贝内存映射与位图光栅网格</span>
 						</h3>
-						<p data-i18n="en">CSV offsets live in flat 16,384-row <code>ulong[]</code> pages over 32 MB byte chunks, decoding text only for visible cells. The custom <code>WriteableBitmap</code> renderer caches ClearType glyphs with zero per-cell heap allocations.</p>
-						<p data-i18n="zh">原始字节驻留 32 MB 连续块并以 16,384 行扁平 <code>ulong[]</code> 页索引，仅在可视区按需解码字符串；<code>FastWpfGrid</code> 直接向位图缓冲光栅化 ClearType 字形，滚动帧零 GC 分配。</p>
+						<p data-i18n="en">Large CSV and JSONL files map directly over read-only multi-window views (&gt; 2 GiB) with flat 16,384-row <code>ulong[]</code> pages, decoding text only for visible cells. The custom <code>WriteableBitmap</code> renderer caches ClearType glyphs with zero per-cell heap allocations.</p>
+						<p data-i18n="zh">大文件采用非独占只读内存映射多窗口寻址（突破 2 GiB）并以 16,384 行扁平 <code>ulong[]</code> 页索引，仅在可视区按需解码字符串；<code>FastWpfGrid</code> 直接向位图缓冲光栅化 ClearType 字形，滚动帧零 GC 分配。</p>
 					</li>
 
 					<li class="feature">
@@ -311,8 +311,8 @@
 							<span data-i18n="en">Multi-core find, filter &amp; sort</span>
 							<span data-i18n="zh">多核查找、行筛选与稳定排序</span>
 						</h3>
-						<p data-i18n="en">Background multi-core find (<kbd>Ctrl+F</kbd>) with byte pre-filtering and hit counters, row filtering (<kbd>Ctrl+Shift+F</kbd>) via substring, exact match or linear-time <code>NonBacktracking</code> regex, plus numeric-aware stable column sorting.</p>
-						<p data-i18n="zh">后台多核字节预筛查找（<kbd>Ctrl+F</kbd>，实时显示命中序号/总数）、行筛选（<kbd>Ctrl+Shift+F</kbd>，支持包含、等于与防回溯线性时间安全正则）以及自动识别数值列的稳定排序。</p>
+						<p data-i18n="en">Background multi-core find (<kbd>Ctrl+F</kbd>) with byte pre-filtering and hit counters, row filtering (<kbd>Ctrl+Shift+F</kbd>) via substring, exact match or linear-time <code>NonBacktracking</code> regex, numeric-aware stable sorting, and multi-select column alignment/visibility management.</p>
+						<p data-i18n="zh">后台多核字节预筛查找（<kbd>Ctrl+F</kbd>，实时显示命中序号/总数）、行筛选（<kbd>Ctrl+Shift+F</kbd>，支持包含、等于与防回溯线性时间安全正则）、自动识别数值列的稳定排序与多选批量列对齐/显隐管理。</p>
 					</li>
 
 					<li class="feature">
@@ -483,12 +483,12 @@
 				</div>
 
 				<ul class="download-notes" data-i18n="en">
-					<li><strong>Installer (recommended)</strong>: Compact download (~10 MB). Automatically downloads and installs the <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 Desktop Runtime</a> if missing, installs to <code>C:\Program Files\RainbowWolfer\Simple Excel Viewer\</code>, and adds <em>"Open With SimpleExcelViewer"</em> to the File Explorer right-click menu.</li>
-					<li><strong>Portable single-file</strong>: Self-contained single <code>.exe</code> (~83–87 MB) with the .NET 10 runtime bundled inside. Needs no installation and no admin rights — put it on any machine or USB drive and double-click.</li>
+					<li><strong>Installer (recommended)</strong>: Compact download (~3.9 MB). Automatically downloads and installs the <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 Desktop Runtime</a> if missing, installs to <code>C:\Program Files\RainbowWolfer\Simple Excel Viewer\</code>, and adds <em>"Open With SimpleExcelViewer"</em> to the File Explorer right-click menu.</li>
+					<li><strong>Portable single-file</strong>: Self-contained single <code>.exe</code> (~80–85 MB) with the .NET 10 runtime bundled inside. Needs no installation and no admin rights; put it on any machine or USB drive and double-click.</li>
 				</ul>
 				<ul class="download-notes" data-i18n="zh">
-					<li><strong>安装版（推荐）</strong>：体积小巧（约 10 MB），缺少 <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 桌面运行时</a> 时会自动引导下载安装，默认装入 <code>C:\Program Files\RainbowWolfer\Simple Excel Viewer\</code>，并向资源管理器右键菜单注册<em>“使用 SimpleExcelViewer 打开”</em>。</li>
-					<li><strong>单文件便携版</strong>：内置完整 .NET 10 运行时的独立单文件 <code>.exe</code>（约 83–87 MB），无需安装、无需管理员权限，放到任意目录或 U 盘双击即用。</li>
+					<li><strong>安装版（推荐）</strong>：体积小巧（约 3.9 MB），缺少 <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 桌面运行时</a> 时会自动引导下载安装，默认装入 <code>C:\Program Files\RainbowWolfer\Simple Excel Viewer\</code>，并向资源管理器右键菜单注册<em>“使用 SimpleExcelViewer 打开”</em>。</li>
+					<li><strong>单文件便携版</strong>：内置完整 .NET 10 运行时的独立单文件 <code>.exe</code>（约 80–85 MB），无需安装、无需管理员权限，放到任意目录或 U 盘双击即用。</li>
 				</ul>
 
 				<div class="download-meta">
@@ -550,7 +550,7 @@
 							<span data-i18n="en">Does it send any telemetry or network requests?</span>
 							<span data-i18n="zh">软件会联网上传数据或收集遥测信息吗？</span>
 						</summary>
-						<p data-i18n="en">Zero. Simple Excel Viewer is 100% offline. It contains no analytics, no telemetry, no auto-updater background daemon and makes zero network requests (external links only open in your browser when you explicitly click GitHub in the Help / About dialog).</p>
+						<p data-i18n="en">Zero. Simple Excel Viewer is 100% offline. It contains no analytics, no telemetry, no auto-updater background daemon and makes zero network requests (external links only open in your browser when you explicitly click GitHub in the About dialog).</p>
 						<p data-i18n="zh">完全不会。Simple Excel Viewer 是 100% 纯本地离线工具，零遥测、零统计、无后台常驻服务、不发起任何网络请求（仅在你主动点击“关于”中的 GitHub 链接时调用系统浏览器）。</p>
 					</details>
 				</div>

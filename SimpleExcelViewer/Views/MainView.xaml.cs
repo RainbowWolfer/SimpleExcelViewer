@@ -302,6 +302,23 @@ internal class MainViewModel : BindableBase {
 	}
 	private bool CanOpenFile(RecentFileItemModel? item) => item != null && item.FilePath.IsNotBlank();
 
+	private DelegateCommand<RecentFileItemModel>? revealRecentFileCommand;
+	public IDelegateCommand RevealRecentFileCommand => revealRecentFileCommand ??= new(item => {
+		if (item is not null && item.FilePath.IsNotBlank()) {
+			RevealFileInExplorer(item.FilePath);
+		}
+	}, CanOpenFile);
+
+	private DelegateCommand<RecentFileItemModel>? copyRecentFilePathCommand;
+	public IDelegateCommand CopyRecentFilePathCommand => copyRecentFilePathCommand ??= new(item => item?.FilePath.CopyToClipboard(), CanOpenFile);
+
+	private DelegateCommand<RecentFileItemModel>? removeRecentFileCommand;
+	public IDelegateCommand RemoveRecentFileCommand => removeRecentFileCommand ??= new(item => {
+		if (item is not null && item.FilePath.IsNotBlank()) {
+			RecentFilesService.Remove(item.FilePath);
+		}
+	}, CanOpenFile);
+
 	private DelegateCommand? openPastedFilePathCommand;
 	public IDelegateCommand OpenPastedFilePathCommand => openPastedFilePathCommand ??= new(OpenPastedFilePath);
 	private void OpenPastedFilePath() {

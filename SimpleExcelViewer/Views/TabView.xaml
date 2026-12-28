@@ -15,6 +15,7 @@
 	d:Width="960"
 	Background="{DynamicResource Brush.Surface}"
 	Foreground="{DynamicResource Brush.Text.Primary}"
+	SizeChanged="TabView_SizeChanged"
 	mc:Ignorable="d">
 
 	<Grid>
@@ -180,6 +181,7 @@
 											x:Name="GoToTextBox"
 											Width="172"
 											Height="28"
+											MaxLength="64"
 											VerticalContentAlignment="Center"
 											PreviewKeyDown="GoToTextBox_PreviewKeyDown"
 											Text="{Binding Parameter.GoToInput, UpdateSourceTrigger=PropertyChanged}">
@@ -210,107 +212,115 @@
 						</Popup>
 					</StackPanel>
 
-					<!--  左侧：7 项高频图文控件  -->
-					<wpf:SpacingStackPanel
-						HorizontalSpacing="2"
-						ItemVerticalAlignment="Center"
-						Orientation="Horizontal">
-						<Button
-							Command="{Binding ManageColumnsCommand}"
-							Style="{StaticResource ToolbarButtonStyle}"
-							ToolTip="{l:Loc Tip_ManageColumns}">
-							<StackPanel Orientation="Horizontal">
-								<icons:IconView
-									Margin="0,0,6,0"
-									VerticalAlignment="Center"
-									FontSize="16"
-									Icon="Column_Regular"/>
-								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Columns}"/>
-							</StackPanel>
-						</Button>
+					<!--  左侧：7 项高频图文控件（窄窗下支持滚轮/触控平滑横移，杜绝右侧硬切半截图标）  -->
+					<ScrollViewer
+						Margin="0,0,6,0"
+						HorizontalScrollBarVisibility="Hidden"
+						PanningMode="HorizontalOnly"
+						PreviewMouseWheel="ToolbarScrollViewer_PreviewMouseWheel"
+						Stylus.IsFlicksEnabled="False"
+						VerticalScrollBarVisibility="Disabled">
+						<wpf:SpacingStackPanel
+							HorizontalSpacing="2"
+							ItemVerticalAlignment="Center"
+							Orientation="Horizontal">
+							<Button
+								Command="{Binding ManageColumnsCommand}"
+								Style="{StaticResource ToolbarButtonStyle}"
+								ToolTip="{l:Loc Tip_ManageColumns}">
+								<StackPanel Orientation="Horizontal">
+									<icons:IconView
+										Margin="0,0,6,0"
+										VerticalAlignment="Center"
+										FontSize="16"
+										Icon="Column_Regular"/>
+									<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Columns}"/>
+								</StackPanel>
+							</Button>
 
-						<ComboBox
-							Width="156"
-							Height="28"
-							Margin="2,0"
-							VerticalContentAlignment="Center"
-							ItemTemplate="{StaticResource LocEnumItemTemplate}"
-							ItemsSource="{x:Static local:TabViewModel.ColumnHeaderTypes}"
-							SelectedItem="{Binding Parameter.ColumnHeaderType}"
-							ToolTip="{l:Loc Tip_HeaderFormat}"/>
+							<ComboBox
+								Width="156"
+								Height="28"
+								Margin="2,0"
+								VerticalContentAlignment="Center"
+								ItemTemplate="{StaticResource LocEnumItemTemplate}"
+								ItemsSource="{x:Static local:TabViewModel.ColumnHeaderTypes}"
+								SelectedItem="{Binding Parameter.ColumnHeaderType}"
+								ToolTip="{l:Loc Tip_HeaderFormat}"/>
 
-						<Button
-							Command="{Binding AutoColumnsWidthCommand}"
-							Style="{StaticResource ToolbarButtonStyle}"
-							ToolTip="{l:Loc Tip_AutoWidth}">
-							<StackPanel Orientation="Horizontal">
-								<icons:IconView
-									Margin="0,0,6,0"
-									VerticalAlignment="Center"
-									FontSize="16"
-									Icon="ArrowAutofitWidth_Regular"/>
-								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_AutoWidth}"/>
-							</StackPanel>
-						</Button>
+							<Button
+								Command="{Binding AutoColumnsWidthCommand}"
+								Style="{StaticResource ToolbarButtonStyle}"
+								ToolTip="{l:Loc Tip_AutoWidth}">
+								<StackPanel Orientation="Horizontal">
+									<icons:IconView
+										Margin="0,0,6,0"
+										VerticalAlignment="Center"
+										FontSize="16"
+										Icon="ArrowAutofitWidth_Regular"/>
+									<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_AutoWidth}"/>
+								</StackPanel>
+							</Button>
 
-						<ToggleButton
-							IsChecked="{Binding Parameter.IsTransposed, Mode=TwoWay}"
-							Style="{StaticResource ToolbarToggleButtonStyle}"
-							ToolTip="{l:Loc Tip_Transpose}">
-							<StackPanel Orientation="Horizontal">
-								<icons:IconView
-									Margin="0,0,6,0"
-									VerticalAlignment="Center"
-									FontSize="16"
-									Icon="ArrowSwap_Regular"/>
-								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Transpose}"/>
-							</StackPanel>
-						</ToggleButton>
+							<ToggleButton
+								IsChecked="{Binding Parameter.IsTransposed, Mode=TwoWay}"
+								Style="{StaticResource ToolbarToggleButtonStyle}"
+								ToolTip="{l:Loc Tip_Transpose}">
+								<StackPanel Orientation="Horizontal">
+									<icons:IconView
+										Margin="0,0,6,0"
+										VerticalAlignment="Center"
+										FontSize="16"
+										Icon="ArrowSwap_Regular"/>
+									<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Transpose}"/>
+								</StackPanel>
+							</ToggleButton>
 
-						<Border Style="{StaticResource ToolbarSeparatorStyle}"/>
+							<Border Style="{StaticResource ToolbarSeparatorStyle}"/>
 
-						<ToggleButton
-							IsChecked="{Binding Parameter.IsSearchOpen, Mode=TwoWay}"
-							Style="{StaticResource ToolbarToggleButtonStyle}"
-							ToolTip="{l:Loc Tip_Find}">
-							<StackPanel Orientation="Horizontal">
-								<icons:IconView
-									Margin="0,0,6,0"
-									VerticalAlignment="Center"
-									FontSize="16"
-									Icon="Search_Regular"/>
-								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Find}"/>
-							</StackPanel>
-						</ToggleButton>
+							<ToggleButton
+								IsChecked="{Binding Parameter.IsSearchOpen, Mode=TwoWay}"
+								Style="{StaticResource ToolbarToggleButtonStyle}"
+								ToolTip="{l:Loc Tip_Find}">
+								<StackPanel Orientation="Horizontal">
+									<icons:IconView
+										Margin="0,0,6,0"
+										VerticalAlignment="Center"
+										FontSize="16"
+										Icon="Search_Regular"/>
+									<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Find}"/>
+								</StackPanel>
+							</ToggleButton>
 
-						<ToggleButton
-							IsChecked="{Binding Parameter.IsFilterOpen, Mode=TwoWay}"
-							Style="{StaticResource ToolbarToggleButtonStyle}"
-							ToolTip="{l:Loc Tip_Filter}">
-							<StackPanel Orientation="Horizontal">
-								<icons:IconView
-									Margin="0,0,6,0"
-									VerticalAlignment="Center"
-									FontSize="16"
-									Icon="Filter_Regular"/>
-								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Filter}"/>
-							</StackPanel>
-						</ToggleButton>
+							<ToggleButton
+								IsChecked="{Binding Parameter.IsFilterOpen, Mode=TwoWay}"
+								Style="{StaticResource ToolbarToggleButtonStyle}"
+								ToolTip="{l:Loc Tip_Filter}">
+								<StackPanel Orientation="Horizontal">
+									<icons:IconView
+										Margin="0,0,6,0"
+										VerticalAlignment="Center"
+										FontSize="16"
+										Icon="Filter_Regular"/>
+									<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Filter}"/>
+								</StackPanel>
+							</ToggleButton>
 
-						<ToggleButton
-							IsChecked="{Binding Parameter.IsDetailOpen, Mode=TwoWay}"
-							Style="{StaticResource ToolbarToggleButtonStyle}"
-							ToolTip="{l:Loc Tip_Detail}">
-							<StackPanel Orientation="Horizontal">
-								<icons:IconView
-									Margin="0,0,6,0"
-									VerticalAlignment="Center"
-									FontSize="16"
-									Icon="PanelRight_Regular"/>
-								<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Detail}"/>
-							</StackPanel>
-						</ToggleButton>
-					</wpf:SpacingStackPanel>
+							<ToggleButton
+								IsChecked="{Binding Parameter.IsDetailOpen, Mode=TwoWay}"
+								Style="{StaticResource ToolbarToggleButtonStyle}"
+								ToolTip="{l:Loc Tip_Detail}">
+								<StackPanel Orientation="Horizontal">
+									<icons:IconView
+										Margin="0,0,6,0"
+										VerticalAlignment="Center"
+										FontSize="16"
+										Icon="PanelRight_Regular"/>
+									<TextBlock VerticalAlignment="Center" Text="{l:Loc Toolbar_Detail}"/>
+								</StackPanel>
+							</ToggleButton>
+						</wpf:SpacingStackPanel>
+					</ScrollViewer>
 				</DockPanel>
 			</Border>
 
@@ -376,18 +386,27 @@
 						<icons:IconView FontSize="12" Icon="Dismiss_Regular"/>
 					</Button>
 
-					<wpf:SpacingStackPanel
-						HorizontalSpacing="6"
-						ItemVerticalAlignment="Center"
-						Orientation="Horizontal">
+					<Grid>
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="*" MinWidth="120" MaxWidth="256"/>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="Auto"/>
+						</Grid.ColumnDefinitions>
 						<icons:IconView
+							Grid.Column="0"
+							Margin="0,0,6,0"
+							VerticalAlignment="Center"
 							FontSize="16"
 							Foreground="{DynamicResource Brush.Search.Stripe}"
 							Icon="Search_Regular"/>
 						<TextBox
 							x:Name="SearchTextBox"
-							Width="256"
+							Grid.Column="1"
 							Height="26"
+							MaxLength="2048"
 							VerticalContentAlignment="Center"
 							PreviewKeyDown="SearchTextBox_PreviewKeyDown"
 							Text="{Binding Parameter.SearchQuery, UpdateSourceTrigger=PropertyChanged, Delay=120}"
@@ -404,29 +423,36 @@
 							</TextBox.Style>
 						</TextBox>
 						<Button
+							Grid.Column="2"
+							Margin="6,0,0,0"
 							Command="{Binding FindPreviousCommand}"
 							Style="{StaticResource IconActionButtonStyle}"
 							ToolTip="{l:Loc Tip_FindPrevious}">
 							<icons:IconView FontSize="14" Icon="ChevronUp_Regular"/>
 						</Button>
 						<Button
+							Grid.Column="3"
+							Margin="2,0,0,0"
 							Command="{Binding FindNextCommand}"
 							Style="{StaticResource IconActionButtonStyle}"
 							ToolTip="{l:Loc Tip_FindNext}">
 							<icons:IconView FontSize="14" Icon="ChevronDown_Regular"/>
 						</Button>
 						<CheckBox
-							Margin="4,0"
+							Grid.Column="4"
+							Margin="10,0"
 							VerticalAlignment="Center"
 							Content="{l:Loc Common_MatchCase}"
 							IsChecked="{Binding Parameter.SearchMatchCase, Mode=TwoWay}"/>
 						<TextBlock
-							Margin="4,0,0,0"
+							Grid.Column="5"
+							Margin="2,0,6,0"
 							VerticalAlignment="Center"
 							FontWeight="SemiBold"
 							Foreground="{DynamicResource Brush.Search.Text}"
-							Text="{Binding Parameter.SearchResultHint}"/>
-					</wpf:SpacingStackPanel>
+							Text="{Binding Parameter.SearchResultHint}"
+							TextTrimming="CharacterEllipsis"/>
+					</Grid>
 				</DockPanel>
 			</Border>
 
@@ -450,52 +476,70 @@
 						<icons:IconView FontSize="12" Icon="Dismiss_Regular"/>
 					</Button>
 
-					<wpf:SpacingStackPanel
-						HorizontalSpacing="6"
-						ItemVerticalAlignment="Center"
-						Orientation="Horizontal">
+					<Grid>
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="*" MinWidth="100" MaxWidth="232"/>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="Auto"/>
+						</Grid.ColumnDefinitions>
 						<icons:IconView
+							Grid.Column="0"
+							Margin="0,0,6,0"
+							VerticalAlignment="Center"
 							FontSize="16"
 							Foreground="{DynamicResource Brush.Filter.Stripe}"
 							Icon="Filter_Regular"/>
 						<ComboBox
-							Width="172"
+							Grid.Column="1"
+							Width="148"
 							Height="26"
+							Margin="0,0,6,0"
 							VerticalContentAlignment="Center"
 							DisplayMemberPath="Name"
 							ItemsSource="{Binding Parameter.FilterColumnOptions}"
 							SelectedItem="{Binding Parameter.SelectedFilterColumn}"/>
 						<ComboBox
-							Width="104"
+							Grid.Column="2"
+							Width="96"
 							Height="26"
+							Margin="0,0,6,0"
 							VerticalContentAlignment="Center"
 							ItemTemplate="{StaticResource LocEnumItemTemplate}"
 							ItemsSource="{x:Static vm:TabItemViewModel.FilterModes}"
 							SelectedItem="{Binding Parameter.FilterMode}"/>
 						<TextBox
 							x:Name="FilterTextBox"
-							Width="232"
+							Grid.Column="3"
 							Height="26"
+							MaxLength="2048"
 							VerticalContentAlignment="Center"
 							PreviewKeyDown="FilterTextBox_PreviewKeyDown"
 							Text="{Binding Parameter.FilterText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
 							ToolTip="{l:Loc Tip_FilterBox}"/>
 						<CheckBox
-							Margin="4,0"
+							Grid.Column="4"
+							Margin="10,0,8,0"
 							VerticalAlignment="Center"
 							Content="{l:Loc Common_MatchCase}"
 							IsChecked="{Binding Parameter.FilterMatchCase, Mode=TwoWay}"/>
 						<Button
+							Grid.Column="5"
 							Height="26"
 							Command="{Binding ClearFilterCommand}"
 							Content="{l:Loc Filter_Clear}"/>
 						<TextBlock
-							Margin="4,0,0,0"
+							Grid.Column="6"
+							Margin="8,0,6,0"
 							VerticalAlignment="Center"
 							FontWeight="SemiBold"
 							Foreground="{DynamicResource Brush.Filter.Text}"
-							Text="{Binding Parameter.FilterResultHint}"/>
-					</wpf:SpacingStackPanel>
+							Text="{Binding Parameter.FilterResultHint}"
+							TextTrimming="CharacterEllipsis"/>
+					</Grid>
 				</DockPanel>
 			</Border>
 

@@ -186,8 +186,8 @@ internal sealed class MainWindowViewModel : BindableBase, IDisposable {
 			window.Left = p.Left;
 			window.Top = p.Top;
 		}
-		window.Width = Math.Min(p.Width, SystemParameters.VirtualScreenWidth);
-		window.Height = Math.Min(p.Height, SystemParameters.VirtualScreenHeight);
+		window.Width = Math.Clamp(p.Width, window.MinWidth, SystemParameters.VirtualScreenWidth);
+		window.Height = Math.Clamp(p.Height, window.MinHeight, SystemParameters.VirtualScreenHeight);
 		if (p.IsMaximized) {
 			window.WindowState = WindowState.Maximized;
 		}

@@ -330,6 +330,7 @@
 												<TextBox
 													x:Name="RegexTextBox"
 													Height="30"
+													MaxLength="2048"
 													Padding="8,0"
 													VerticalContentAlignment="Center"
 													FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"

@@ -597,6 +597,32 @@
 											Command="{Binding Source={StaticResource ViewModel}, Path=Data.OpenFileCommand}"
 											CommandParameter="{Binding}"
 											ToolTip="{Binding FilePath}">
+											<Button.ContextMenu>
+												<ContextMenu>
+													<MenuItem
+														Command="{Binding Source={StaticResource ViewModel}, Path=Data.OpenFileCommand}"
+														CommandParameter="{Binding}"
+														Header="{l:Loc Menu_OpenRecent}"
+														Icon="{icons:Icon FolderOpen_Regular}"/>
+													<Separator/>
+													<MenuItem
+														Command="{Binding Source={StaticResource ViewModel}, Path=Data.RevealRecentFileCommand}"
+														CommandParameter="{Binding}"
+														Header="{l:Loc Menu_RevealInExplorer}"
+														Icon="{icons:Icon FolderArrowRight_Regular}"/>
+													<MenuItem
+														Command="{Binding Source={StaticResource ViewModel}, Path=Data.CopyRecentFilePathCommand}"
+														CommandParameter="{Binding}"
+														Header="{l:Loc Menu_CopyFilePath}"
+														Icon="{icons:Icon Copy_Regular}"/>
+													<Separator/>
+													<MenuItem
+														Command="{Binding Source={StaticResource ViewModel}, Path=Data.RemoveRecentFileCommand}"
+														CommandParameter="{Binding}"
+														Header="{l:Loc Menu_RemoveRecent}"
+														Icon="{icons:Icon Delete_Regular}"/>
+												</ContextMenu>
+											</Button.ContextMenu>
 											<DockPanel>
 												<TextBlock
 													Margin="12,0,0,0"
@@ -759,29 +785,27 @@
 					</Border>
 				</StackPanel>
 
-				<!-- 左侧：文件路径（左键复制，右键菜单） + 警告提示 -->
+				<!-- 左侧：文件路径（左键复制，右键菜单） + 警告提示 + 加载耗时（弹性双段省略，窄窗零硬切） -->
 				<Grid>
-					<DockPanel Visibility="{Binding SelectedItem, Converter={StaticResource Object2VisibilityConverter}}">
+					<Grid Visibility="{Binding SelectedItem, Converter={StaticResource Object2VisibilityConverter}}">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="*" MinWidth="48"/>
+							<ColumnDefinition Width="Auto"/>
+						</Grid.ColumnDefinitions>
+
 						<icons:IconView
+							Grid.Column="0"
 							Margin="8,0,0,0"
 							VerticalAlignment="Center"
 							wpf:ToolTipExtension.FastToolTip="True"
-							DockPanel.Dock="Left"
 							FontSize="14"
 							Icon="ErrorCircle_Color"
 							ToolTip="{Binding SelectedItem.WarningMessage}"
 							Visibility="{Binding SelectedItem.WarningMessage, Converter={StaticResource String2VisibilityConverter}, FallbackValue=Collapsed}"/>
 
-						<TextBlock
-							Margin="8,0,4,0"
-							VerticalAlignment="Center"
-							DockPanel.Dock="Right"
-							FontSize="12"
-							Foreground="{DynamicResource Brush.Text.Muted}"
-							Text="{Binding SelectedItem.BackgroundStatusText, FallbackValue=''}"
-							Visibility="{Binding SelectedItem.IsBackgroundIndexing, Converter={StaticResource Boolean2VisibilityReConverter}, FallbackValue=Collapsed}"/>
-
 						<Button
+							Grid.Column="1"
 							Style="{StaticResource StatusBarSegmentButtonStyle}"
 							HorizontalAlignment="Left"
 							wpf:ToolTipExtension.FastToolTip="True"
@@ -798,7 +822,19 @@
 							</Button.ContextMenu>
 							<TextBlock Text="{Binding SelectedItem.FilePath, FallbackValue=''}" TextTrimming="CharacterEllipsis"/>
 						</Button>
-					</DockPanel>
+
+						<TextBlock
+							Grid.Column="2"
+							MaxWidth="220"
+							Margin="8,0,4,0"
+							VerticalAlignment="Center"
+							FontSize="12"
+							Foreground="{DynamicResource Brush.Text.Muted}"
+							Text="{Binding SelectedItem.BackgroundStatusText, FallbackValue=''}"
+							TextTrimming="CharacterEllipsis"
+							ToolTip="{Binding SelectedItem.BackgroundStatusText}"
+							Visibility="{Binding SelectedItem.IsBackgroundIndexing, Converter={StaticResource Boolean2VisibilityReConverter}, FallbackValue=Collapsed}"/>
+					</Grid>
 
 					<Border Padding="8,2" Visibility="{Binding SelectedItem, Converter={StaticResource Object2VisibilityReConverter}}">
 						<TextBlock

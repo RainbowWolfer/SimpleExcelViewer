@@ -1,9 +1,12 @@
-using RW.Common.WPF.Helpers;
 using SimpleExcelViewer.Controls;
 using SimpleExcelViewer.ViewModels;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
 
 namespace SimpleExcelViewer.ViewModelServices;
 
@@ -56,13 +59,25 @@ internal static class DialogService {
 		window.AllowDrop = p.AllowDrop;
 		window.Topmost = p.TopMost;
 
+		bool windowClosedNotified = false;
+		void NotifyClosedOnce() {
+			if (!windowClosedNotified) {
+				windowClosedNotified = true;
+				dialogViewModel.OnWindowClosed();
+			}
+		}
+		window.Closed += (_, _) => NotifyClosedOnce();
+
 		if (p.EscapeToClose) {
-			WindowHotKeyActionsHelper.PopupWindowEscape(window);
 			window.PreviewKeyDown += (_, e) => {
-				if (e.Key == Key.Escape) {
+				if (e.Key == Key.Escape && TryDismissOpenPopupInSubtree(window)) {
+					e.Handled = true;
+				}
+			};
+			window.KeyDown += (_, e) => {
+				if (e.Key == Key.Escape && !e.Handled) {
 					e.Handled = true;
 					window.Close();
-					dialogViewModel.OnWindowClosed();
 				}
 			};
 		}
@@ -94,5 +109,28 @@ internal static class DialogService {
 			}
 		}
 		return app.MainWindow is { IsLoaded: true } main ? main : null;
+	}
+
+	private static bool TryDismissOpenPopupInSubtree(DependencyObject? node) {
+		if (node is null) {
+			return false;
+		}
+		if (node is ComboBox { IsDropDownOpen: true } comboBox) {
+			comboBox.IsDropDownOpen = false;
+			return true;
+		}
+		if (node is Popup { IsOpen: true } popup) {
+			popup.IsOpen = false;
+			return true;
+		}
+		if (node is Visual or Visual3D) {
+			int count = VisualTreeHelper.GetChildrenCount(node);
+			for (int i = 0; i < count; i++) {
+				if (TryDismissOpenPopupInSubtree(VisualTreeHelper.GetChild(node, i))) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 }

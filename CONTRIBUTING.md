@@ -42,9 +42,10 @@ Please follow the rules enforced by `.editorconfig` and `AGENTS.md`:
    ```
 4. **Open a Pull Request** targeting `main` and fill out the PR template (include benchmark numbers from `SimpleExcelViewer.Benchmarks` if your change touches parsing, search, or grid rendering).
 
-## Localization
+## Localization & Embedded Icons
 
-UI strings live in `SimpleExcelViewer/Localization/Strings.resx` (English) and `Strings.zh-CN.resx` (Simplified Chinese) and support live hot-switching through `LocalizationManager`.
+- **Localization**: UI strings live in `SimpleExcelViewer/Localization/Strings.cs` (`Strings.English` and `Strings.ChineseSimplified`), verified for key parity by unit tests, and support live hot-switching through `LocalizationManager`.
+- **Icons**: Only the referenced `RW.Icons` subset is embedded under `SimpleExcelViewer/Icons/`. After adding, changing, or removing an icon in XAML or C#, run `powershell -NoProfile -ExecutionPolicy Bypass -File "Scripts\Sync Icons.ps1"` (enforced in CI via `-CheckOnly`).
 
 ## Code of Conduct
 

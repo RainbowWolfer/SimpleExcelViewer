@@ -32,9 +32,14 @@
 	<SolidColorBrush x:Key="Brush.Text.Muted" Color="#667085"/>
 
 	<SolidColorBrush x:Key="Brush.Accent" Color="#2563EB"/>
+	<SolidColorBrush x:Key="Brush.Accent.Hover" Color="#1D4ED8"/>
+	<SolidColorBrush x:Key="Brush.Accent.Pressed" Color="#1E40AF"/>
 	<SolidColorBrush x:Key="Brush.Accent.Text" Color="#1D4ED8"/>
 	<SolidColorBrush x:Key="Brush.Info.Background" Color="#EFF6FF"/>
 	<SolidColorBrush x:Key="Brush.Info.Border" Color="#BFDBFE"/>
+	<SolidColorBrush x:Key="Brush.Warning.Text" Color="#B45309"/>
+	<SolidColorBrush x:Key="Brush.Warning.Background" Color="#FEF3C7"/>
+	<SolidColorBrush x:Key="Brush.Warning.Border" Color="#FCD34D"/>
 
 	<!--  搜索与筛选采用统一干净底色 + 左侧 3px 细指示条，避免大面积彩色横条堆叠  -->
 	<SolidColorBrush x:Key="Brush.Search.Stripe" Color="#D97706"/>

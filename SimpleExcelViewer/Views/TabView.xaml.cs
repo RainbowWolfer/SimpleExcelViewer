@@ -361,6 +361,14 @@ internal class TabViewModel : BindableBase {
 	private DelegateCommand? closeSearchCommand;
 	public IDelegateCommand CloseSearchCommand => closeSearchCommand ??= new(() => Parameter?.CloseSearch());
 
+	private DelegateCommand? clearSearchQueryCommand;
+	public IDelegateCommand ClearSearchQueryCommand => clearSearchQueryCommand ??= new(() => {
+		if (Parameter is not null) {
+			Parameter.SearchQuery = string.Empty;
+			hostView.FocusSearchBox();
+		}
+	});
+
 	private DelegateCommand? closeFilterCommand;
 	public IDelegateCommand CloseFilterCommand => closeFilterCommand ??= new(() => Parameter?.CloseFilter());
 

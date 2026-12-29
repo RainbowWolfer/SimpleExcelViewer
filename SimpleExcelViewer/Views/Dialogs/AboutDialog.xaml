@@ -8,87 +8,132 @@
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:root="clr-namespace:SimpleExcelViewer"
-	xmlns:wpf="RW.Common.WPF"
-	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:AboutDialogViewModel}"
 	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 
 	<UserControl.Resources>
-		<Style x:Key="Row" TargetType="wpf:TitleContent" BasedOn="{StaticResource TitleContentBaseStyle}">
+		<Style x:Key="AboutLabelStyle" TargetType="TextBlock">
+			<Setter Property="FontSize" Value="12"/>
 			<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}"/>
-			<Setter Property="Placement" Value="Left"/>
-			<Setter Property="TitleWidth" Value="150"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+			<Setter Property="TextWrapping" Value="NoWrap"/>
+		</Style>
+		<Style x:Key="AboutValueStyle" TargetType="TextBox" BasedOn="{StaticResource SelectableReadOnlyTextBoxStyle}">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style x:Key="AboutMonoValueStyle" TargetType="TextBox" BasedOn="{StaticResource AboutValueStyle}">
+			<Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Microsoft YaHei UI"/>
 		</Style>
 	</UserControl.Resources>
 
-	<StackPanel>
-		<Grid>
+	<StackPanel Width="420">
+		<!--  顶部品牌区：Logo + 标题字阶 + 作者与链接  -->
+		<Grid Margin="0,0,0,14">
 			<Grid.ColumnDefinitions>
-				<ColumnDefinition Width="auto"/>
+				<ColumnDefinition Width="Auto"/>
 				<ColumnDefinition Width="*"/>
 			</Grid.ColumnDefinitions>
 
-			<Border Margin="8,0" VerticalAlignment="Center">
-				<c:AppLogoControl Size="52"/>
-			</Border>
+			<c:AppLogoControl
+				Grid.Column="0"
+				Margin="0,0,14,0"
+				VerticalAlignment="Center"
+				Size="52"/>
 
-			<Border Grid.Column="1">
-				<StackPanel Margin="8,0">
-					<TextBlock FontSize="24" Text="{x:Static root:AppConfig.DisplayAppName}"/>
-					<TextBlock FontSize="14" Text="{Binding AppManager.AppFullVersion}"/>
-				</StackPanel>
-			</Border>
-		</Grid>
-
-		<Separator Margin="0,8"/>
-
-		<Border Margin="2,0">
-			<StackPanel>
-				<TextBlock Text="By RainbowWolfer (R.Wolfer)"/>
-				<StackPanel Margin="0,2,0,0" Orientation="Horizontal">
-					<c:HyperLink DisplayText="GitHub" Link="{x:Static root:AppConfig.GithubURL}"/>
-					<TextBlock Margin="8,0" Foreground="{DynamicResource Brush.Text.Muted}" Text="·"/>
-					<c:HyperLink DisplayText="{l:Loc SourceCode_Github}" Link="{x:Static root:AppConfig.ProjectRepositoryURL}"/>
+			<StackPanel Grid.Column="1" VerticalAlignment="Center">
+				<TextBlock
+					FontSize="20"
+					FontWeight="SemiBold"
+					Foreground="{DynamicResource Brush.Text.Primary}"
+					Text="{x:Static root:AppConfig.DisplayAppName}"/>
+				<TextBlock
+					Margin="0,2,0,0"
+					FontSize="12"
+					Foreground="{DynamicResource Brush.Text.Secondary}"
+					Text="{Binding AppManager.AppFullVersion}"/>
+				<StackPanel Margin="0,4,0,0" Orientation="Horizontal">
+					<TextBlock
+						VerticalAlignment="Center"
+						FontSize="12"
+						Foreground="{DynamicResource Brush.Text.Muted}"
+						Text="RainbowWolfer"/>
+					<TextBlock
+						Margin="6,0"
+						VerticalAlignment="Center"
+						FontSize="12"
+						Foreground="{DynamicResource Brush.Text.Muted}"
+						Text="·"/>
+					<c:HyperLink
+						VerticalAlignment="Center"
+						DisplayText="GitHub"
+						FontSize="12"
+						Link="{x:Static root:AppConfig.GithubURL}"/>
+					<TextBlock
+						Margin="6,0"
+						VerticalAlignment="Center"
+						FontSize="12"
+						Foreground="{DynamicResource Brush.Text.Muted}"
+						Text="·"/>
+					<c:HyperLink
+						VerticalAlignment="Center"
+						DisplayText="{l:Loc SourceCode_Github}"
+						FontSize="12"
+						Link="{x:Static root:AppConfig.ProjectRepositoryURL}"/>
 				</StackPanel>
 			</StackPanel>
+		</Grid>
+
+		<!--  运行环境与构建元信息面板  -->
+		<Border
+			Padding="12,10"
+			Background="{DynamicResource Brush.Card.Background}"
+			BorderBrush="{DynamicResource Brush.Border.Subtle}"
+			BorderThickness="1"
+			CornerRadius="4"
+			SnapsToDevicePixels="True">
+			<Grid>
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="108"/>
+					<ColumnDefinition Width="*"/>
+				</Grid.ColumnDefinitions>
+				<Grid.RowDefinitions>
+					<RowDefinition Height="24"/>
+					<RowDefinition Height="24"/>
+					<RowDefinition Height="24"/>
+					<RowDefinition Height="24"/>
+					<RowDefinition Height="24"/>
+					<RowDefinition Height="24"/>
+					<RowDefinition Height="24"/>
+					<RowDefinition Height="24"/>
+				</Grid.RowDefinitions>
+
+				<TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource AboutLabelStyle}" Text="{l:Loc About_Admin}"/>
+				<TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource AboutValueStyle}" Text="{Binding AdministratorStatus, Mode=OneWay}"/>
+
+				<TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource AboutLabelStyle}" Text="{l:Loc About_ProcessArch}"/>
+				<TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource AboutMonoValueStyle}" Text="{Binding ProcessArchitecture, Mode=OneWay}"/>
+
+				<TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource AboutLabelStyle}" Text="{l:Loc About_OSArch}"/>
+				<TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource AboutMonoValueStyle}" Text="{Binding OSArchitecture, Mode=OneWay}"/>
+
+				<TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource AboutLabelStyle}" Text="{l:Loc About_BuildMode}"/>
+				<TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource AboutValueStyle}" Text="{Binding AppManager.BuildMode, Mode=OneWay}"/>
+
+				<TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource AboutLabelStyle}" Text="{l:Loc About_Deployment}"/>
+				<TextBox Grid.Row="4" Grid.Column="1" Style="{StaticResource AboutValueStyle}" Text="{Binding DeploymentMode, Mode=OneWay}"/>
+
+				<TextBlock Grid.Row="5" Grid.Column="0" Style="{StaticResource AboutLabelStyle}" Text="{l:Loc About_Runtime}"/>
+				<TextBox Grid.Row="5" Grid.Column="1" Style="{StaticResource AboutMonoValueStyle}" Text="{Binding FrameworkVersion, Mode=OneWay}"/>
+
+				<TextBlock Grid.Row="6" Grid.Column="0" Style="{StaticResource AboutLabelStyle}" Text="{l:Loc About_OS}"/>
+				<TextBox Grid.Row="6" Grid.Column="1" Style="{StaticResource AboutMonoValueStyle}" Text="{Binding OSDescription, Mode=OneWay}"/>
+
+				<TextBlock Grid.Row="7" Grid.Column="0" Style="{StaticResource AboutLabelStyle}" Text="{l:Loc About_StartupTime}"/>
+				<TextBox Grid.Row="7" Grid.Column="1" Style="{StaticResource AboutMonoValueStyle}" Text="{Binding AppManager.AppStartupTimeSpan, StringFormat='mm\\:ss\\.fff', Mode=OneWay}"/>
+			</Grid>
 		</Border>
-
-		<Separator Margin="0,6,0,2"/>
-
-		<wpf:SpacingStackPanel Margin="4,0" Orientation="Vertical" VerticalSpacing="2">
-			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_Admin}">
-				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding AdministratorStatus}"/>
-			</wpf:TitleContent>
-
-			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_ProcessArch}">
-				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding ProcessArchitecture}"/>
-			</wpf:TitleContent>
-
-			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_OSArch}">
-				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding OSArchitecture}"/>
-			</wpf:TitleContent>
-
-			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_BuildMode}">
-				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding AppManager.BuildMode}"/>
-			</wpf:TitleContent>
-
-			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_Deployment}">
-				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding DeploymentMode}"/>
-			</wpf:TitleContent>
-
-			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_Runtime}">
-				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding FrameworkVersion}"/>
-			</wpf:TitleContent>
-
-			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_OS}">
-				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding OSDescription}"/>
-			</wpf:TitleContent>
-
-			<wpf:TitleContent Style="{StaticResource Row}" Title="{l:Loc About_StartupTime}">
-				<TextBlock Foreground="{DynamicResource Brush.Text.Primary}" Text="{Binding AppManager.AppStartupTimeSpan, StringFormat='mm\\:ss\\.fff'}"/>
-			</wpf:TitleContent>
-		</wpf:SpacingStackPanel>
 	</StackPanel>
 
 </UserControl>

@@ -64,6 +64,9 @@ internal class HyperLink : Control {
 	public HyperLink() {
 		link.RequestNavigate += Link_RequestNavigate;
 		link.SetResourceReference(Hyperlink.ForegroundProperty, "Brush.Accent.Text");
+		link.TextDecorations = null;
+		link.MouseEnter += (_, _) => link.TextDecorations = TextDecorations.Underline;
+		link.MouseLeave += (_, _) => link.TextDecorations = null;
 		textBlock.Inlines.Add(link);
 	}
 

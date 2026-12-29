@@ -928,8 +928,10 @@
 						<ScrollViewer
 							x:Name="PART_ContentHost"
 							Focusable="False"
-							HorizontalScrollBarVisibility="Hidden"
-							VerticalScrollBarVisibility="Hidden"/>
+							HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+							PanningMode="{TemplateBinding ScrollViewer.PanningMode}"
+							Stylus.IsFlicksEnabled="False"
+							VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"/>
 					</Border>
 					<ControlTemplate.Triggers>
 						<Trigger Property="IsMouseOver" Value="True">
@@ -942,6 +944,31 @@
 							<Setter Property="Opacity" Value="0.5"/>
 						</Trigger>
 					</ControlTemplate.Triggers>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<!--  无边框可选中只读文本（用于文件信息/关于等属性展示，支持直接框选与 Ctrl+C 复制）  -->
+	<Style x:Key="SelectableReadOnlyTextBoxStyle" TargetType="{x:Type TextBox}">
+		<Setter Property="IsReadOnly" Value="True"/>
+		<Setter Property="IsReadOnlyCaretVisible" Value="False"/>
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+		<Setter Property="SelectionBrush" Value="{DynamicResource Brush.Accent}"/>
+		<Setter Property="BorderThickness" Value="0"/>
+		<Setter Property="Padding" Value="0"/>
+		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type TextBox}">
+					<ScrollViewer
+						x:Name="PART_ContentHost"
+						Focusable="False"
+						HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+						PanningMode="{TemplateBinding ScrollViewer.PanningMode}"
+						Stylus.IsFlicksEnabled="False"
+						VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"/>
 				</ControlTemplate>
 			</Setter.Value>
 		</Setter>
@@ -1012,7 +1039,10 @@
 												VerticalAlignment="Center"
 												Data="M 0 0 L 4 4 L 8 0"
 												Stroke="{DynamicResource Brush.Text.Muted}"
-												StrokeThickness="1.4"/>
+												StrokeEndLineCap="Round"
+												StrokeLineJoin="Round"
+												StrokeStartLineCap="Round"
+												StrokeThickness="1.5"/>
 										</Border>
 									</Border>
 									<ControlTemplate.Triggers>
@@ -1022,6 +1052,9 @@
 										<Trigger Property="IsChecked" Value="True">
 											<Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
 										</Trigger>
+										<DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=ComboBox}}" Value="True">
+											<Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+										</DataTrigger>
 									</ControlTemplate.Triggers>
 								</ControlTemplate>
 							</ToggleButton.Template>
@@ -1119,6 +1152,90 @@
 	</Style>
 
 	<Style TargetType="{x:Type Button}" BasedOn="{StaticResource Button.Custom}"/>
+
+	<Style x:Key="Button.Primary" TargetType="{x:Type Button}" BasedOn="{StaticResource Button.Custom}">
+		<Setter Property="Background" Value="{DynamicResource Brush.Accent}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+		<Setter Property="Foreground" Value="#FFFFFF"/>
+		<Setter Property="FontWeight" Value="SemiBold"/>
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="{x:Type Button}">
+					<Border
+						x:Name="PART_Border"
+						Padding="{TemplateBinding Padding}"
+						Background="{TemplateBinding Background}"
+						BorderBrush="{TemplateBinding BorderBrush}"
+						BorderThickness="{TemplateBinding BorderThickness}"
+						CornerRadius="4"
+						SnapsToDevicePixels="True">
+						<ContentPresenter
+							HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+							VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+					</Border>
+					<ControlTemplate.Triggers>
+						<Trigger Property="IsMouseOver" Value="True">
+							<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Accent.Hover}"/>
+							<Setter TargetName="PART_Border" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Hover}"/>
+						</Trigger>
+						<Trigger Property="IsPressed" Value="True">
+							<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Accent.Pressed}"/>
+							<Setter TargetName="PART_Border" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Pressed}"/>
+						</Trigger>
+						<Trigger Property="IsEnabled" Value="False">
+							<Setter Property="Opacity" Value="0.45"/>
+						</Trigger>
+					</ControlTemplate.Triggers>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style x:Key="DialogFooterButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource Button.Custom}">
+		<Setter Property="Height" Value="30"/>
+		<Setter Property="MinWidth" Value="84"/>
+		<Setter Property="Padding" Value="14,0"/>
+		<Setter Property="Margin" Value="8,0,0,0"/>
+		<Style.Triggers>
+			<Trigger Property="IsDefault" Value="True">
+				<Setter Property="Background" Value="{DynamicResource Brush.Accent}"/>
+				<Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+				<Setter Property="Foreground" Value="#FFFFFF"/>
+				<Setter Property="FontWeight" Value="SemiBold"/>
+				<Setter Property="Template">
+					<Setter.Value>
+						<ControlTemplate TargetType="{x:Type Button}">
+							<Border
+								x:Name="PART_Border"
+								Padding="{TemplateBinding Padding}"
+								Background="{TemplateBinding Background}"
+								BorderBrush="{TemplateBinding BorderBrush}"
+								BorderThickness="{TemplateBinding BorderThickness}"
+								CornerRadius="4"
+								SnapsToDevicePixels="True">
+								<ContentPresenter
+									HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+									VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+							</Border>
+							<ControlTemplate.Triggers>
+								<Trigger Property="IsMouseOver" Value="True">
+									<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Accent.Hover}"/>
+									<Setter TargetName="PART_Border" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Hover}"/>
+								</Trigger>
+								<Trigger Property="IsPressed" Value="True">
+									<Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource Brush.Accent.Pressed}"/>
+									<Setter TargetName="PART_Border" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Pressed}"/>
+								</Trigger>
+								<Trigger Property="IsEnabled" Value="False">
+									<Setter Property="Opacity" Value="0.45"/>
+								</Trigger>
+							</ControlTemplate.Triggers>
+						</ControlTemplate>
+					</Setter.Value>
+				</Setter>
+			</Trigger>
+		</Style.Triggers>
+	</Style>
 
 	<Style x:Key="ToolbarButtonStyle" TargetType="{x:Type ButtonBase}">
 		<Setter Property="MinHeight" Value="28"/>
@@ -1317,13 +1434,13 @@
 	</Style>
 
 	<Style x:Key="DialogStyle" TargetType="{x:Type UserControl}">
-		<Setter Property="Padding" Value="8"/>
+		<Setter Property="Padding" Value="16,14,16,14"/>
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
 		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
 	</Style>
 
 	<Style TargetType="{x:Type c:DialogWindowWrapper}">
-		<Setter Property="Padding" Value="6,0,6,6"/>
+		<Setter Property="Padding" Value="0"/>
 		<Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
 		<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
 		<Setter Property="IsTabStop" Value="False"/>
@@ -1331,27 +1448,30 @@
 			<Setter.Value>
 				<ControlTemplate TargetType="{x:Type c:DialogWindowWrapper}">
 					<Border
-						Padding="{TemplateBinding Padding}"
 						Background="{TemplateBinding Background}"
 						BorderBrush="{TemplateBinding BorderBrush}"
-						BorderThickness="{TemplateBinding BorderThickness}">
+						BorderThickness="{TemplateBinding BorderThickness}"
+						SnapsToDevicePixels="True">
 						<Grid>
 							<Grid.RowDefinitions>
 								<RowDefinition Height="*"/>
-								<RowDefinition Height="auto"/>
+								<RowDefinition Height="Auto"/>
 							</Grid.RowDefinitions>
 
-							<Border Grid.Row="0" Padding="{TemplateBinding Padding}">
-								<ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
-							</Border>
+							<ContentPresenter
+								Grid.Row="0"
+								Margin="{TemplateBinding Padding}"
+								Content="{TemplateBinding Content}"
+								ContentTemplate="{TemplateBinding ContentTemplate}"/>
 
 							<Border
 								Grid.Row="1"
-								Padding="0,6,0,0"
+								Padding="14,10"
+								Background="{DynamicResource Brush.Surface.StatusBar}"
 								BorderBrush="{DynamicResource Brush.Border.Subtle}"
-								BorderThickness="0,1,0,0">
+								BorderThickness="0,1,0,0"
+								SnapsToDevicePixels="True">
 								<ItemsControl
-									Margin="4,2"
 									HorizontalAlignment="Right"
 									ItemsSource="{TemplateBinding DialogCommands}">
 									<ItemsControl.ItemsPanel>
@@ -1363,15 +1483,13 @@
 									<ItemsControl.ItemTemplate>
 										<DataTemplate DataType="{x:Type vm:DialogCommand}">
 											<Button
-												Height="32"
-												MinWidth="88"
-												Margin="4,0,0,0"
 												Command="{Binding RelativeSource={RelativeSource AncestorType=c:DialogWindowWrapper}, Path=DialogButtonCommand}"
 												CommandParameter="{Binding}"
 												Content="{Binding Content}"
 												IsCancel="{Binding IsCancel}"
 												IsDefault="{Binding IsDefault}"
-												IsEnabled="{Binding IsEnabled}"/>
+												IsEnabled="{Binding IsEnabled}"
+												Style="{StaticResource DialogFooterButtonStyle}"/>
 										</DataTemplate>
 									</ItemsControl.ItemTemplate>
 								</ItemsControl>

@@ -1,5 +1,6 @@
 using RW.Common.Helpers;
 using SimpleExcelViewer.Mvvm;
+using SimpleExcelViewer.Views.Dialogs;
 
 namespace SimpleExcelViewer.ViewModels;
 
@@ -28,6 +29,12 @@ public class RegexConfigItem : BindableBase {
 
 	public string Regex {
 		get => GetValue<string>() ?? string.Empty;
-		set => SetValue(value);
+		set {
+			if (SetValue(value)) {
+				RaisePropertyChanged(nameof(IsRegexInvalid));
+			}
+		}
 	}
+
+	public bool IsRegexInvalid => !ConfigHighlightDialogViewModel.IsValidRegexPattern(Regex);
 }

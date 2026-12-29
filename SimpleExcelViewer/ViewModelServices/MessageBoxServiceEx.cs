@@ -107,8 +107,9 @@ internal static class AppMessageBox {
 
 		Border footerBorder = new() {
 			BorderThickness = new Thickness(0, 1, 0, 0),
-			Padding = new Thickness(12, 8, 12, 10),
+			Padding = new Thickness(14, 10, 14, 10),
 		};
+		footerBorder.SetResourceReference(Border.BackgroundProperty, "Brush.Surface.StatusBar");
 		footerBorder.SetResourceReference(Border.BorderBrushProperty, "Brush.Border.Subtle");
 
 		StackPanel buttonPanel = new() {
@@ -121,10 +122,14 @@ internal static class AppMessageBox {
 				Content = text,
 				MinWidth = 84,
 				Height = 30,
-				Margin = new Thickness(6, 0, 0, 0),
+				Padding = new Thickness(14, 0, 14, 0),
+				Margin = new Thickness(8, 0, 0, 0),
 				IsDefault = isDefault,
 				IsCancel = isCancel,
 			};
+			if (isDefault && Application.Current?.TryFindResource("Button.Primary") is Style primaryStyle) {
+				btn.Style = primaryStyle;
+			}
 			btn.Click += (_, _) => {
 				selectedResult = result;
 				dialog.DialogResult = result is MessageBoxResult.OK or MessageBoxResult.Yes;

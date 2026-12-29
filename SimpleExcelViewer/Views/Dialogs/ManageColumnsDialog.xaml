@@ -10,7 +10,7 @@
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:wpf="RW.Common.WPF"
-	Padding="6,6,6,2"
+	Padding="14,12,14,10"
 	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:ManageColumnsDialogViewModel}"
 	d:DesignHeight="520"
@@ -47,9 +47,22 @@
 			<Border
 				Height="30"
 				Background="{DynamicResource Brush.Surface.Input}"
-				BorderBrush="{DynamicResource Brush.Border.Default}"
 				BorderThickness="1"
-				CornerRadius="4">
+				CornerRadius="4"
+				SnapsToDevicePixels="True">
+				<Border.Style>
+					<Style TargetType="Border">
+						<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
+						<Style.Triggers>
+							<Trigger Property="IsMouseOver" Value="True">
+								<Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}"/>
+							</Trigger>
+							<Trigger Property="IsKeyboardFocusWithin" Value="True">
+								<Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}"/>
+							</Trigger>
+						</Style.Triggers>
+					</Style>
+				</Border.Style>
 				<DockPanel>
 					<icons:IconView
 						Margin="8,0,6,0"

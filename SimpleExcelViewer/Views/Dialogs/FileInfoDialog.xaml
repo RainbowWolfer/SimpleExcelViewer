@@ -3,66 +3,171 @@
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+	xmlns:icons="clr-namespace:RW.Icons"
 	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-	xmlns:wpf="RW.Common.WPF"
-	d:Background="White"
+	xmlns:svc="clr-namespace:SimpleExcelViewer.Services"
 	d:DataContext="{d:DesignInstance Type=local:FileInfoDialogViewModel}"
 	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 
 	<UserControl.Resources>
-		<Style TargetType="wpf:TitleContent" BasedOn="{StaticResource TitleContentBaseStyle}">
-			<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-			<Setter Property="Placement" Value="Left"/>
-			<Setter Property="TitleWidth" Value="150"/>
+		<Style x:Key="InfoLabelStyle" TargetType="TextBlock">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+			<Setter Property="TextWrapping" Value="NoWrap"/>
 		</Style>
-		<Style TargetType="TextBox">
-			<Setter Property="IsReadOnly" Value="True"/>
+		<Style x:Key="InfoValueStyle" TargetType="TextBox" BasedOn="{StaticResource SelectableReadOnlyTextBoxStyle}">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style x:Key="InfoMonoValueStyle" TargetType="TextBox" BasedOn="{StaticResource InfoValueStyle}">
+			<Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Microsoft YaHei UI"/>
 		</Style>
 	</UserControl.Resources>
 
-	<Grid Width="420">
-		<wpf:SpacingStackPanel Orientation="Vertical" VerticalSpacing="4">
+	<StackPanel Width="460">
+		<!--  顶部文件头：文件类型图标 + 文件名 + 大小摘要（只读时才显示异常微徽章）  -->
+		<Grid Margin="0,0,0,12">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="Auto"/>
+				<ColumnDefinition Width="*"/>
+			</Grid.ColumnDefinitions>
 
-			<wpf:TitleContent Title="{l:Loc FileInfo_Name}">
-				<TextBox Text="{Binding FileInfo.Name, Mode=OneWay}"/>
-			</wpf:TitleContent>
+			<Border
+				Grid.Column="0"
+				Width="40"
+				Height="40"
+				Margin="0,0,12,0"
+				VerticalAlignment="Center"
+				Background="{DynamicResource Brush.Card.Background}"
+				BorderBrush="{DynamicResource Brush.Border.Subtle}"
+				BorderThickness="1"
+				CornerRadius="6"
+				SnapsToDevicePixels="True">
+				<icons:IconView
+					FontSize="24"
+					Icon="{Binding FileInfo.FullName, Converter={StaticResource FileExtensionToIconConverter}}">
+					<icons:IconView.Foreground>
+						<MultiBinding Converter="{StaticResource FileExtensionToBrushConverter}">
+							<Binding Path="FileInfo.FullName"/>
+							<Binding Path="IsDark" Source="{x:Static svc:ThemeManager.Instance}"/>
+						</MultiBinding>
+					</icons:IconView.Foreground>
+				</icons:IconView>
+			</Border>
 
-			<wpf:TitleContent Title="{l:Loc FileInfo_FullPath}">
+			<StackPanel Grid.Column="1" VerticalAlignment="Center">
 				<TextBox
-					Height="44"
+					FontSize="16"
+					FontWeight="SemiBold"
+					Style="{StaticResource SelectableReadOnlyTextBoxStyle}"
+					Text="{Binding FileInfo.Name, Mode=OneWay}"/>
+				<StackPanel Margin="0,2,0,0" Orientation="Horizontal">
+					<TextBlock
+						VerticalAlignment="Center"
+						FontSize="12"
+						Foreground="{DynamicResource Brush.Text.Muted}"
+						Text="{Binding HeaderSubtitle}"/>
+					<Border
+						Margin="8,0,0,0"
+						Padding="6,1"
+						VerticalAlignment="Center"
+						Background="{DynamicResource Brush.Warning.Background}"
+						BorderBrush="{DynamicResource Brush.Warning.Border}"
+						BorderThickness="1"
+						CornerRadius="3"
+						Visibility="{Binding FileInfo.IsReadOnly, Converter={StaticResource Boolean2VisibilityConverter}}">
+						<TextBlock
+							FontSize="10"
+							FontWeight="SemiBold"
+							Foreground="{DynamicResource Brush.Warning.Text}"
+							Text="{l:Loc FileInfo_ReadOnly}"
+							TextWrapping="NoWrap"/>
+					</Border>
+				</StackPanel>
+			</StackPanel>
+		</Grid>
+
+		<!--  完整路径区：无硬框可选中 + 右侧一键复制/打开所在目录  -->
+		<Border
+			Margin="0,0,0,12"
+			Padding="10,8"
+			Background="{DynamicResource Brush.Card.Background}"
+			BorderBrush="{DynamicResource Brush.Border.Subtle}"
+			BorderThickness="1"
+			CornerRadius="4"
+			SnapsToDevicePixels="True">
+			<StackPanel>
+				<DockPanel Margin="0,0,0,4">
+					<StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+						<Button
+							Width="24"
+							Height="24"
+							Command="{Binding CopyPathCommand}"
+							Style="{StaticResource IconActionButtonStyle}"
+							ToolTip="{l:Loc Menu_CopyFilePath}">
+							<icons:IconView FontSize="14" Icon="Copy_Regular"/>
+						</Button>
+						<Button
+							Width="24"
+							Height="24"
+							Margin="2,0,0,0"
+							Command="{Binding RevealInExplorerCommand}"
+							Style="{StaticResource IconActionButtonStyle}"
+							ToolTip="{l:Loc Menu_RevealInExplorer}">
+							<icons:IconView FontSize="14" Icon="FolderArrowRight_Regular"/>
+						</Button>
+					</StackPanel>
+					<TextBlock Style="{StaticResource InfoLabelStyle}" Text="{l:Loc FileInfo_FullPath}"/>
+				</DockPanel>
+				<TextBox
+					MaxHeight="68"
+					FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+					FontSize="12"
+					HorizontalScrollBarVisibility="Disabled"
+					Style="{StaticResource SelectableReadOnlyTextBoxStyle}"
 					Text="{Binding FileInfo.FullName, Mode=OneWay}"
 					TextWrapping="Wrap"
 					VerticalScrollBarVisibility="Auto"/>
-			</wpf:TitleContent>
+			</StackPanel>
+		</Border>
 
-			<wpf:TitleContent Title="{l:Loc FileInfo_Size}">
-				<TextBox Text="{Binding FileInfo.Length, Converter={StaticResource FileSizeConverter}, Mode=OneWay}"/>
-			</wpf:TitleContent>
+		<!--  属性明细表  -->
+		<Grid Margin="2,0">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="108"/>
+				<ColumnDefinition Width="*"/>
+			</Grid.ColumnDefinitions>
+			<Grid.RowDefinitions>
+				<RowDefinition Height="24"/>
+				<RowDefinition Height="24"/>
+				<RowDefinition Height="24"/>
+				<RowDefinition Height="24"/>
+				<RowDefinition Height="24"/>
+				<RowDefinition Height="24"/>
+			</Grid.RowDefinitions>
 
-			<wpf:TitleContent Title="{l:Loc FileInfo_Created}">
-				<TextBox Text="{Binding FileInfo.CreationTime, Mode=OneWay}"/>
-			</wpf:TitleContent>
+			<TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource InfoLabelStyle}" Text="{l:Loc FileInfo_Size}"/>
+			<TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource InfoMonoValueStyle}" Text="{Binding FileSizeDetailText, Mode=OneWay}"/>
 
-			<wpf:TitleContent Title="{l:Loc FileInfo_Modified}">
-				<TextBox Text="{Binding FileInfo.LastWriteTime, Mode=OneWay}"/>
-			</wpf:TitleContent>
+			<TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource InfoLabelStyle}" Text="{l:Loc FileInfo_Created}"/>
+			<TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource InfoMonoValueStyle}" Text="{Binding CreatedTimeText, Mode=OneWay}"/>
 
-			<wpf:TitleContent Title="{l:Loc FileInfo_Accessed}">
-				<TextBox Text="{Binding FileInfo.LastAccessTime, Mode=OneWay}"/>
-			</wpf:TitleContent>
+			<TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource InfoLabelStyle}" Text="{l:Loc FileInfo_Modified}"/>
+			<TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource InfoMonoValueStyle}" Text="{Binding ModifiedTimeText, Mode=OneWay}"/>
 
-			<wpf:TitleContent Title="{l:Loc FileInfo_ReadOnly}">
-				<TextBox Text="{Binding FileInfo.IsReadOnly, Mode=OneWay}"/>
-			</wpf:TitleContent>
+			<TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource InfoLabelStyle}" Text="{l:Loc FileInfo_Accessed}"/>
+			<TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource InfoMonoValueStyle}" Text="{Binding AccessedTimeText, Mode=OneWay}"/>
 
-			<wpf:TitleContent Title="{l:Loc FileInfo_Attributes}">
-				<TextBox Text="{Binding FileInfo.Attributes, Mode=OneWay}"/>
-			</wpf:TitleContent>
+			<TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource InfoLabelStyle}" Text="{l:Loc FileInfo_ReadOnly}"/>
+			<TextBox Grid.Row="4" Grid.Column="1" Style="{StaticResource InfoValueStyle}" Text="{Binding ReadOnlyText, Mode=OneWay}"/>
 
-		</wpf:SpacingStackPanel>
-	</Grid>
+			<TextBlock Grid.Row="5" Grid.Column="0" Style="{StaticResource InfoLabelStyle}" Text="{l:Loc FileInfo_Attributes}"/>
+			<TextBox Grid.Row="5" Grid.Column="1" Style="{StaticResource InfoValueStyle}" Text="{Binding FileInfo.Attributes, Mode=OneWay}"/>
+		</Grid>
+	</StackPanel>
 
 </UserControl>

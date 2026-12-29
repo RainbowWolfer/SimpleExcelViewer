@@ -7,19 +7,27 @@
 	xmlns:l="clr-namespace:SimpleExcelViewer.Localization"
 	xmlns:local="clr-namespace:SimpleExcelViewer.Views.Dialogs"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-	d:Background="White"
 	d:DataContext="{d:DesignInstance Type=local:LibrariesDialogViewModel}"
 	Style="{StaticResource DialogStyle}"
 	mc:Ignorable="d">
 
-	<Grid Width="440" MaxHeight="320">
+	<Border
+		Width="460"
+		MaxHeight="340"
+		Background="{DynamicResource Brush.Card.Background}"
+		BorderBrush="{DynamicResource Brush.Border.Subtle}"
+		BorderThickness="1"
+		ClipToBounds="True"
+		CornerRadius="4"
+		SnapsToDevicePixels="True">
 		<ScrollViewer
 			HorizontalScrollBarVisibility="Disabled"
 			PanningMode="VerticalOnly"
 			Stylus.IsFlicksEnabled="False"
 			VerticalScrollBarVisibility="Auto">
 			<ItemsControl
-				Name="ItemsControl"
+				x:Name="ItemsControl"
+				Margin="0,0,0,-1"
 				d:ItemsSource="{d:SampleData ItemCount=6}"
 				Grid.IsSharedSizeScope="True"
 				ItemsSource="{Binding LibraryRecords}">
@@ -32,10 +40,21 @@
 				<ItemsControl.ItemTemplate>
 					<DataTemplate>
 						<Border
-							Padding="6,6"
+							MinHeight="34"
+							Padding="10,6"
 							BorderBrush="{DynamicResource Brush.Border.Subtle}"
 							BorderThickness="0,0,0,1"
 							SnapsToDevicePixels="True">
+							<Border.Style>
+								<Style TargetType="Border">
+									<Setter Property="Background" Value="Transparent"/>
+									<Style.Triggers>
+										<Trigger Property="IsMouseOver" Value="True">
+											<Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}"/>
+										</Trigger>
+									</Style.Triggers>
+								</Style>
+							</Border.Style>
 							<Grid>
 								<Grid.ColumnDefinitions>
 									<ColumnDefinition Width="26"/>
@@ -44,7 +63,11 @@
 									<ColumnDefinition Width="Auto" SharedSizeGroup="LibLinkCol"/>
 								</Grid.ColumnDefinitions>
 
-								<TextBlock VerticalAlignment="Center" Foreground="{DynamicResource Brush.Text.Muted}">
+								<TextBlock
+									VerticalAlignment="Center"
+									FontFamily="Cascadia Mono, Consolas"
+									FontSize="12"
+									Foreground="{DynamicResource Brush.Text.Muted}">
 									<TextBlock.Text>
 										<MultiBinding Converter="{StaticResource IListToIndexConverter}">
 											<Binding ElementName="ItemsControl" Path="Items"/>
@@ -56,6 +79,7 @@
 								<TextBlock
 									Grid.Column="1"
 									VerticalAlignment="Center"
+									FontSize="12"
 									Foreground="{DynamicResource Brush.Text.Primary}"
 									Text="{Binding Name}"
 									TextTrimming="CharacterEllipsis"/>
@@ -63,6 +87,7 @@
 									Grid.Column="2"
 									Margin="12,0,16,0"
 									VerticalAlignment="Center"
+									FontFamily="Cascadia Mono, Consolas"
 									FontSize="12"
 									Foreground="{DynamicResource Brush.Text.Secondary}"
 									Text="{Binding Version}"
@@ -71,6 +96,7 @@
 									Grid.Column="3"
 									VerticalAlignment="Center"
 									DisplayText="{l:Loc Libraries_Source}"
+									FontSize="12"
 									Link="{Binding Link}"/>
 							</Grid>
 						</Border>
@@ -78,6 +104,6 @@
 				</ItemsControl.ItemTemplate>
 			</ItemsControl>
 		</ScrollViewer>
-	</Grid>
+	</Border>
 
 </UserControl>

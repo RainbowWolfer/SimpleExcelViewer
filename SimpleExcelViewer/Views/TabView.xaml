@@ -402,26 +402,64 @@
 							FontSize="16"
 							Foreground="{DynamicResource Brush.Search.Stripe}"
 							Icon="Search_Regular"/>
-						<TextBox
-							x:Name="SearchTextBox"
-							Grid.Column="1"
-							Height="26"
-							MaxLength="2048"
-							VerticalContentAlignment="Center"
-							PreviewKeyDown="SearchTextBox_PreviewKeyDown"
-							Text="{Binding Parameter.SearchQuery, UpdateSourceTrigger=PropertyChanged, Delay=120}"
-							ToolTip="{l:Loc Tip_SearchBox}">
-							<TextBox.Style>
-								<Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-									<Style.Triggers>
-										<DataTrigger Binding="{Binding Parameter.SearchHasNoMatch}" Value="True">
-											<Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}"/>
-											<Setter Property="Background" Value="{DynamicResource Brush.Danger.Background}"/>
-										</DataTrigger>
-									</Style.Triggers>
-								</Style>
-							</TextBox.Style>
-						</TextBox>
+						<Grid Grid.Column="1" Height="26">
+							<TextBox
+								x:Name="SearchTextBox"
+								Height="26"
+								MaxLength="2048"
+								Padding="6,2,24,2"
+								VerticalContentAlignment="Center"
+								PreviewKeyDown="SearchTextBox_PreviewKeyDown"
+								Text="{Binding Parameter.SearchQuery, UpdateSourceTrigger=PropertyChanged, Delay=120}"
+								ToolTip="{l:Loc Tip_SearchBox}">
+								<TextBox.Style>
+									<Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+										<Style.Triggers>
+											<DataTrigger Binding="{Binding Parameter.SearchHasNoMatch}" Value="True">
+												<Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}"/>
+												<Setter Property="Background" Value="{DynamicResource Brush.Danger.Background}"/>
+											</DataTrigger>
+										</Style.Triggers>
+									</Style>
+								</TextBox.Style>
+							</TextBox>
+							<TextBlock
+								Margin="8,0,24,0"
+								VerticalAlignment="Center"
+								FontSize="12"
+								Foreground="{DynamicResource Brush.Text.Muted}"
+								IsHitTestVisible="False"
+								Text="{l:Loc Search_Placeholder}"
+								TextTrimming="CharacterEllipsis">
+								<TextBlock.Style>
+									<Style TargetType="TextBlock">
+										<Setter Property="Visibility" Value="Collapsed"/>
+										<Style.Triggers>
+											<DataTrigger Binding="{Binding Text, ElementName=SearchTextBox}" Value="">
+												<Setter Property="Visibility" Value="Visible"/>
+											</DataTrigger>
+											<DataTrigger Binding="{Binding Text, ElementName=SearchTextBox}" Value="{x:Null}">
+												<Setter Property="Visibility" Value="Visible"/>
+											</DataTrigger>
+										</Style.Triggers>
+									</Style>
+								</TextBlock.Style>
+							</TextBlock>
+							<Button
+								Width="20"
+								Height="20"
+								Margin="0,0,3,0"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Center"
+								Command="{Binding ClearSearchQueryCommand}"
+								Style="{StaticResource IconActionButtonStyle}"
+								ToolTip="{l:Loc Filter_Clear}">
+								<Button.Visibility>
+									<Binding Converter="{StaticResource String2VisibilityConverter}" ElementName="SearchTextBox" Path="Text"/>
+								</Button.Visibility>
+								<icons:IconView FontSize="12" Icon="Dismiss_Regular"/>
+							</Button>
+						</Grid>
 						<Button
 							Grid.Column="2"
 							Margin="6,0,0,0"
@@ -511,15 +549,38 @@
 							ItemTemplate="{StaticResource LocEnumItemTemplate}"
 							ItemsSource="{x:Static vm:TabItemViewModel.FilterModes}"
 							SelectedItem="{Binding Parameter.FilterMode}"/>
-						<TextBox
-							x:Name="FilterTextBox"
-							Grid.Column="3"
-							Height="26"
-							MaxLength="2048"
-							VerticalContentAlignment="Center"
-							PreviewKeyDown="FilterTextBox_PreviewKeyDown"
-							Text="{Binding Parameter.FilterText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
-							ToolTip="{l:Loc Tip_FilterBox}"/>
+						<Grid Grid.Column="3" Height="26">
+							<TextBox
+								x:Name="FilterTextBox"
+								Height="26"
+								MaxLength="2048"
+								VerticalContentAlignment="Center"
+								PreviewKeyDown="FilterTextBox_PreviewKeyDown"
+								Text="{Binding Parameter.FilterText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+								ToolTip="{l:Loc Tip_FilterBox}"/>
+							<TextBlock
+								Margin="8,0,8,0"
+								VerticalAlignment="Center"
+								FontSize="12"
+								Foreground="{DynamicResource Brush.Text.Muted}"
+								IsHitTestVisible="False"
+								Text="{l:Loc Filter_Placeholder}"
+								TextTrimming="CharacterEllipsis">
+								<TextBlock.Style>
+									<Style TargetType="TextBlock">
+										<Setter Property="Visibility" Value="Collapsed"/>
+										<Style.Triggers>
+											<DataTrigger Binding="{Binding Text, ElementName=FilterTextBox}" Value="">
+												<Setter Property="Visibility" Value="Visible"/>
+											</DataTrigger>
+											<DataTrigger Binding="{Binding Text, ElementName=FilterTextBox}" Value="{x:Null}">
+												<Setter Property="Visibility" Value="Visible"/>
+											</DataTrigger>
+										</Style.Triggers>
+									</Style>
+								</TextBlock.Style>
+							</TextBlock>
+						</Grid>
 						<CheckBox
 							Grid.Column="4"
 							Margin="10,0,8,0"
@@ -605,7 +666,6 @@
 												<Setter TargetName="SheetBorder" Property="Background" Value="{DynamicResource Brush.Surface}"/>
 												<Setter TargetName="SheetBorder" Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}"/>
 												<Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Text}"/>
-												<Setter TargetName="SheetText" Property="FontWeight" Value="SemiBold"/>
 											</Trigger>
 										</ControlTemplate.Triggers>
 									</ControlTemplate>
@@ -645,7 +705,8 @@
 											<Button
 												Command="{Binding CopyDetailCommand}"
 												Style="{StaticResource IconActionButtonStyle}"
-												ToolTip="{l:Loc Detail_Copy}">
+												ToolTip="{l:Loc Detail_Copy}"
+												Visibility="{Binding Parameter.DetailTitle, Converter={StaticResource String2VisibilityConverter}}">
 												<icons:IconView FontSize="16" Icon="Copy_Regular"/>
 											</Button>
 											<Button
@@ -664,19 +725,42 @@
 											ToolTip="{Binding Parameter.DetailTitle}"/>
 									</DockPanel>
 								</Border>
-								<TextBox
-									Padding="8"
-									AcceptsReturn="True"
-									Background="{DynamicResource Brush.Surface}"
-									BorderThickness="0"
-									FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
-									FontSize="14"
-									HorizontalScrollBarVisibility="Disabled"
-									IsReadOnly="True"
-									ScrollViewer.PanningMode="VerticalOnly"
-									Text="{Binding Parameter.DetailText, Mode=OneWay}"
-									TextWrapping="Wrap"
-									VerticalScrollBarVisibility="Auto"/>
+								<Grid>
+									<TextBox
+										Padding="10,8"
+										AcceptsReturn="True"
+										Background="{DynamicResource Brush.Surface}"
+										BorderThickness="0"
+										FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+										FontSize="14"
+										HorizontalScrollBarVisibility="Disabled"
+										IsReadOnly="True"
+										ScrollViewer.PanningMode="VerticalOnly"
+										Text="{Binding Parameter.DetailText, Mode=OneWay}"
+										TextWrapping="Wrap"
+										VerticalScrollBarVisibility="Auto"
+										Visibility="{Binding Parameter.DetailTitle, Converter={StaticResource String2VisibilityConverter}}"/>
+									<StackPanel
+										Margin="20"
+										HorizontalAlignment="Center"
+										VerticalAlignment="Center"
+										IsHitTestVisible="False"
+										Visibility="{Binding Parameter.DetailTitle, Converter={StaticResource String2VisibilityReConverter}}">
+										<icons:IconView
+											HorizontalAlignment="Center"
+											FontSize="24"
+											Foreground="{DynamicResource Brush.Text.Muted}"
+											Icon="PanelRight_Regular"/>
+										<TextBlock
+											Margin="0,8,0,0"
+											HorizontalAlignment="Center"
+											FontSize="12"
+											Foreground="{DynamicResource Brush.Text.Muted}"
+											Text="{l:Loc Detail_EmptyHint}"
+											TextAlignment="Center"
+											TextWrapping="Wrap"/>
+									</StackPanel>
+								</Grid>
 							</DockPanel>
 							<!--  左边缘拖拽调整宽度（10 DIP 触控热区）  -->
 							<Thumb

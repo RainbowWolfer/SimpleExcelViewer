@@ -403,7 +403,6 @@
 												<Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Brush.Surface.Toolbar}"/>
 												<Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}"/>
 												<Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
-												<Setter Property="FontWeight" Value="SemiBold"/>
 												<Setter Property="Panel.ZIndex" Value="10"/>
 											</Trigger>
 										</ControlTemplate.Triggers>

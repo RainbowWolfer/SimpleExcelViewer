@@ -95,7 +95,7 @@ public record class DialogWindowParameter(
 	ResizeMode ResizeMode = ResizeMode.NoResize,
 	SizeToContent SizeToContent = SizeToContent.WidthAndHeight,
 	WindowStyle WindowStyle = WindowStyle.SingleBorderWindow,
-	bool ShowInTaskbar = true,
+	bool ShowInTaskbar = false,
 	bool AllowsTransparency = false,
 	bool AllowDrop = true,
 	bool TopMost = false,

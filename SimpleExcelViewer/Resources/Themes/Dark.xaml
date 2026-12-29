@@ -32,9 +32,14 @@
 	<SolidColorBrush x:Key="Brush.Text.Muted" Color="#7D8590"/>
 
 	<SolidColorBrush x:Key="Brush.Accent" Color="#3B82F6"/>
+	<SolidColorBrush x:Key="Brush.Accent.Hover" Color="#2563EB"/>
+	<SolidColorBrush x:Key="Brush.Accent.Pressed" Color="#1D4ED8"/>
 	<SolidColorBrush x:Key="Brush.Accent.Text" Color="#60A5FA"/>
 	<SolidColorBrush x:Key="Brush.Info.Background" Color="#17253B"/>
 	<SolidColorBrush x:Key="Brush.Info.Border" Color="#254675"/>
+	<SolidColorBrush x:Key="Brush.Warning.Text" Color="#FBBF24"/>
+	<SolidColorBrush x:Key="Brush.Warning.Background" Color="#33250E"/>
+	<SolidColorBrush x:Key="Brush.Warning.Border" Color="#78521A"/>
 
 	<SolidColorBrush x:Key="Brush.Search.Stripe" Color="#F59E0B"/>
 	<SolidColorBrush x:Key="Brush.Search.Text" Color="#FBBF24"/>

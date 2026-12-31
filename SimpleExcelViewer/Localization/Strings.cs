@@ -217,7 +217,13 @@ public static class Strings {
 		["Confirm_CloseAll"] = "Close all open tabs?",
 		["Confirm_CancelLoading"] = "Cancel loading \"{0}\"?",
 		["Confirm_ClearRecent"] = "Clear all recent file records?",
+		["Confirm_RemoveRecent"] = "Remove \"{0}\" from recent files?",
 		["Confirm_RemoveMissingRecent"] = "File does not exist:\n{0}\n\nRemove it from recent files?",
+		["Confirm_RemoveHighlightRule"] = "Remove highlight rule \"{0}\"?",
+		["Confirm_RemoveHighlightRuleIndex"] = "Remove highlight rule #{0}?",
+		["Confirm_ResetColumns"] = "Reset all column visibility, order, alignment, and freeze settings?",
+		["Confirm_ResetColumnOrder"] = "Reset all columns to their original order?",
+		["Confirm_ResetColumnsAll"] = "Reset all column visibility, order, and alignment to defaults?",
 
 		// 对话框
 		["Dialog_Settings"] = "Settings",
@@ -512,7 +518,13 @@ public static class Strings {
 		["Confirm_CloseAll"] = "确定关闭全部已打开的标签页吗？",
 		["Confirm_CancelLoading"] = "确定取消加载“{0}”吗？",
 		["Confirm_ClearRecent"] = "确定清空全部最近打开记录吗？",
+		["Confirm_RemoveRecent"] = "确定从最近打开列表中移除“{0}”吗？",
 		["Confirm_RemoveMissingRecent"] = "文件已不存在：\n{0}\n\n是否从最近打开列表中移除？",
+		["Confirm_RemoveHighlightRule"] = "确定删除高亮规则“{0}”吗？",
+		["Confirm_RemoveHighlightRuleIndex"] = "确定删除第 {0} 条高亮规则吗？",
+		["Confirm_ResetColumns"] = "确定重置所有列的显示状态、顺序、对齐方式并取消冻结吗？",
+		["Confirm_ResetColumnOrder"] = "确定将所有列恢复为原始顺序吗？",
+		["Confirm_ResetColumnsAll"] = "确定将所有列的显示状态、顺序和对齐方式恢复为默认吗？",
 
 		// 对话框
 		["Dialog_Settings"] = "设置",

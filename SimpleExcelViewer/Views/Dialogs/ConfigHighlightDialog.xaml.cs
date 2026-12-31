@@ -1,8 +1,10 @@
 using RW.Common.Helpers;
 using RW.Common.WPF.Helpers;
+using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.Services;
 using SimpleExcelViewer.ViewModels;
+using SimpleExcelViewer.ViewModelServices;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Text.RegularExpressions;
@@ -112,7 +114,18 @@ internal class ConfigHighlightDialogViewModel : DialogViewModelOkCancel<object> 
 	private DelegateCommand<RegexConfigItem>? removeCommand;
 	public IDelegateCommand RemoveCommand => removeCommand ??= new(Remove, CanRemove);
 	private void Remove(RegexConfigItem? item) {
-		if (item is not null) {
+		if (item is null) {
+			return;
+		}
+		string message;
+		if (item.Regex.IsNotBlank()) {
+			string displayRegex = item.Regex.Length > 80 ? $"{item.Regex[..80]}..." : item.Regex;
+			message = L.Format("Confirm_RemoveHighlightRule", displayRegex);
+		} else {
+			int index = RegexConfigItems.IndexOf(item) + 1;
+			message = L.Format("Confirm_RemoveHighlightRuleIndex", index > 0 ? index : 1);
+		}
+		if (AppMessageBox.ShowOkCancelWarning(message)) {
 			RegexConfigItems.Remove(item);
 		}
 	}

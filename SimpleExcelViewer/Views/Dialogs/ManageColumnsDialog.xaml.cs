@@ -5,6 +5,7 @@ using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Models;
 using SimpleExcelViewer.Mvvm;
 using SimpleExcelViewer.ViewModels;
+using SimpleExcelViewer.ViewModelServices;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Windows;
@@ -529,6 +530,9 @@ internal sealed class ManageColumnsDialogViewModel : DialogViewModelOkCancel<Man
 	private DelegateCommand? resetOrderCommand;
 	public IDelegateCommand ResetOrderCommand => resetOrderCommand ??= new(ResetOrder);
 	private void ResetOrder() {
+		if (!AppMessageBox.ShowOkCancelWarning(L.Get("Confirm_ResetColumnOrder"))) {
+			return;
+		}
 		_allColumns.Sort(static (a, b) => a.DataIndex.CompareTo(b.DataIndex));
 		RefreshDisplayOrders();
 		RebuildDisplayedColumns();
@@ -537,6 +541,9 @@ internal sealed class ManageColumnsDialogViewModel : DialogViewModelOkCancel<Man
 	private DelegateCommand? resetAllCommand;
 	public IDelegateCommand ResetAllCommand => resetAllCommand ??= new(ResetAll);
 	private void ResetAll() {
+		if (!AppMessageBox.ShowOkCancelWarning(L.Get("Confirm_ResetColumnsAll"))) {
+			return;
+		}
 		_allColumns.Sort(static (a, b) => a.DataIndex.CompareTo(b.DataIndex));
 		_suppressItemPropagation = true;
 		try {

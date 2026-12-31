@@ -7,6 +7,7 @@ using SimpleExcelViewer.Enums;
 using SimpleExcelViewer.Interfaces;
 using SimpleExcelViewer.Localization;
 using SimpleExcelViewer.Services;
+using SimpleExcelViewer.ViewModelServices;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media;
@@ -786,7 +787,11 @@ public class TableModel : FastGridModelBase, IDisposable {
 		List<ContextMenuModelItem?> items = [
 			Item("Menu_SelectAll", grid.SelectAll, gesture: "Ctrl+A"),
 			Item("Menu_AutoFitColumns", AutoColumnWidth, IconNameEnum.ArrowAutofitWidth_Regular),
-			Item("Menu_ResetColumns", ResetColumns),
+			Item("Menu_ResetColumns", () => {
+				if (AppMessageBox.ShowOkCancelWarning(L.Get("Confirm_ResetColumns"))) {
+					ResetColumns();
+				}
+			}),
 		];
 		if (Host?.HasActiveFilter == true || SortDataColumn is not null) {
 			items.Add(null);

@@ -28,6 +28,10 @@ internal static class AppMessageBox {
 		return Show(content, AppConfig.DisplayAppName, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.OK, owner) == MessageBoxResult.OK;
 	}
 
+	public static bool ShowOkCancelWarning(string content, Window? owner = null) {
+		return Show(content, AppConfig.DisplayAppName, MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel, owner) == MessageBoxResult.OK;
+	}
+
 	public static MessageBoxResult Show(
 		string messageBoxText,
 		string? caption,

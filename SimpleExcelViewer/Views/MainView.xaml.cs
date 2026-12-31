@@ -314,7 +314,8 @@ internal class MainViewModel : BindableBase {
 
 	private DelegateCommand<RecentFileItemModel>? removeRecentFileCommand;
 	public IDelegateCommand RemoveRecentFileCommand => removeRecentFileCommand ??= new(item => {
-		if (item is not null && item.FilePath.IsNotBlank()) {
+		if (item is not null && item.FilePath.IsNotBlank()
+			&& AppMessageBox.ShowOkCancelWarning(L.Format("Confirm_RemoveRecent", item.FileName))) {
 			RecentFilesService.Remove(item.FilePath);
 		}
 	}, CanOpenFile);
@@ -522,7 +523,7 @@ internal class MainViewModel : BindableBase {
 
 	private DelegateCommand? clearAllRecentFilesCommand;
 	public IDelegateCommand ClearAllRecentFilesCommand => clearAllRecentFilesCommand ??= new(() => {
-		if (!RecentFilesService.IsEmpty && AppMessageBox.ShowOkCancelQuestion(L.Get("Confirm_ClearRecent"))) {
+		if (!RecentFilesService.IsEmpty && AppMessageBox.ShowOkCancelWarning(L.Get("Confirm_ClearRecent"))) {
 			RecentFilesService.ClearAllRecords();
 		}
 	}, () => !RecentFilesService.IsEmpty);

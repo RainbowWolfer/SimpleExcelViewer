@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
 ### Added
 - **Zero-copy `MemoryMappedFile` engine (`> 2 GiB`)**: Non-exclusive read-only memory-mapped multi-window addressing for multi-gigabyte CSV/TSV and JSON Lines files, paired with UTF-8 key hashing, ASCII short-string pooling, Tiered PGO, and ReadyToRun Composite single-file publishing.
 - **Multi-select column manager & alignment**: Redesigned `Manage Columns` dialog into a filterable 4-column multi-select table (`#`, three-state `Show`, `Column Name`, `Left / Center / Right` alignment) with batch context menu actions, header alignment submenu, and session persistence.
@@ -14,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - **Zero-reflection containerless startup & embedded icon subset**: Removed `Autofac`, `Mapster`, `Newtonsoft.Json`, `DevExpressMvvm`, and full `RW.Icons.dll` in favor of compile-time `System.Text.Json` source generation, lightweight `[CallerMemberName]` MVVM, and a 55-icon embedded `RW.Icons` subset (`Win64_Installer.exe` reduced from `10.35 MB` to `~3.9 MB`).
 - **Grid scrolling & layout resilience**: Eliminated white background flashes during rapid scrolling, widened scrollbars to `16px` with line-step arrow buttons and a `44 DIP` minimum thumb, refined dialog `Enter / Esc` popup-first keyboard handling, disabled low-risk single-tab/exit confirmation prompts by default, and hardened narrow-window (`MinWidth = 820`) toolbar/filter/status-bar layouts.
+- **Dialog visual polish & destructive action safety**: Unified dialog layout and control styling across all dialogs, trimmed redundant hint copy and colloquial status strings, updated the `FastWpfGrid (Custom)` library label, and added warning confirmation dialogs (defaulting focus to Cancel) before clearing/removing recent files, deleting highlight rules, or resetting column layouts.
 
 ## [0.2.0] - 2026-12-25
 

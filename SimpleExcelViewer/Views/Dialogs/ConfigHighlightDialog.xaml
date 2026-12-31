@@ -210,33 +210,11 @@
 				BorderBrush="{DynamicResource Brush.Border.Default}"
 				BorderThickness="1"
 				CornerRadius="4">
-				<Grid>
-					<StackPanel
-						Margin="24"
-						HorizontalAlignment="Center"
-						VerticalAlignment="Center"
-						IsHitTestVisible="False"
-						Visibility="{Binding RegexConfigItems.Count, Converter={StaticResource IListToVisibilityReConverter}}">
-						<icons:IconView
-							HorizontalAlignment="Center"
-							FontSize="24"
-							Foreground="{DynamicResource Brush.Text.Muted}"
-							Icon="Color_Regular"/>
-						<TextBlock
-							Margin="0,8,0,0"
-							HorizontalAlignment="Center"
-							FontSize="12"
-							Foreground="{DynamicResource Brush.Text.Muted}"
-							Text="{l:Loc Highlight_EmptyHint}"
-							TextAlignment="Center"
-							TextWrapping="Wrap"/>
-					</StackPanel>
-
-					<ScrollViewer
-						Padding="6"
-						PanningMode="VerticalOnly"
-						Stylus.IsFlicksEnabled="False"
-						VerticalScrollBarVisibility="Auto">
+				<ScrollViewer
+					Padding="6"
+					PanningMode="VerticalOnly"
+					Stylus.IsFlicksEnabled="False"
+					VerticalScrollBarVisibility="Auto">
 						<ItemsControl
 							d:ItemsSource="{d:SampleData ItemCount=4}"
 							dd:DragDrop.DropTargetScrollViewer="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
@@ -411,9 +389,8 @@
 									</Border>
 								</DataTemplate>
 							</ItemsControl.ItemTemplate>
-						</ItemsControl>
-					</ScrollViewer>
-				</Grid>
+					</ItemsControl>
+				</ScrollViewer>
 			</Border>
 
 		</DockPanel>

@@ -168,46 +168,39 @@
 							StaysOpen="False"
 							VerticalOffset="4">
 							<Border Style="{StaticResource PopupBorder}">
-								<StackPanel Width="260">
-									<wpf:SpacingStackPanel
-										HorizontalSpacing="6"
-										ItemVerticalAlignment="Center"
-										Orientation="Horizontal">
-										<icons:IconView
-											FontSize="16"
-											Foreground="{DynamicResource Brush.Text.Tertiary}"
-											Icon="ArrowTurnDownRight_Regular"/>
-										<TextBox
-											x:Name="GoToTextBox"
-											Width="172"
-											Height="28"
-											MaxLength="64"
-											VerticalContentAlignment="Center"
-											PreviewKeyDown="GoToTextBox_PreviewKeyDown"
-											Text="{Binding Parameter.GoToInput, UpdateSourceTrigger=PropertyChanged}">
-											<TextBox.Style>
-												<Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-													<Style.Triggers>
-														<DataTrigger Binding="{Binding Parameter.GoToHasError}" Value="True">
-															<Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}"/>
-															<Setter Property="Background" Value="{DynamicResource Brush.Danger.Background}"/>
-														</DataTrigger>
-													</Style.Triggers>
-												</Style>
-											</TextBox.Style>
-										</TextBox>
-										<Button
-											MinWidth="48"
-											Height="28"
-											Command="{Binding ConfirmGoToCommand}"
-											Content="{l:Loc GoTo_Go}"/>
-									</wpf:SpacingStackPanel>
-									<TextBlock
-										Margin="22,6,0,0"
-										FontSize="12"
-										Foreground="{DynamicResource Brush.Text.Muted}"
-										Text="{l:Loc GoTo_Hint}"/>
-								</StackPanel>
+								<wpf:SpacingStackPanel
+									HorizontalSpacing="6"
+									ItemVerticalAlignment="Center"
+									Orientation="Horizontal">
+									<icons:IconView
+										FontSize="16"
+										Foreground="{DynamicResource Brush.Text.Tertiary}"
+										Icon="ArrowTurnDownRight_Regular"/>
+									<TextBox
+										x:Name="GoToTextBox"
+										Width="172"
+										Height="28"
+										MaxLength="64"
+										VerticalContentAlignment="Center"
+										PreviewKeyDown="GoToTextBox_PreviewKeyDown"
+										Text="{Binding Parameter.GoToInput, UpdateSourceTrigger=PropertyChanged}">
+										<TextBox.Style>
+											<Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+												<Style.Triggers>
+													<DataTrigger Binding="{Binding Parameter.GoToHasError}" Value="True">
+														<Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}"/>
+														<Setter Property="Background" Value="{DynamicResource Brush.Danger.Background}"/>
+													</DataTrigger>
+												</Style.Triggers>
+											</Style>
+										</TextBox.Style>
+									</TextBox>
+									<Button
+										MinWidth="48"
+										Height="28"
+										Command="{Binding ConfirmGoToCommand}"
+										Content="{l:Loc GoTo_Go}"/>
+								</wpf:SpacingStackPanel>
 							</Border>
 						</Popup>
 					</StackPanel>
@@ -725,42 +718,19 @@
 											ToolTip="{Binding Parameter.DetailTitle}"/>
 									</DockPanel>
 								</Border>
-								<Grid>
-									<TextBox
-										Padding="10,8"
-										AcceptsReturn="True"
-										Background="{DynamicResource Brush.Surface}"
-										BorderThickness="0"
-										FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
-										FontSize="14"
-										HorizontalScrollBarVisibility="Disabled"
-										IsReadOnly="True"
-										ScrollViewer.PanningMode="VerticalOnly"
-										Text="{Binding Parameter.DetailText, Mode=OneWay}"
-										TextWrapping="Wrap"
-										VerticalScrollBarVisibility="Auto"
-										Visibility="{Binding Parameter.DetailTitle, Converter={StaticResource String2VisibilityConverter}}"/>
-									<StackPanel
-										Margin="20"
-										HorizontalAlignment="Center"
-										VerticalAlignment="Center"
-										IsHitTestVisible="False"
-										Visibility="{Binding Parameter.DetailTitle, Converter={StaticResource String2VisibilityReConverter}}">
-										<icons:IconView
-											HorizontalAlignment="Center"
-											FontSize="24"
-											Foreground="{DynamicResource Brush.Text.Muted}"
-											Icon="PanelRight_Regular"/>
-										<TextBlock
-											Margin="0,8,0,0"
-											HorizontalAlignment="Center"
-											FontSize="12"
-											Foreground="{DynamicResource Brush.Text.Muted}"
-											Text="{l:Loc Detail_EmptyHint}"
-											TextAlignment="Center"
-											TextWrapping="Wrap"/>
-									</StackPanel>
-								</Grid>
+								<TextBox
+									Padding="10,8"
+									AcceptsReturn="True"
+									Background="{DynamicResource Brush.Surface}"
+									BorderThickness="0"
+									FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+									FontSize="14"
+									HorizontalScrollBarVisibility="Disabled"
+									IsReadOnly="True"
+									ScrollViewer.PanningMode="VerticalOnly"
+									Text="{Binding Parameter.DetailText, Mode=OneWay}"
+									TextWrapping="Wrap"
+									VerticalScrollBarVisibility="Auto"/>
 							</DockPanel>
 							<!--  左边缘拖拽调整宽度（10 DIP 触控热区）  -->
 							<Thumb

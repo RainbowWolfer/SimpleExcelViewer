@@ -366,19 +366,14 @@
 			</Grid>
 		</Border>
 
-		<!--  底部辅助提示与选中计数  -->
-		<DockPanel Grid.Row="2" Margin="2,6,2,2">
-			<TextBlock
-				DockPanel.Dock="Right"
-				FontSize="12"
-				Foreground="{DynamicResource Brush.Text.Secondary}"
-				Text="{Binding SummaryText}"/>
-			<TextBlock
-				FontSize="12"
-				Foreground="{DynamicResource Brush.Text.Muted}"
-				Text="{l:Loc Columns_TipMultiSelect}"
-				TextTrimming="CharacterEllipsis"/>
-		</DockPanel>
+		<!--  底部选中计数  -->
+		<TextBlock
+			Grid.Row="2"
+			Margin="2,6,2,2"
+			HorizontalAlignment="Right"
+			FontSize="12"
+			Foreground="{DynamicResource Brush.Text.Secondary}"
+			Text="{Binding SummaryText}"/>
 	</Grid>
 
 </UserControl>

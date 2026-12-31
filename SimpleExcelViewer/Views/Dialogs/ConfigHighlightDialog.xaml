@@ -62,8 +62,8 @@
 	<Grid>
 		<DockPanel>
 
-			<!--  顶部工具栏：左侧紧凑添加按钮 + 顺序提示，右侧语法说明浮层按钮  -->
-			<DockPanel Margin="0,0,0,8" DockPanel.Dock="Top">
+			<!--  顶部工具栏：左侧紧凑添加按钮，右侧语法说明浮层按钮  -->
+			<DockPanel Margin="0,0,0,8" DockPanel.Dock="Top" LastChildFill="False">
 				<Button
 					x:Name="HelpButton"
 					Height="30"
@@ -188,28 +188,20 @@
 					</Border>
 				</wpf:ButtonPopup>
 
-				<StackPanel Orientation="Horizontal">
-					<Button
-						Height="30"
-						Padding="12,0"
-						Command="{Binding AddCommand}">
-						<StackPanel Orientation="Horizontal">
-							<icons:IconView
-								Margin="0,0,6,0"
-								VerticalAlignment="Center"
-								FontSize="14"
-								Icon="Add_Regular"/>
-							<TextBlock VerticalAlignment="Center" Text="{l:Loc Highlight_AddRule}"/>
-						</StackPanel>
-					</Button>
-					<TextBlock
-						Margin="12,0,8,0"
-						VerticalAlignment="Center"
-						FontSize="12"
-						Foreground="{DynamicResource Brush.Text.Muted}"
-						Text="{l:Loc Highlight_OrderHint}"
-						TextTrimming="CharacterEllipsis"/>
-				</StackPanel>
+				<Button
+					Height="30"
+					Padding="12,0"
+					Command="{Binding AddCommand}"
+					DockPanel.Dock="Left">
+					<StackPanel Orientation="Horizontal">
+						<icons:IconView
+							Margin="0,0,6,0"
+							VerticalAlignment="Center"
+							FontSize="14"
+							Icon="Add_Regular"/>
+						<TextBlock VerticalAlignment="Center" Text="{l:Loc Highlight_AddRule}"/>
+					</StackPanel>
+				</Button>
 			</DockPanel>
 
 			<!--  规则列表区  -->
